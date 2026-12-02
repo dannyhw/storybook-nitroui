@@ -63,6 +63,11 @@ const [covered, setCovered] = useState(0)
   The content grows before the sheet rises and shrinks after it settles lower, so no gap shows while it moves.
   Scroll views inside the content scroll normally at the highest detent; below it, dragging up raises the sheet
   first (like Maps), and at the top of their content dragging down lowers it.
+- While a text input inside the sheet has focus, a tap or a drag anywhere else (elsewhere in the sheet, on the
+  views behind it) hides the keyboard, and so do dragging, collapsing and closing the sheet. Single-line inputs
+  show a Done return key that hides it. Touches on a text input move the caret or the focus instead.
+  TODO: NitroUI 0.3 has no `keyboardDismissMode`, return-key event or return key type for `TextInput`, so the
+  sheet does this natively for its own inputs.
 - The native sheet mounts closed and applies `open` right after its first layout.
   TODO: NitroUI lays out children of a sheet that is open in its first update before the sheet has a size, and
   that layout does not recover.
@@ -72,7 +77,8 @@ const [covered, setCovered] = useState(0)
 | Implementation | Embedded `UIView` sheet (`BottomSheetView`): spring animations, rubber banding, velocity projection, grabber, `.systemBackground` | Material 3 **standard** (non-modal) bottom sheet: `CoordinatorLayout` + `BottomSheetBehavior` (`fitToContents = false`, `halfExpandedRatio = 0.5`), `BottomSheetDragHandleView`, `colorSurfaceContainerLow` |
 | collapsed / medium / large | header + 30pt + home indicator / 50% of the parent / safe area top + 10pt | `peekHeight` / `STATE_HALF_EXPANDED` / `STATE_EXPANDED` at the status bar + 8dp |
 | Behind the sheet | Interactive at collapsed and medium. Large dims it (25% black); tapping the dim lowers the sheet | Never dimmed, always interactive (M3 standard sheets have no scrim) |
-| Keyboard | Lifts the sheet when an input **inside** it has focus, with the keyboard's curve | Same, from the IME window inset (NitroUI activities are edge to edge) |
+| Keyboard | Lifts the sheet when an input **inside** it has focus, with the keyboard's curve | Same, from the IME window inset (NitroUI activities are edge to edge). While such an input has focus the window uses `adjustResize`, so Android does not also pan it, and Material's own IME callback on the sheet is removed |
+| Keyboard dismissal | Window-level tap and pan recognizers that never cancel other touches | The sheet layout fills the screen above the content behind it and watches touches in `dispatchTouchEvent` |
 | `onCoveredHeightChange` timing | When the sheet starts moving to a new resting height | When a drag settles (Material does not expose the target state); immediately for prop changes |
 | Excluded detents | Not reachable | Material always has three positions; settling on an excluded one snaps to the nearest allowed one |
 

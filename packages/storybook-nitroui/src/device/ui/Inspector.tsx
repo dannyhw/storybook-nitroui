@@ -6,7 +6,7 @@ import { ActionsPanel } from './actions/ActionsPanel.tsx'
 import { ArgsPanel } from './ArgsPanel.tsx'
 import { GlobalsPanel } from './globals/GlobalsPanel.tsx'
 import { useRenderCount } from './perf.ts'
-import { useTap } from './primitives.tsx'
+import { KeyboardDoneButton, useTap } from './primitives.tsx'
 import { readUiValue, writeUiValue } from './session.ts'
 import { useTheme } from './theme.ts'
 
@@ -61,6 +61,7 @@ export function Inspector({ keyboardAware = false, bottomPadding = 0, trailing }
           <ActionsTab selected={tab === 'actions'} onPress={() => select('actions')} />
           <Tab title="Globals" selected={tab === 'globals'} onPress={() => select('globals')} />
         </View>
+        <KeyboardDoneButton />
         {trailing}
       </View>
       <InspectorScroll keyboardAware={keyboardAware} bottomPadding={bottomPadding}>

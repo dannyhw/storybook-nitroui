@@ -4,6 +4,7 @@ import type { StoryId } from 'storybook/internal/types'
 import { Icon } from '../icons/Icon.tsx'
 import { storybookLogo } from '../icons/managerIcons.ts'
 import { useRenderCount } from '../perf.ts'
+import { KeyboardDoneButton } from '../primitives.tsx'
 import { useTheme } from '../theme.ts'
 import { StoryTree } from './StoryTree.tsx'
 
@@ -24,7 +25,10 @@ export function Sidebar({ onSelect, trailing, bottomPadding }: { onSelect: (stor
     <View layout={{ flex: 1 }}>
       <View layout={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 48, paddingLeft: 20, paddingRight: 8, paddingBottom: 4 }}>
         <StorybookLogo />
-        <View layout={{ flexDirection: 'row', alignItems: 'center' }}>{trailing}</View>
+        <View layout={{ flexDirection: 'row', alignItems: 'center' }}>
+          <KeyboardDoneButton />
+          {trailing}
+        </View>
       </View>
       <StoryTree onSelect={onSelect} bottomPadding={bottomPadding} />
     </View>

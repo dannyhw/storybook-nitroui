@@ -1,5 +1,5 @@
 import { useMemo, useRef, type ReactNode } from 'react'
-import { TapGestureRecognizer, Text, View, type SharedViewProps } from 'nitro-ui-renderer'
+import { Keyboard, TapGestureRecognizer, Text, useKeyboardInset, View, type SharedViewProps } from 'nitro-ui-renderer'
 import { Icon, type IconData } from './icons/Icon.tsx'
 import { useTheme } from './theme.ts'
 
@@ -41,6 +41,25 @@ export function IconButton({ icon, onPress, active = false, disabled = false, si
       style={{ opacity: disabled ? 0.5 : 1, cornerRadius: theme.radius, background: active ? theme.appHoverBg : undefined }}
     >
       <Icon icon={icon} size={iconSize} color={active ? theme.barSelectedColor : theme.barTextColor} />
+    </View>
+  )
+}
+
+/**
+ * "Done", shown in a bar while the software keyboard is up: a ghost text button in the bar's selected
+ * color, like web's tab bar buttons. It hides the keyboard and ends editing. It renders nothing
+ * otherwise, and only it re-renders when the keyboard moves.
+ */
+export function KeyboardDoneButton() {
+  const theme = useTheme()
+  const keyboard = useKeyboardInset()
+  const tap = useTap(() => {
+    void Keyboard.dismiss().catch(() => {})
+  })
+  if (keyboard <= 0) return null
+  return (
+    <View gestureRecognizers={tap} layout={{ height: 36, paddingHorizontal: 10, justifyContent: 'center', flexShrink: 0 }}>
+      <Text fontSize={13} fontWeight="bold" color={theme.barSelectedColor}>Done</Text>
     </View>
   )
 }

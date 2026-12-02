@@ -215,6 +215,9 @@ It uses web's light and dark theme tokens and follows the system appearance.
   - At the medium height the story stays visible and interactive, and moves up by the height the
     sheet covers.
   - A sheet closes when you drag it down, tap outside it or tap its close button.
+  - While a field in a sheet has the keyboard, the sheet sits above the keyboard and a "Done" button shows
+    in its header. Tapping or dragging anywhere else, scrolling, dragging, collapsing or closing the sheet,
+    and Return in a single-line field all hide the keyboard.
   - Fullscreen hides the bar and leaves a small button to bring it back.
 - **Tablets and landscape phones** use web's desktop layout:
   - the sidebar on the left (the menu icon hides and shows it);
@@ -352,6 +355,7 @@ Each is marked with a `// TODO:` in the source.
 - `TextInput` has no `smartQuotesType`, so raw JSON fields straighten quotes and dashes in `onBeforeTextChange`.
 - The story root lays itself out only on its own commits, not when the canvas view moves. The canvas fills the screen, and the space the bar, sheets, sidebar and panel cover is passed to the story through a store that its environment decorator reads.
 - NitroUI has no incoming URL API, so there are no deep links.
+- `TextInput` has no return-key event, return key type or `keyboardDismissMode`, so the sheets in `storybook-nitroui-containers` dismiss the keyboard natively (taps and drags outside the input, Return, collapsing and closing), and a "Done" button calls `Keyboard.dismiss()`.
 - `TextInput` has no font, text color or placeholder color props, so the search field and text controls keep the system text style.
 - Text has no letter spacing, so section headers space their uppercase letters with thin spaces.
 - On iOS, `List` places rows of mixed heights a few points off. Every tree row has the same fixed height, so the gap before a section is a full row instead of web's 14 px.

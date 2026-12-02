@@ -1,12 +1,23 @@
 package com.margelo.nitro.sbcontainers
 
 import android.annotation.SuppressLint
+import android.app.Activity
 import android.content.Context
+import android.content.ContextWrapper
 import android.graphics.Color
-import android.util.TypedValue
+import android.graphics.Rect
+import android.text.InputType
 import android.view.Gravity
+import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.ViewGroup
+import android.view.ViewTreeObserver
+import android.view.WindowManager
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
+import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -18,6 +29,7 @@ import com.google.android.material.bottomsheet.BottomSheetDragHandleView
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.shape.MaterialShapeDrawable
 import com.google.android.material.shape.ShapeAppearanceModel
+import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -50,9 +62,20 @@ class BottomSheetLayout(context: Context) : CoordinatorLayout(context) {
   private var topInset = 0
   private var bottomInset = 0
   private var imeInset = 0
+  /** How far the sheet is raised above its resting place for the keyboard, in pixels. */
+  private var keyboardLift = 0
+  private var removedMaterialImeCallback = false
   private var reportedCovered = -1.0
   private var reportedWidth = -1.0
   private var reportedHeight = -1.0
+  private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
+  private var touchDownX = 0f
+  private var touchDownY = 0f
+  private var dismissOnTouch = false
+  private val focusListener = ViewTreeObserver.OnGlobalFocusChangeListener { _, focused ->
+    configureReturnKey(focused)
+    updateSoftInputMode(focused)
+  }
 
   init {
     val corner = 28 * density
@@ -132,6 +155,7 @@ class BottomSheetLayout(context: Context) : CoordinatorLayout(context) {
         behavior.isHideable = dismissible
         settleTo(target)
       } else {
+        dismissKeyboard()
         behavior.isHideable = true
         behavior.state = BottomSheetBehavior.STATE_HIDDEN
         report(0)
@@ -140,6 +164,7 @@ class BottomSheetLayout(context: Context) : CoordinatorLayout(context) {
     }
     if (open && (target != detent || allowedChanged)) {
       detent = target
+      if (target == SheetDetent.COLLAPSED) dismissKeyboard()
       settleTo(target)
     }
     if (open) behavior.isHideable = dismissible
@@ -173,8 +198,12 @@ class BottomSheetLayout(context: Context) : CoordinatorLayout(context) {
 
   private fun stateChanged(state: Int) {
     when (state) {
-      BottomSheetBehavior.STATE_DRAGGING -> report(min(restingTop(SheetDetent.LARGE), sheet.top), coveredTop = sheet.top)
+      BottomSheetBehavior.STATE_DRAGGING -> {
+        dismissKeyboard()
+        report(min(restingTop(SheetDetent.LARGE), sheet.top), coveredTop = sheet.top)
+      }
       BottomSheetBehavior.STATE_HIDDEN -> {
+        dismissKeyboard()
         if (isOpen) {
           isOpen = false
           onDismiss?.invoke()
@@ -192,6 +221,7 @@ class BottomSheetLayout(context: Context) : CoordinatorLayout(context) {
           detent = settled
           onDetentChange?.invoke(settled)
         }
+        if (settled == SheetDetent.COLLAPSED) dismissKeyboard()
         report(sheet.top)
         applyKeyboard()
       }
@@ -204,13 +234,18 @@ class BottomSheetLayout(context: Context) : CoordinatorLayout(context) {
   }
 
   private fun applyKeyboard() {
-    if (!isOpen) {
-      sheet.translationY = 0f
-      return
-    }
     val room = max(0, sheet.top - behavior.expandedOffset)
-    sheet.translationY = -min(imeInset, room).toFloat()
-    report(sheet.top)
+    val lift = if (isOpen) min(imeInset, room) else 0
+    if (lift != keyboardLift) {
+      keyboardLift = lift
+      sheet.animate().cancel()
+      if (isOpen) {
+        sheet.animate().translationY(-lift.toFloat()).setDuration(250).setInterpolator(android.view.animation.DecelerateInterpolator()).start()
+      } else {
+        sheet.translationY = 0f
+      }
+    }
+    if (isOpen) report(sheet.top)
   }
 
   /**
@@ -218,7 +253,7 @@ class BottomSheetLayout(context: Context) : CoordinatorLayout(context) {
    * A top of 0 when closed reports nothing covered.
    */
   private fun report(contentTop: Int, coveredTop: Int = contentTop) {
-    val lift = -sheet.translationY.roundToInt()
+    val lift = keyboardLift
     val covered = if (isOpen) max(0, height - coveredTop + lift) / density.toDouble() else 0.0
     if (covered != reportedCovered) {
       reportedCovered = covered
@@ -241,8 +276,152 @@ class BottomSheetLayout(context: Context) : CoordinatorLayout(context) {
     }
   }
 
+  // Keyboard dismissal.
+  // TODO: NitroUI 0.3 has no keyboardDismissMode, return-key event or imeOptions for TextInput, so the sheet does
+  // what a native form does for the inputs inside it.
+
+  override fun onAttachedToWindow() {
+    super.onAttachedToWindow()
+    viewTreeObserver.addOnGlobalFocusChangeListener(focusListener)
+  }
+
+  override fun onDetachedFromWindow() {
+    viewTreeObserver.removeOnGlobalFocusChangeListener(focusListener)
+    updateSoftInputMode(null)
+    super.onDetachedFromWindow()
+  }
+
+  /**
+   * The sheet lifts itself above the keyboard for its own inputs. With the window's default adjustPan, Android
+   * would also pan the whole window to the focused input, and the sheet would end up too high. While an input
+   * inside a sheet has focus, the window uses adjustResize, which with edge-to-edge only reports the keyboard
+   * as insets; the previous mode comes back once the focus leaves the sheets.
+   */
+  private fun updateSoftInputMode(focused: View?) {
+    val window = activity()?.window ?: return
+    val inside = focused != null && focused.onCheckIsTextEditor() && isInsideSheet(focused)
+    if (inside) {
+      if (softInputOwners.isEmpty()) savedSoftInputMode = window.attributes.softInputMode
+      softInputOwners.add(this)
+      val mode = (window.attributes.softInputMode and WindowManager.LayoutParams.SOFT_INPUT_MASK_ADJUST.inv()) or
+        WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+      if (window.attributes.softInputMode != mode) window.setSoftInputMode(mode)
+    } else if (softInputOwners.remove(this) && softInputOwners.isEmpty()) {
+      savedSoftInputMode?.let { window.setSoftInputMode(it) }
+      savedSoftInputMode = null
+    }
+  }
+
+  private fun activity(): Activity? {
+    var current: Context? = context
+    while (current is ContextWrapper) {
+      if (current is Activity) return current
+      current = current.baseContext
+    }
+    return null
+  }
+
+  /** The text input inside the sheet that has focus, if any. */
+  private fun focusedEditor(): View? = sheet.findFocus()?.takeIf { it.onCheckIsTextEditor() }
+
+  /** Hides the keyboard of a focused input inside the sheet and clears its focus. */
+  fun dismissKeyboard() {
+    val editor = focusedEditor() ?: return
+    context.getSystemService(InputMethodManager::class.java)?.hideSoftInputFromWindow(editor.windowToken, 0)
+    // In touch mode, clearing focus leaves no view focused, so no other input takes the keyboard.
+    editor.clearFocus()
+  }
+
+  /**
+   * This layout fills the screen above the content behind the sheet, so it sees every touch first. While an
+   * input inside the sheet has focus, a tap or a drag anywhere else hides the keyboard: elsewhere in the sheet,
+   * on the story or on the bottom bar. Touches on a text input move the caret or the focus instead.
+   */
+  override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+    when (event.actionMasked) {
+      MotionEvent.ACTION_DOWN -> {
+        touchDownX = event.rawX
+        touchDownY = event.rawY
+        dismissOnTouch = focusedEditor() != null && !isOverTextEditor(rootView, event.rawX.toInt(), event.rawY.toInt())
+      }
+      MotionEvent.ACTION_MOVE -> if (dismissOnTouch && hypot(event.rawX - touchDownX, event.rawY - touchDownY) > touchSlop) {
+        dismissOnTouch = false
+        dismissKeyboard()
+      }
+      MotionEvent.ACTION_UP -> if (dismissOnTouch) {
+        dismissOnTouch = false
+        post { dismissKeyboard() }
+      }
+      MotionEvent.ACTION_CANCEL -> dismissOnTouch = false
+    }
+    val handled = super.dispatchTouchEvent(event)
+    // A touch outside the sheet goes to the views behind it, so this layout sees no more of it.
+    if (event.actionMasked == MotionEvent.ACTION_DOWN && !handled && dismissOnTouch) {
+      dismissOnTouch = false
+      dismissKeyboard()
+    }
+    return handled
+  }
+
+  private val hitRect = Rect()
+
+  private fun isOverTextEditor(view: View, x: Int, y: Int): Boolean {
+    if (view.visibility != View.VISIBLE || !view.getGlobalVisibleRect(hitRect) || !hitRect.contains(x, y)) return false
+    if (view.onCheckIsTextEditor()) return true
+    if (view is ViewGroup) {
+      for (index in view.childCount - 1 downTo 0) {
+        if (isOverTextEditor(view.getChildAt(index), x, y)) return true
+      }
+    }
+    return false
+  }
+
+  /** A single-line input inside the sheet gets a Done key that hides the keyboard, like a native form. */
+  private fun configureReturnKey(focused: View?) {
+    val editor = focused as? EditText ?: return
+    if (!isInsideSheet(editor) || editor.inputType and InputType.TYPE_TEXT_FLAG_MULTI_LINE != 0) return
+    editor.setOnEditorActionListener { _, actionId, event ->
+      val enter = event?.keyCode == KeyEvent.KEYCODE_ENTER && event.action == KeyEvent.ACTION_DOWN
+      if (actionId == EditorInfo.IME_ACTION_DONE || enter) {
+        dismissKeyboard()
+        true
+      } else {
+        false
+      }
+    }
+    val options = (editor.imeOptions and EditorInfo.IME_MASK_ACTION.inv()) or EditorInfo.IME_ACTION_DONE
+    if (editor.imeOptions != options) {
+      editor.imeOptions = options
+      context.getSystemService(InputMethodManager::class.java)?.restartInput(editor)
+    }
+  }
+
+  private fun isInsideSheet(view: View): Boolean {
+    var current: View? = view
+    while (current != null) {
+      if (current === sheet) return true
+      current = current.parent as? View
+    }
+    return false
+  }
+
+  override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+    super.onLayout(changed, l, t, r, b)
+    // BottomSheetBehavior installs an IME animation callback on the sheet in its first layout. It animates the
+    // sheet's translationY with the keyboard and resets it to 0 at the end, which undoes the keyboard lift
+    // below. The lift here only applies to inputs inside the sheet, so remove Material's callback.
+    if (!removedMaterialImeCallback && sheet.isLaidOut) {
+      removedMaterialImeCallback = true
+      ViewCompat.setWindowInsetsAnimationCallback(sheet, null)
+    }
+  }
+
   override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
     super.onSizeChanged(w, h, oldw, oldh)
     if (isOpen) post { report(if (behavior.state == BottomSheetBehavior.STATE_DRAGGING) sheet.top else restingTop(detent)) }
   }
 }
+
+/** Sheets that have an input with focus, and the window's soft input mode before the first of them. */
+private val softInputOwners = mutableSetOf<BottomSheetLayout>()
+private var savedSoftInputMode: Int? = null

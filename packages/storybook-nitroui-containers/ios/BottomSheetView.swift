@@ -17,6 +17,7 @@ final class BottomSheetView: UIView, UIGestureRecognizerDelegate {
   private let grabber = UIView()
   private let titleLabel = UILabel()
   private lazy var pan = UIPanGestureRecognizer(target: self, action: #selector(handlePan(_:)))
+  private lazy var keyboardDismissal = KeyboardDismissGestures(container: panel)
 
   private(set) var isOpen = false
   private var allowed: [SheetDetent] = [.collapsed, .medium, .large]
@@ -84,6 +85,16 @@ final class BottomSheetView: UIView, UIGestureRecognizerDelegate {
     fatalError("init(coder:) is not supported")
   }
 
+  override func didMoveToWindow() {
+    super.didMoveToWindow()
+    keyboardDismissal.attach(to: window)
+  }
+
+  /// Closing, collapsing or dragging the sheet hides the keyboard of an input inside it.
+  private func dismissKeyboard() {
+    keyboardDismissal.dismiss()
+  }
+
   // MARK: Configuration
 
   /// Appearance and behaviour that do not move the sheet by themselves.
@@ -123,6 +134,7 @@ final class BottomSheetView: UIView, UIGestureRecognizerDelegate {
     }
     if open && (target != detent || allowedChanged) {
       detent = target
+      if detent == .collapsed { dismissKeyboard() }
       animate(to: top(for: detent), velocity: 0)
     }
   }
@@ -253,6 +265,7 @@ final class BottomSheetView: UIView, UIGestureRecognizerDelegate {
   }
 
   private func hidePanel() {
+    dismissKeyboard()
     animate(to: hiddenTop, velocity: 0)
   }
 
@@ -297,6 +310,7 @@ final class BottomSheetView: UIView, UIGestureRecognizerDelegate {
   @objc private func handleDimmingTap() {
     if dismissible && dismissOnDimTap {
       isOpen = false
+      dismissKeyboard()
       animate(to: hiddenTop, velocity: 0)
       let callback = onDismiss
       DispatchQueue.main.async { callback?() }
@@ -317,6 +331,8 @@ final class BottomSheetView: UIView, UIGestureRecognizerDelegate {
       panel.layer.removeAllAnimations()
       dragStartTop = panel.layer.presentation()?.frame.minY ?? panelTop
       panelTop = dragStartTop
+      // While dragging, the keyboard's hiding only updates the geometry the drag settles on.
+      dismissKeyboard()
     case .changed:
       let proposed = dragStartTop + gesture.translation(in: self).y
       panelTop = rubberBanded(proposed)
@@ -332,6 +348,7 @@ final class BottomSheetView: UIView, UIGestureRecognizerDelegate {
       let startedAtLowest = dragStartTop >= lowestTop - 1
       if dismissible && (panelTop > halfwayOut || startedAtLowest && projected > halfwayOut) {
         isOpen = false
+        dismissKeyboard()
         animate(to: hiddenTop, velocity: velocity)
         let callback = onDismiss
         DispatchQueue.main.async { callback?() }
@@ -347,6 +364,7 @@ final class BottomSheetView: UIView, UIGestureRecognizerDelegate {
   private func settle(on next: SheetDetent, velocity: CGFloat) {
     let changed = next != detent
     detent = next
+    if next == .collapsed { dismissKeyboard() }
     animate(to: top(for: next), velocity: velocity)
     if changed {
       let callback = onDetentChange
