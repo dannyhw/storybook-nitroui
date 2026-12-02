@@ -1,0 +1,106 @@
+/**
+ * Messages between the device, the relay in the `storybook dev` process, and the proxy
+ * `iframe.html` the web manager loads.
+ *
+ * Two kinds of text frames share each socket:
+ * - Storybook channel frames: telejson of `{ key: 'storybook-channel', event, refId }`, the same
+ *   string `PostMessageTransport` posts between the web manager and its preview. The relay and the
+ *   proxy forward them unparsed.
+ * - Control frames: JSON objects whose first key is `nitroui`.
+ */
+
+/** Path of the relay websocket on the Storybook dev server. `?role=device|proxy`. */
+export const RELAY_PATH = '/storybook-nitroui/relay'
+/** Path of the MCP endpoint on the Storybook dev server. */
+export const MCP_PATH = '/storybook-nitroui/mcp'
+/** HTTP API used by the `storybook-nitroui test` CLI. */
+export const API_PATH = '/storybook-nitroui/api'
+
+export const CHANNEL_KEY = 'storybook-channel'
+/** Custom channel event the device emits once a story has committed and laid out natively. */
+export const STORY_RENDERED_NATIVELY = 'storybook-nitroui/story-rendered-natively'
+
+export type Frame = { x: number; y: number; width: number; height: number }
+
+export type DeviceInfo = {
+  /** Unique per connection of a JS runtime. */
+  id: string
+  /** Stable across reloads of the same app: `<platform>:<label>`. Proxies remember this. */
+  key: string
+  platform: 'ios' | 'android'
+  /** From the server URL path `/device/<label>`, else the screen size. */
+  label: string
+  serverURL: string
+}
+
+/** The result of rendering a story on the device, once it has settled. */
+export type RenderResult = {
+  storyId: string
+  status: 'rendered' | 'errored' | 'missing' | 'timeout'
+  /** Render errors, exceptions thrown while rendering, and uncaught errors during the render. */
+  errors: { message: string; stack?: string }[]
+  durationMs: number
+  /** Story canvas in window points, after the native layout pass. */
+  frame?: Frame
+  /** Window size in points; with a screenshot's pixel size it gives the display scale. */
+  window?: { width: number; height: number }
+  /** False when the canvas view is not attached (for example the native UI shows the story list). */
+  canvasVisible: boolean
+}
+
+export type ActionRecord = { seq: number; time: number; storyId?: string; name: string; args: unknown[] }
+
+export type DeviceState = {
+  storyId?: string
+  args?: Record<string, unknown>
+  globals: Record<string, unknown>
+  canvasStatus: string
+  lastRender?: RenderResult
+  frame?: Frame
+}
+
+export type RenderParams = {
+  storyId?: string
+  args?: Record<string, unknown>
+  /** Reset the story's args to their initial values before applying `args`. */
+  resetArgs?: boolean
+  globals?: Record<string, unknown>
+  /** Re-render even if the story is already selected (remount). */
+  remount?: boolean
+  timeoutMs?: number
+}
+
+export type RpcMethods = {
+  state: { params: Record<string, never>; result: DeviceState }
+  render: { params: RenderParams; result: RenderResult }
+  actions: { params: { since?: number; clear?: boolean }; result: { actions: ActionRecord[]; last: number } }
+}
+export type RpcMethod = keyof RpcMethods
+
+export type DeviceToRelay =
+  | { nitroui: 'hello'; device: Omit<DeviceInfo, 'id'>; token: string }
+  | { nitroui: 'rpc-result'; id: number; result?: unknown; error?: string }
+  | { nitroui: 'rendered'; result: RenderResult }
+
+export type RelayToDevice =
+  | { nitroui: 'welcome'; id: string }
+  | { nitroui: 'attach' }
+  | { nitroui: 'detach' }
+  /** A proxy bound to this device: replay the state a freshly loaded web manager needs. */
+  | { nitroui: 'snapshot' }
+  | { nitroui: 'rpc'; id: number; method: RpcMethod; params: unknown }
+
+export type DeviceSummary = DeviceInfo & { connectedAt: number; storyId?: string }
+
+export type RelayToProxy =
+  | { nitroui: 'devices'; devices: DeviceSummary[]; bound?: string }
+  | { nitroui: 'rendered'; deviceId: string; result: RenderResult }
+  | { nitroui: 'mirror'; deviceId: string; storyId: string; url: string }
+
+export type ProxyToRelay =
+  | { nitroui: 'bind'; key?: string; id?: string }
+  | { nitroui: 'mirror'; enabled: boolean }
+
+export function isControlFrame(data: string) {
+  return data.startsWith('{"nitroui":')
+}
