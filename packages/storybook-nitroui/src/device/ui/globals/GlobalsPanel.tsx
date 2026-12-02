@@ -14,7 +14,10 @@ import {
   locales,
   viewportOptions,
 } from '../preview/environment.ts'
-import { Section, SectionHeader, Separator, TextButton } from '../primitives.tsx'
+import { NAME_COLUMN } from '../controls/ArgRow.tsx'
+import { Icon } from '../icons/Icon.tsx'
+import { LockIcon, UndoIcon } from '../icons/storybookIcons.ts'
+import { IconButton, SectionHeader } from '../primitives.tsx'
 import { deepEqual } from '../session.ts'
 import { isIOS, useTheme } from '../theme.ts'
 
@@ -73,9 +76,11 @@ export function GlobalsPanel() {
 
   return (
     <View layout={{ paddingBottom: 16 }}>
-      <View layout={{ flexDirection: 'row', justifyContent: 'flex-end', paddingHorizontal: 16, paddingTop: 4 }}>
-        <TextButton
-          title="Reset globals"
+      <View layout={{ flexDirection: 'row', alignItems: 'center', minHeight: 40, paddingLeft: 20, paddingRight: 8 }}>
+        <Text fontSize={13} fontWeight="bold" color={theme.textMutedColor} layout={{ width: NAME_COLUMN }}>Global</Text>
+        <Text fontSize={13} fontWeight="bold" color={theme.textMutedColor} layout={{ flex: 1, paddingLeft: 15 }}>Value</Text>
+        <IconButton
+          icon={UndoIcon}
           disabled={changed.length === 0}
           onPress={() => api.updateGlobals(Object.fromEntries(changed.map((name) => [name, undefined])))}
         />
@@ -83,18 +88,17 @@ export function GlobalsPanel() {
       {userTypes.length > 0 ? (
         <>
           <SectionHeader title="Toolbar" />
-          <Section>
-            {userTypes.map(([name, type], index) => (
+          <View>
+            {userTypes.map(([name, type]) => (
               <View key={name}>
-                {index > 0 ? <Separator /> : null}
                 <ToolbarRow name={name} type={type as InputType & { toolbar: Toolbar }} value={globals[name]} locked={locked(name)} onChange={(value) => set(name, value)} />
               </View>
             ))}
-          </Section>
+          </View>
         </>
       ) : null}
       <SectionHeader title="Environment" />
-      <Section>
+      <View>
         {builtIn('colorScheme') ? (
           <Row title="Appearance" locked={locked('colorScheme')} segmented>
             <SegmentedControl
@@ -137,7 +141,7 @@ export function GlobalsPanel() {
         ) : null}
         {viewport?.disable === true ? null : (
           <Row title="Viewport" locked={locked('viewport')}>
-            <View layout={{ alignItems: 'flex-end', gap: 8 }}>
+            <View layout={{ alignItems: 'flex-start', gap: 8 }}>
               <SelectMenu
                 options={viewportChoices}
                 value={viewportGlobal.value ?? NONE}
@@ -146,7 +150,7 @@ export function GlobalsPanel() {
               />
               {viewportGlobal.value === undefined ? null : (
                 <View layout={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                  <Text fontSize={14} color={theme.secondaryLabel}>Rotate</Text>
+                  <Text fontSize={13} color={theme.textMutedColor}>Rotate</Text>
                   <Switch
                     value={viewportGlobal.isRotated === true}
                     disabled={locked('viewport')}
@@ -167,8 +171,9 @@ export function GlobalsPanel() {
             />
           </Row>
         )}
-      </Section>
-      <Text fontSize={12} color={theme.tertiaryLabel} layout={{ paddingHorizontal: 20, paddingTop: 8 }}>
+      </View>
+      <View layout={{ height: 1 }} style={{ background: theme.appBorderColor }} />
+      <Text fontSize={12} color={theme.tertiaryLabel} layout={{ paddingHorizontal: 20, paddingTop: 10 }}>
         {`Applied natively to the story only (${environmentGlobalNames.join(', ')}). NitroUI content reads them with usePreviewEnvironment().`}
       </Text>
     </View>
@@ -176,27 +181,32 @@ export function GlobalsPanel() {
 }
 
 /**
- * A settings row. `segmented` rows stack the control under the title on Android, where Material 3
- * segmented buttons need the full width for their labels.
+ * A row in the Controls table's style: the name column, then the native control. `segmented` rows
+ * stack the control under the title on Android, where Material 3 segmented buttons need the full
+ * width for their labels.
  */
-function Row({ title, locked, last = false, segmented = false, children }: { title: string; locked: boolean; last?: boolean; segmented?: boolean; children: ReactNode }) {
+function Row({ title, locked, segmented = false, children }: { title: string; locked: boolean; last?: boolean; segmented?: boolean; children: ReactNode }) {
   const theme = useTheme()
   const stacked = segmented && !isIOS
   return (
-    <View>
-      <View
-        layout={stacked
-          ? { flexDirection: 'column', alignItems: 'stretch', gap: 8, paddingHorizontal: 16, paddingVertical: 10 }
-          : { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingHorizontal: 16, paddingVertical: 10, minHeight: theme.rowHeight }}
-      >
-        <View layout={{ flexShrink: 0 }}>
-          <Text color={theme.label}>{title}</Text>
-          {locked ? <Text fontSize={12} color={theme.secondaryLabel}>Set by the story</Text> : null}
-        </View>
-        {/* The control gives way to the title, never the other way round. */}
-        <View layout={stacked ? {} : { flexShrink: 1, alignItems: 'flex-end' }}>{children}</View>
+    <View
+      layout={stacked
+        ? { flexDirection: 'column', alignItems: 'stretch', gap: 8, paddingLeft: 20, paddingRight: 12, paddingVertical: 10 }
+        : { flexDirection: 'row', alignItems: 'center', paddingLeft: 20, paddingRight: 12, paddingVertical: 10, minHeight: 48 }}
+      style={{ background: theme.appContentBg }}
+    >
+      <View layout={{ position: 'absolute', left: 0, right: 0, top: 0, height: 1 }} style={{ background: theme.appBorderColor }} />
+      <View layout={{ width: stacked ? undefined : NAME_COLUMN, gap: 2 }}>
+        <Text fontSize={13} fontWeight="bold" color={theme.textColor}>{title}</Text>
+        {locked ? (
+          <View layout={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+            <Icon icon={LockIcon} size={10} color={theme.textMutedColor} />
+            <Text fontSize={11} color={theme.textMutedColor}>Set by the story</Text>
+          </View>
+        ) : null}
       </View>
-      {last ? null : <Separator />}
+      {/* The control gives way to the title, never the other way round. */}
+      <View layout={stacked ? {} : { flex: 1, paddingLeft: 15, alignItems: 'flex-start' }}>{children}</View>
     </View>
   )
 }

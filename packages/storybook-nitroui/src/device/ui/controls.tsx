@@ -109,8 +109,8 @@ export function TextControl({ type, value, onChange, argType }: ControlProps) {
             onChange(result.value)
           }
         }}
-        layout={{ paddingVertical: 8, paddingHorizontal: 10, minHeight: type === 'object' ? 72 : undefined }}
-        style={{ background: theme.groupedBackground, cornerRadius: 8 }}
+        layout={{ paddingVertical: 6, paddingHorizontal: 10, minHeight: type === 'object' ? 72 : 32 }}
+        style={{ background: theme.inputBg, cornerRadius: theme.radius }}
       />
       {options !== undefined ? (
         <Text fontSize={12} color={theme.secondaryLabel} layout={{ marginTop: 4 }}>{`One of: ${options.map(String).join(', ')}`}</Text>

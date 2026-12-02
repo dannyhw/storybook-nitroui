@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { TextInput, type SharedViewProps, type TextInputRef } from 'nitro-ui-renderer'
+import { TextInput, View, type SharedViewProps, type TextInputRef } from 'nitro-ui-renderer'
 import { isIOS, useTheme } from '../theme.ts'
 
 /** Straight quotes and dashes instead of the iOS "smart" ones, which break JSON and code. */
@@ -32,7 +32,15 @@ export function Field({ text, onText, placeholder, multiline = false, plain = fa
     shown.current = text
     native.setText(text)
   }, [text])
+  // Web's form inputs: input background, a 1 px input border, 4 px corners.
+  // TODO: a border (borderWidth) around a TextInput that measures its own height breaks NitroUI's
+  // layout of the whole tree, so the border is a 1 px padding on a border-colored wrapper.
   return (
+    <View
+      layout={{ padding: 1, ...layout }}
+      style={{ background: error ? theme.error : theme.inputBorder, cornerRadius: theme.radius, opacity: disabled ? 0.5 : 1 }}
+    >
+    <View style={{ background: error ? (((theme.error & 0xffffff00) | 0x1a) >>> 0) : theme.inputBg, cornerRadius: theme.radius - 1 }}>
     <TextInput
       // `multiline` cannot change on a mounted input.
       key={multiline ? 'multi' : 'single'}
@@ -47,12 +55,9 @@ export function Field({ text, onText, placeholder, multiline = false, plain = fa
         shown.current = next
         onText(next)
       }}
-      layout={{ paddingVertical: isIOS ? 8 : 12, paddingHorizontal: isIOS ? 10 : 14, minHeight: multiline ? 88 : undefined, ...layout }}
-      style={{
-        background: error ? (((theme.error & 0xffffff00) | 0x26) >>> 0) : theme.fill,
-        cornerRadius: isIOS ? 8 : 4,
-        opacity: disabled ? 0.5 : 1,
-      }}
+      layout={{ paddingVertical: isIOS ? 6 : 10, paddingHorizontal: 10, minHeight: multiline ? 88 : 32 }}
     />
+    </View>
+    </View>
   )
 }

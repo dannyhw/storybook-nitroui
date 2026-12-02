@@ -4,15 +4,16 @@ import type { Parameters, StoryId, StrictInputType } from 'storybook/internal/ty
 import { useStorybookApi, useStorybookState } from '../../hooks.ts'
 import { Control, controlType, type ControlType } from '../controls.tsx'
 import { useRenderCount } from '../perf.ts'
-import { Dot, TextButton } from '../primitives.tsx'
+import { UndoIcon } from '../icons/storybookIcons.ts'
+import { IconButton, TextButton } from '../primitives.tsx'
 import { deepEqual } from '../session.ts'
-import { isIOS, useTheme } from '../theme.ts'
+import { useTheme } from '../theme.ts'
 
-/**
- * Widgets narrow enough to sit at the trailing edge of the row, as in iOS Settings and M3 lists.
- * Material 3 segmented buttons need the full width for their labels, so inline radios stack there.
- */
-const trailingTypes = new Set<ControlType | undefined>(isIOS ? ['boolean', 'number', 'select', 'inline-radio'] : ['boolean', 'number', 'select'])
+/** Width of web's Name column on a phone-sized panel; the Control column takes the rest. */
+export const NAME_COLUMN = 120
+
+/** Controls that need the whole row: they go under the name instead of in the Control column. */
+const fullWidthTypes = new Set<ControlType | undefined>(['object'])
 
 /** Web's "Set boolean" / "Set string" / ... buttons, with the value each one seeds. */
 function setDefault(type: ControlType | undefined, argType: StrictInputType): { label: string; value: unknown } | undefined {
@@ -37,15 +38,17 @@ function summaryText(value: unknown): string | undefined {
 }
 
 /**
- * One arg. It subscribes to its own value only, so editing an arg re-renders this row and the
- * story, and nothing else in the chrome.
+ * One arg, as a row of web's ArgsTable: the name (bold, with a red asterisk when required), its
+ * description and default below it, and the native control in the Control column. A modified arg
+ * gets a reset icon. The row subscribes to its own value only, so editing an arg re-renders this row
+ * and the story, and nothing else in the chrome.
  */
-export const ArgRow = memo(function ArgRow({ storyId, name, argType, parameters, last }: {
+export const ArgRow = memo(function ArgRow({ storyId, name, argType, parameters }: {
   storyId: StoryId
   name: string
   argType: StrictInputType
   parameters: Parameters | undefined
-  last: boolean
+  last?: boolean
 }) {
   useRenderCount(`ArgRow:${name}`)
   const theme = useTheme()
@@ -66,33 +69,33 @@ export const ArgRow = memo(function ArgRow({ storyId, name, argType, parameters,
 
   let control
   if (type === undefined || disabled) {
-    control = <Text color={theme.secondaryLabel}>{isFunction ? 'Logged in Actions' : '-'}</Text>
+    control = <Text fontSize={13} color={theme.textMutedColor}>{isFunction ? 'Logged in Actions' : '-'}</Text>
   } else if (setter !== undefined) {
     control = <TextButton title={setter.label} onPress={() => onChange(setter.value)} layout={{ alignSelf: 'flex-start' }} />
   } else {
     control = <Control name={name} argType={argType} type={type} value={value} onChange={onChange} parameters={parameters} />
   }
-  const trailing = trailingTypes.has(type) || setter !== undefined || type === undefined || disabled
+  const fullWidth = fullWidthTypes.has(type) && setter === undefined && !disabled
+  const details = [typeSummary, defaultSummary === undefined ? undefined : `Default: ${defaultSummary}`].filter(Boolean).join('  ·  ')
 
   return (
-    <View layout={{ paddingHorizontal: 16, paddingVertical: isIOS ? 10 : 12, gap: 6 }}>
-      <View layout={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 30 }}>
-        <View layout={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-          <Text fontSize={isIOS ? 17 : 16} color={theme.label} numberOfLines={1}>{name}</Text>
-          {required ? <Text color={theme.error}>*</Text> : null}
-          {modified ? <Dot color={theme.modified} size={7} /> : null}
+    <View layout={{ paddingLeft: 20, paddingRight: 8, paddingVertical: 10, gap: 8 }} style={{ background: theme.appContentBg }}>
+      <View layout={{ position: 'absolute', left: 0, right: 0, top: 0, height: 1 }} style={{ background: theme.appBorderColor }} />
+      <View layout={{ flexDirection: 'row', alignItems: 'flex-start' }}>
+        <View layout={{ width: fullWidth ? undefined : NAME_COLUMN, flex: fullWidth ? 1 : undefined, gap: 4, paddingTop: 2 }}>
+          <View layout={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
+            <Text fontSize={13} fontWeight="bold" color={theme.textColor} numberOfLines={2}>{name}</Text>
+            {required ? <Text fontSize={13} color={theme.color.negative}>*</Text> : null}
+          </View>
+          {argType.description ? <Text fontSize={12} color={theme.textMutedColor}>{argType.description}</Text> : null}
+          {details === '' ? null : <Text fontSize={11} color={theme.tertiaryLabel}>{details}</Text>}
         </View>
-        {trailing ? control : null}
-        {modified ? <TextButton title="↺" onPress={reset} /> : null}
+        {fullWidth ? null : <View layout={{ flex: 1, paddingLeft: 15, alignItems: 'stretch', minHeight: 30, justifyContent: 'center' }}>{control}</View>}
+        <View layout={{ width: 36, alignItems: 'center' }}>
+          {modified ? <IconButton icon={UndoIcon} size={30} onPress={reset} /> : null}
+        </View>
       </View>
-      {argType.description ? <Text fontSize={13} color={theme.secondaryLabel}>{argType.description}</Text> : null}
-      {typeSummary !== undefined || defaultSummary !== undefined ? (
-        <Text fontSize={12} color={theme.tertiaryLabel}>
-          {[typeSummary, defaultSummary === undefined ? undefined : `default: ${defaultSummary}`].filter(Boolean).join('  ·  ')}
-        </Text>
-      ) : null}
-      {trailing ? null : <View layout={{ marginTop: 2 }}>{control}</View>}
-      {last || !isIOS ? null : <View layout={{ position: 'absolute', left: 16, right: 0, bottom: 0, height: 0.5 }} style={{ background: theme.separator }} />}
+      {fullWidth ? <View layout={{ paddingRight: 12 }}>{control}</View> : null}
     </View>
   )
 })
