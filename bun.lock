@@ -11,12 +11,15 @@
     "apps/example": {
       "name": "example",
       "dependencies": {
+        "nitro-mmkv": "0.3.0",
         "nitro-ui-cli": "0.3.0",
         "nitro-ui-core": "0.3.0",
         "nitro-ui-glass": "0.3.0",
         "nitro-ui-navigation": "0.3.0",
         "nitro-ui-renderer": "0.3.0",
         "react": "19.3.0",
+        "storybook-nitroui-containers": "workspace:*",
+        "storybook-nitroui-controls": "workspace:*",
       },
       "devDependencies": {
         "@types/react": "19.3.0",
@@ -43,17 +46,23 @@
         "@types/node": "^22.20.3",
         "@types/react": "19.3.0",
         "@typescript/native": "npm:typescript@7.0.2",
+        "nitro-mmkv": "0.3.0",
         "nitro-ui-core": "0.3.0",
         "nitro-ui-navigation": "0.3.0",
         "nitro-ui-renderer": "0.3.0",
         "react": "19.3.0",
+        "storybook-nitroui-containers": "workspace:*",
+        "storybook-nitroui-controls": "workspace:*",
         "typescript": "npm:@typescript/typescript6@^6.0.2",
       },
       "peerDependencies": {
+        "nitro-mmkv": "0.3.0",
         "nitro-ui-core": "0.3.0",
         "nitro-ui-navigation": "0.3.0",
         "nitro-ui-renderer": "0.3.0",
         "react": "19.3.0",
+        "storybook-nitroui-containers": "workspace:*",
+        "storybook-nitroui-controls": "workspace:*",
         "typescript": ">=6",
       },
       "optionalPeers": [
@@ -522,6 +531,8 @@
     "nitro-hermes-linux-x64": ["nitro-hermes-linux-x64@0.0.0-g26fbb82fad39d9d06901adb1d6d630dacc84c877.b3bb940fc2ef06cd7", "", { "os": "linux", "cpu": "x64" }, "sha512-e/b8Cg4tb66oOKm3JEseHkF8ELI1MLBvX0enTHyTNFO1Hd879hhHmlLgV5UBd958ZwlNfFQ1Wr0kUJ78p4Vd0Q=="],
 
     "nitro-hermes-windows64": ["nitro-hermes-windows64@0.0.0-g26fbb82fad39d9d06901adb1d6d630dacc84c877.b3bb940fc2ef06cd7", "", { "os": "win32", "cpu": "x64" }, "sha512-cUx2bJ+AeRmqxtcVounaWB2mx6WTte0+s9DaoNQtUb4soJJtZfhG1XWv2j9Ke/eh4uN7ad+cSe4WO9hRa7RtsA=="],
+
+    "nitro-mmkv": ["nitro-mmkv@0.3.0", "", { "dependencies": { "nitro-core": "1.0.0-alpha.nightly.137.gd4793c40b8b8" } }, "sha512-irhefaTPNNerQJv8Ktm0SphDcaw28Mig29rNqc1KQBsPSLB2YGt6nq8sIyk2HnGqj+7IZfM+3cy+mzHlJi1u6g=="],
 
     "nitro-networking": ["nitro-networking@0.3.0", "", { "dependencies": { "event-target-shim": "5.0.1", "nitro-core": "1.0.0-alpha.nightly.137.gd4793c40b8b8", "web-streams-polyfill": "4.2.0" } }, "sha512-sdSaHV0ey6v80WbwilxNxSdt5YtLErzzInOTjvyA0c5SXU2JJ7aG5oqTiYkz1xoDNZhxYpfYwW1RoH1jSxmVyQ=="],
 

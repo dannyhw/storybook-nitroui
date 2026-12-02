@@ -39,7 +39,10 @@
     "nitro-ui-renderer": "0.3.0",
     "react": "19.3.0",
     "nitro-ui-navigation": "0.3.0",
-    "typescript": ">=6"
+    "typescript": ">=6",
+    "nitro-mmkv": "0.3.0",
+    "storybook-nitroui-containers": "workspace:*",
+    "storybook-nitroui-controls": "workspace:*"
   },
   "devDependencies": {
     "@types/bun": "^1.4.2",
@@ -50,7 +53,10 @@
     "react": "19.3.0",
     "typescript": "npm:@typescript/typescript6@^6.0.2",
     "nitro-ui-navigation": "0.3.0",
-    "@typescript/native": "npm:typescript@7.0.2"
+    "@typescript/native": "npm:typescript@7.0.2",
+    "nitro-mmkv": "0.3.0",
+    "storybook-nitroui-containers": "workspace:*",
+    "storybook-nitroui-controls": "workspace:*"
   },
   "peerDependenciesMeta": {
     "typescript": {

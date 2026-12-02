@@ -19,7 +19,10 @@
     "nitro-ui-navigation": "0.3.0",
     "nitro-ui-glass": "0.3.0",
     "nitro-ui-cli": "0.3.0",
-    "react": "19.3.0"
+    "react": "19.3.0",
+    "nitro-mmkv": "0.3.0",
+    "storybook-nitroui-containers": "workspace:*",
+    "storybook-nitroui-controls": "workspace:*"
   },
   "devDependencies": {
     "@types/react": "19.3.0",
