@@ -1,13 +1,16 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { createListDataSource, List, Text, TextInput, View, type ListRenderers } from 'nitro-ui-renderer'
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { createListDataSource, List, Text, TextInput, View, type ListRenderers, type TextInputRef } from 'nitro-ui-renderer'
 import { MultiSelect } from 'storybook-nitroui-controls'
 import type { StoryId } from 'storybook/internal/types'
 import { useSelectedStoryId, useStoryIndex } from '../../hooks.ts'
 import { useStore } from '../../Store.ts'
+import { Icon } from '../icons/Icon.tsx'
+import { TreeChevronIcon } from '../icons/managerIcons.ts'
+import { BookmarkHollowIcon, CloseIcon, ComponentIcon, FilterIcon, FolderIcon, SearchIcon } from '../icons/storybookIcons.ts'
 import { useRenderCount } from '../perf.ts'
-import { Dot, useTap } from '../primitives.tsx'
+import { Dot, IconButton, useTap } from '../primitives.tsx'
 import { modifiedStories, readUiValue, writeUiValue } from '../session.ts'
-import { isIOS, useTheme } from '../theme.ts'
+import { useTheme, type Theme } from '../theme.ts'
 import { buildTree, filterableTags, filterByTags, searchRows, storyEntries, treeRows, type TreeRow } from './tree.ts'
 
 type Rows = { [Row in TreeRow as Row['type']]: Row['data'] }
@@ -15,21 +18,34 @@ type Rows = { [Row in TreeRow as Row['type']]: Row['data'] }
 /** Toggles and selection go through this module-level ref, so row data stays plain and comparable. */
 const handlers = { select: (_id: StoryId) => {}, toggle: (_id: string) => {} }
 
+// Web's tree geometry (`treeGeometry.ts`): 20 px per level, a 14 px gap before a new top-level
+// section. Rows are 28 px on the web; they are taller here for touch, and the gap is a full row (see
+// `withHeights`).
+const INDENT = 20
+
 /**
- * The story tree: search, a tag filter, then roots, groups, components and stories in a
- * virtualised NitroUI `List` (UICollectionView / RecyclerView). `highlightSelection` marks the open
- * story, for the sidebar beside the canvas.
+ * Web Storybook's sidebar explorer: search, a tag filter, then roots, groups, components and stories
+ * with web's type icons and colors, in a virtualised NitroUI `List` (UICollectionView / RecyclerView).
+ * The selected story is highlighted unless `highlightSelection` is false.
  */
-export function StoryTree({ onSelect, highlightSelection }: { onSelect: (storyId: StoryId) => void; highlightSelection: boolean }) {
+export function StoryTree({ onSelect, highlightSelection = true, bottomPadding = 32 }: { onSelect: (storyId: StoryId) => void; highlightSelection?: boolean; bottomPadding?: number }) {
   useRenderCount('StoryTree')
   const index = useStoryIndex()
   const selected = useSelectedStoryId()
   const theme = useTheme()
   const [query, setQuery] = useState('')
   const [tags, setTags] = useState<string[]>(() => readUiValue('tags', []))
+  const [showTags, setShowTags] = useState(false)
   const [expanded, setExpanded] = useState<ReadonlyMap<string, boolean>>(() => new Map(readUiValue<[string, boolean][]>('expanded', [])))
-  handlers.select = onSelect
+  // Picking a story drops the keyboard, so the sheet can lower and the story shows.
+  const search = useRef<TextInputRef>(null)
+  handlers.select = (id) => {
+    search.current?.blur()
+    onSelect(id)
+  }
+  const animateNext = useRef(false)
   handlers.toggle = useCallback((id: string) => {
+    animateNext.current = true
     setExpanded((previous) => {
       const next = new Map(previous)
       next.set(id, !(rowsRef.current.find((row) => row.key === id)?.data as { expanded?: boolean } | undefined)?.expanded)
@@ -59,82 +75,149 @@ export function StoryTree({ onSelect, highlightSelection }: { onSelect: (storyId
       story: (a, b) => a.data.name === b.data.name && a.data.depth === b.data.depth,
       result: (a, b) => a.data.name === b.data.name && a.data.path === b.data.path,
       empty: (a, b) => a.data === b.data,
+      gap: () => true,
     },
   }))
-  const animate = useRef(false)
+  // Only expanding or collapsing animates. Rows that arrive as story files load, or from a search,
+  // apply at once: animated inserts can leave self-sizing cells at another row's height.
   useEffect(() => {
-    source.replaceData(rows as never, animate.current)
-    animate.current = true
-  }, [rows, source])
+    source.replaceData(withHeights(rows, theme.rowHeight) as never, animateNext.current)
+    animateNext.current = false
+  }, [rows, source, theme.rowHeight])
 
   const renderers = useMemo<ListRenderers<Rows>>(() => ({
-    root: ({ item }) => <RootRow id={item.data.id} name={item.data.name} expanded={item.data.expanded} />,
+    root: ({ item }) => <RootRow {...item.data} />,
     branch: ({ item }) => <BranchRow {...item.data} />,
     story: ({ item }) => <StoryRow id={item.data.id} name={item.data.name} depth={item.data.depth} highlight={highlightSelection} />,
     result: ({ item }) => <StoryRow id={item.data.id} name={item.data.name} depth={0} path={item.data.path} highlight={highlightSelection} />,
-    empty: ({ item }) => <Text color={theme.secondaryLabel} layout={{ padding: 20 }}>{item.data}</Text>,
+    gap: () => null,
+    empty: ({ item }) => <Text fontSize={14} color={theme.textMutedColor} layout={{ padding: 20 }}>{item.data}</Text>,
   }), [highlightSelection, theme])
 
   return (
-    <View layout={{ flex: 1 }} style={{ background: isIOS && highlightSelection ? theme.groupedBackground : theme.background }}>
-      <View layout={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 8 }}>
-        <View layout={{ flex: 1, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, height: isIOS ? 36 : 48 }} style={{ background: theme.fill, cornerRadius: isIOS ? 10 : 24 }}>
-          <Text color={theme.secondaryLabel} layout={{ marginRight: 6 }}>⌕</Text>
-          <TextInput
-            placeholder="Search stories"
-            onTextChanged={({ text }) => setQuery(text)}
-            layout={{ flex: 1, paddingVertical: 6 }}
-          />
-        </View>
-        {allTags.length > 0 ? (
+    <View layout={{ flex: 1 }}>
+      <View layout={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 12, paddingBottom: 8 }}>
+        <SearchField input={search} theme={theme} onQuery={setQuery} />
+        {allTags.length > 0 ? <IconButton icon={FilterIcon} active={showTags || tags.length > 0} onPress={() => setShowTags((open) => !open)} /> : null}
+      </View>
+      {showTags && allTags.length > 0 ? (
+        <View layout={{ paddingHorizontal: 12, paddingBottom: 8 }}>
           <MultiSelect
             options={allTags.map((tag) => ({ label: tag, value: tag }))}
             value={tags}
-            placeholder="Tags"
-            presentation="menu"
+            presentation="chips"
             onValueChange={(next) => {
               setTags(next)
               writeUiValue('tags', next)
             }}
-            // Material's exposed dropdown needs room for its label beside the arrow.
-            layout={isIOS ? { maxWidth: 140 } : { width: 140 }}
           />
-        ) : null}
-      </View>
+        </View>
+      ) : null}
       <List
         dataSource={source}
         renderers={renderers}
         estimatedItemSize={theme.rowHeight}
         layout={{ flex: 1 }}
-        contentPadding={{ bottom: 32 }}
+        contentPadding={{ bottom: bottomPadding }}
       />
+    </View>
+  )
+}
+
+/** Web's `SearchField`: a bordered field with the search icon, and a clear button while it has text. */
+function SearchField({ input, theme, onQuery }: { input: RefObject<TextInputRef | null>; theme: Theme; onQuery: (query: string) => void }) {
+  const [hasText, setHasText] = useState(false)
+  return (
+    <View
+      layout={{ flex: 1, flexDirection: 'row', alignItems: 'center', height: 36, paddingHorizontal: 4, borderWidth: 1 }}
+      style={{ background: theme.appContentBg, borderColor: theme.buttonBorder, cornerRadius: theme.radius + 2 }}
+    >
+      <View layout={{ width: 28, alignItems: 'center' }}>
+        <Icon icon={SearchIcon} color={theme.textMutedColor} />
+      </View>
+      <TextInput
+        ref={input}
+        // TODO: NitroUI's TextInput has no font or color props; it keeps the system text style.
+        placeholder="Find components"
+        onTextChanged={({ text }) => {
+          setHasText(text !== '')
+          onQuery(text)
+        }}
+        layout={{ flex: 1, height: 28 }}
+      />
+      {hasText ? (
+        <IconButton
+          icon={CloseIcon}
+          size={28}
+          onPress={() => {
+            input.current?.setText('')
+            setHasText(false)
+            onQuery('')
+          }}
+        />
+      ) : null}
+    </View>
+  )
+}
+
+const RESULT_HEIGHT = 46
+
+/**
+ * Gives every tree row the same fixed height, the section gap included.
+ * TODO: NitroUI 0.3's iOS list places rows of mixed heights a few points off (its flow layout keeps
+ * estimated sizes), so the gap is a full row instead of web's 14 px.
+ */
+function withHeights(rows: TreeRow[], rowHeight: number) {
+  return rows.map((row) => {
+    switch (row.type) {
+      case 'gap': return { ...row, height: rowHeight }
+      case 'result': return { ...row, height: RESULT_HEIGHT }
+      case 'empty': return row
+      default: return { ...row, height: rowHeight }
+    }
+  })
+}
+
+/** Web's row: indentation by level, a 14 px leading icon, a 14 px label; the selected story is filled blue. */
+function RowFrame({ depth, selected = false, onPress, children }: { depth: number; selected?: boolean; onPress: () => void; children: ReactNode }) {
+  const theme = useTheme()
+  const tap = useTap(onPress)
+  return (
+    <View layout={{ flex: 1, paddingHorizontal: 12 }}>
+      <View
+        gestureRecognizers={tap}
+        layout={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: theme.rowHeight, paddingLeft: 9 + depth * INDENT, paddingRight: 8 }}
+        style={{ background: selected ? theme.treeSelectedBg : undefined, cornerRadius: theme.radius }}
+      >
+        {children}
+      </View>
     </View>
   )
 }
 
 const RootRow = memo(function RootRow({ id, name, expanded }: { id: string; name: string; expanded: boolean }) {
   const theme = useTheme()
-  const tap = useTap(() => handlers.toggle(id))
   return (
-    <View gestureRecognizers={tap} layout={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: 20, paddingBottom: 6 }}>
-      <Text fontSize={isIOS ? 13 : 14} fontWeight="semibold" color={isIOS ? theme.secondaryLabel : theme.tint}>{isIOS ? name.toUpperCase() : name}</Text>
-      <Text fontSize={13} color={theme.secondaryLabel}>{expanded ? '▾' : '▸'}</Text>
-    </View>
+    <RowFrame depth={0} onPress={() => handlers.toggle(id)}>
+      <View layout={{ width: 14, height: 14, alignItems: 'center', justifyContent: 'center' }} style={{ rotate: expanded ? 90 : 0 }}>
+        <Icon icon={TreeChevronIcon} size={8} color={theme.textMutedColor} />
+      </View>
+      <Text fontSize={14} color={theme.textMutedColor} numberOfLines={1} layout={{ flex: 1 }}>{name}</Text>
+    </RowFrame>
   )
 })
 
 const BranchRow = memo(function BranchRow({ id, name, depth, expanded, component }: { id: string; name: string; depth: number; expanded: boolean; component: boolean }) {
   const theme = useTheme()
-  const tap = useTap(() => handlers.toggle(id))
   return (
-    <View
-      gestureRecognizers={tap}
-      layout={{ flexDirection: 'row', alignItems: 'center', height: theme.rowHeight, paddingLeft: 12 + Math.max(0, depth - 1) * 16, paddingRight: 16 }}
-    >
-      <Text fontSize={12} color={theme.secondaryLabel} layout={{ width: 18 }}>{expanded ? '▾' : '▸'}</Text>
-      <Text fontSize={15} color={component ? theme.tint : theme.secondaryLabel} layout={{ width: 22 }}>{component ? '◆' : '▤'}</Text>
-      <Text fontSize={isIOS ? 17 : 16} fontWeight={component ? 'medium' : 'regular'} color={theme.label} numberOfLines={1}>{name}</Text>
-    </View>
+    <RowFrame depth={depth} onPress={() => handlers.toggle(id)}>
+      <Icon icon={component ? ComponentIcon : FolderIcon} color={component ? theme.secondary : theme.groupIcon} />
+      <Text fontSize={14} color={theme.textColor} numberOfLines={1} layout={{ flex: 1 }}>{name}</Text>
+      {/* Touch has no hover to reveal web's chevron, so it stays visible at the trailing edge. */}
+      <View layout={{ width: 14, height: 14, alignItems: 'center', justifyContent: 'center' }} style={{ rotate: expanded ? 90 : 0, opacity: 0.6 }}>
+        <Icon icon={TreeChevronIcon} size={8} color={theme.textMutedColor} />
+      </View>
+    </RowFrame>
   )
 })
 
@@ -142,24 +225,15 @@ const StoryRow = memo(function StoryRow({ id, name, depth, path, highlight }: { 
   const theme = useTheme()
   const selected = useSelectedStoryId() === id && highlight
   const modified = useStore(modifiedStories, (stories) => stories.has(id))
-  const tap = useTap(() => handlers.select(id))
-  const indent = path === undefined ? 12 + depth * 16 + 4 : 20
+  const text = selected ? theme.color.lightest : theme.textColor
   return (
-    <View layout={{ paddingHorizontal: isIOS ? 8 : 12 }}>
-      <View
-        gestureRecognizers={tap}
-        layout={{ flexDirection: 'row', alignItems: 'center', minHeight: theme.rowHeight, paddingLeft: indent - (isIOS ? 8 : 12), paddingRight: 12, paddingVertical: path === undefined ? 0 : 6 }}
-        style={{ background: selected ? theme.selection : undefined, cornerRadius: isIOS ? 10 : theme.rowHeight / 2 }}
-      >
-        <View layout={{ width: 22, alignItems: 'flex-start' }}>
-          <Dot color={selected ? theme.selectedLabel : theme.tertiaryLabel} size={6} />
-        </View>
-        <View layout={{ flex: 1 }}>
-          <Text fontSize={isIOS ? 17 : 16} fontWeight={selected ? 'semibold' : 'regular'} color={selected ? theme.selectedLabel : theme.label} numberOfLines={1}>{name}</Text>
-          {path === undefined ? null : <Text fontSize={13} color={theme.secondaryLabel} numberOfLines={1}>{path}</Text>}
-        </View>
-        {modified ? <Dot color={theme.modified} /> : null}
+    <RowFrame depth={depth} selected={selected} onPress={() => handlers.select(id)}>
+      <Icon icon={BookmarkHollowIcon} color={selected ? theme.color.lightest : theme.color.seafoam} />
+      <View layout={{ flex: 1, paddingVertical: path === undefined ? 0 : 6 }}>
+        <Text fontSize={14} fontWeight={selected ? 'bold' : 'regular'} color={text} numberOfLines={1}>{name}</Text>
+        {path === undefined ? null : <Text fontSize={12} color={selected ? theme.color.lightest : theme.textMutedColor} numberOfLines={1}>{path}</Text>}
       </View>
-    </View>
+      {modified ? <Dot color={selected ? theme.color.lightest : theme.modified} size={6} /> : null}
+    </RowFrame>
   )
 })

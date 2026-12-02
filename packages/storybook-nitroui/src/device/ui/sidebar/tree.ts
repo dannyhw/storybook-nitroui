@@ -58,6 +58,8 @@ export type TreeRow =
   | { type: 'story'; key: string; data: { id: StoryId; name: string; depth: number } }
   | { type: 'result'; key: string; data: { id: StoryId; name: string; path: string } }
   | { type: 'empty'; key: string; data: string }
+  /** The gap before a section, a row of its own (web's 14 px `sectionGap`). */
+  | { type: 'gap'; key: string; data: null }
 
 /**
  * Rows for the visible part of the tree. `expanded` overrides the default per node; by default roots
@@ -67,7 +69,12 @@ export function treeRows(tree: TreeNode[], expanded: ReadonlyMap<string, boolean
   const rows: TreeRow[] = []
   const containsSelected = (node: TreeNode): boolean =>
     node.type === 'story' ? node.id === selected : node.children.some(containsSelected)
-  const visit = (node: TreeNode) => {
+  // Like web's `flattenRows`: a top-level row that follows a nested one starts a new section.
+  let previousTopLevel = true
+  const visit = (node: TreeNode, topLevel: boolean) => {
+    const startsSection = topLevel && rows.length > 0 && !previousTopLevel
+    previousTopLevel = topLevel
+    if (startsSection) rows.push({ type: 'gap', key: `gap:${node.id}`, data: null })
     if (node.type === 'story') {
       rows.push({ type: 'story', key: node.id, data: { id: node.id, name: node.name, depth: node.depth } })
       return
@@ -75,9 +82,9 @@ export function treeRows(tree: TreeNode[], expanded: ReadonlyMap<string, boolean
     const isOpen = expanded.get(node.id) ?? (node.type === 'root' || openByDefault || (selected !== undefined && containsSelected(node)))
     if (node.type === 'root') rows.push({ type: 'root', key: node.id, data: { id: node.id, name: node.name, expanded: isOpen } })
     else rows.push({ type: 'branch', key: node.id, data: { id: node.id, name: node.name, depth: node.depth, expanded: isOpen, component: node.type === 'component' } })
-    if (isOpen) for (const child of node.children) visit(child)
+    if (isOpen) for (const child of node.children) visit(child, false)
   }
-  for (const node of tree) visit(node)
+  for (const node of tree) visit(node, true)
   return rows
 }
 
