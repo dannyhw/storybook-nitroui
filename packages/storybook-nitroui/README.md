@@ -98,6 +98,100 @@ in its place, so `nitro-ui bundle`, Release builds and the app's normal dev bund
 `storybook` and `storybook-nitroui` in `devDependencies` and do not import `storybook-nitroui/device`
 from `src/`.
 
+## Web UI and remote control
+
+The web Storybook at `http://localhost:6006` drives the device. Its preview `iframe.html` is a small proxy page.
+The proxy forwards the manager's channel to the app through a websocket relay in the `storybook dev` process
+(`/storybook-nitroui/relay`). Selecting stories, Controls, toolbar globals and the Actions panel work as in a
+browser Storybook. The device stays the source of truth:
+
+- A story picked on the device moves the web manager to it.
+- A story picked on the web opens it on the device.
+- Arg edits on either side show on both.
+
+- **Several devices.** Each one is named by a `/device/<name>` suffix on its server URL. For example, launch
+  with `-NitroUIDevServerURL http://localhost:8082/device/<simulator UDID>`, or `<adb serial>` on Android. The
+  proxy shows a device picker when more than one is connected, and it remembers the choice.
+- **Mirror canvas.** This proxy checkbox shows a screenshot of the native canvas after each render. It works
+  only on simulators and emulators.
+- **Idle cost.** The app opens the relay socket at startup. Until a web preview, an agent or a test run attaches,
+  it serialises nothing.
+- **Reconnects.** Both the app and the proxy reconnect with backoff. On reconnect, the proxy re-sends the
+  manager's story and the app re-sends its state.
+- **Android.** Also forward the Storybook port: `adb reverse tcp:6006 tcp:6006`.
+
+## Rendered signal and screenshots
+
+After a story commits natively and two frames have passed, the device channel emits
+`storybook-nitroui/story-rendered-natively` with this payload:
+
+`{ storyId, status: 'rendered' | 'errored' | 'missing', errors, durationMs, frame, window, canvasVisible }`
+
+`errors` includes render errors, `STORY_THREW_EXCEPTION`, and uncaught timer, `requestAnimationFrame` and
+promise errors. `frame` is the canvas rectangle in window points.
+
+Screenshots use simulator tooling (`xcrun simctl io <udid> screenshot`, or `adb exec-out screencap`) cropped
+to `frame`. The simulator is found from the `/device/<UDID>` suffix, then from the app's launch arguments, then
+as the only booted simulator.
+
+HTTP API (no browser Origin needed):
+
+- `GET /storybook-nitroui/api/screenshot?storyId=…[&scope=screen]`
+- `POST /storybook-nitroui/api/render` with `{ storyId, args, globals, resetArgs }`
+- `GET /storybook-nitroui/api/devices`
+- `GET /storybook-nitroui/api/actions`
+
+## MCP
+
+`storybook dev` serves an MCP endpoint at `http://localhost:6006/storybook-nitroui/mcp` (streamable HTTP):
+
+```sh
+claude mcp add --transport http storybook-nitroui http://localhost:6006/storybook-nitroui/mcp
+```
+
+Tools:
+
+| Tool | What it does |
+| --- | --- |
+| `nitroui-list-devices` | Lists connected devices. |
+| `nitroui-list-stories` | Lists stories. Takes `query` and `tags`. |
+| `nitroui-select-story` | Renders a story with optional args and globals, and waits for the native commit. |
+| `nitroui-set-args` | Changes args on the device. |
+| `nitroui-set-globals` | Changes globals on the device. |
+| `nitroui-get-state` | Returns the current story, args and globals. |
+| `nitroui-screenshot` | Returns an image block and saves the PNG under `.nitro/storybook/screenshots`. |
+| `nitroui-get-actions` | Returns logged `onPress`/`fn()` calls. |
+| `nitroui-run-tests` | Runs stories as tests. |
+| `docs-list`, `docs-show`, `docs-show-story` | Storybook's component manifests and docs. |
+
+The device tools are also registered as the `nitroui` toolset in Storybook's toolset registry.
+
+`@storybook/addon-mcp` keeps working at `/mcp` for docs and story previews. Its 11.0 release serves a fixed
+tool list, so the device tools live on their own endpoint.
+
+## Stories as tests
+
+`storybook-nitroui test` renders each story on a simulator or emulator through a running `storybook dev`. A story
+fails on a render error, an exception or an uncaught error, or when its screenshot differs from the baseline.
+Results stream to the terminal and show in the web sidebar and the Testing widget. The widget's **Run** button
+starts the same run.
+
+```sh
+storybook-nitroui test --url http://localhost:6006                  # stories tagged `test` (the default tag)
+storybook-nitroui test --stories 'components-button*' --tags beta   # filter by id/title glob and tags
+storybook-nitroui test --screenshots                                 # compare with .storybook/screenshots/<platform>/<id>.png
+storybook-nitroui test --update                                      # write the baselines
+# CI: start Storybook, launch the app on a simulator, write JUnit, exit 1 on failure
+storybook-nitroui test --start --launch ios --udid booted --bundle-id com.example.example --junit reports/stories.xml
+```
+
+- **Baselines.** A mismatch writes `__failures__/<id>.png` and `<id>.diff.png` next to the baseline. The
+  thresholds are a pixelmatch threshold of 0.1 and at most 0.1% of pixels changed.
+- **Tag filters.** An explicit `--tags` filter also selects stories tagged `!test`. `Examples/Test runner` in the
+  example app holds deliberately failing stories: `--tags failing-demo`.
+- **Remounting.** Each story is remounted with its initial args.
+- **No play functions.** NitroUI has no API to query views or simulate input yet.
+
 ## Device API
 
 Everything below comes from `storybook-nitroui/device`.
@@ -162,3 +256,5 @@ Each is marked with a `// TODO:` in the source.
 - iOS `TextInput` inserts smart quotes, so the object control normalises them before `JSON.parse`.
 - There are no dynamic system colors yet (#895), so the theme picks colors from `useColorScheme`.
 - Storybook's `core/docgen` service is internal-only. It is read with `{ internal: true }`.
+- There is no native view snapshot API, so screenshots use `simctl`/`adb` and crop to the canvas frame. They do not work on physical devices and include anything drawn over the canvas, such as the manager sheet or the error toast.
+- The web preview's browser-only addons (`@storybook/addon-*` preview annotations, such as addon-mcp's) are left out of the device bundle because they touch `window`.
