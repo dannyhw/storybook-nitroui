@@ -58,9 +58,10 @@ Rule of thumb: reuse Storybook core everywhere, replace only the DOM (renderer, 
 Native switch callback (`useNativeControl`) → `ArgRow` `onChange` → `ManagerStore.updateArgs()` emits
 `UPDATE_STORY_ARGS` (in-process, synchronous) → core `onUpdateArgs`: `ArgsStore.update()`, await
 `StoryRender.rerender()` → `renderToCanvas` in a transition, story root commits → `STORY_ARGS_UPDATED` →
-`ManagerStore` replaces `stories[id]` → only the row whose selector value changed re-renders. If a remote is
-attached, `RemoteTransport` sends the event over the relay; `session.ts` saves the arg delta to MMKV
-(coalesced, 300 ms).
+`ManagerStore` replaces `stories[id]` → only the row whose selector value changed re-renders. Until then
+`useNativeControl` keeps the user's value on the native view (it reverts a change not accepted within 1 s).
+If a remote is attached, `RemoteTransport` sends the event over the relay; `session.ts` saves the arg delta
+to MMKV (coalesced, 300 ms).
 
 The chrome does not re-render because the story is a separate React root, `ArgsPanel` subscribes only to the
 visible row keys and a `modified` flag, each `ArgRow` is memoised and selects its own value, `StoryCanvas`
@@ -113,8 +114,8 @@ control frames start with `{"nitroui":` (`core/remote/protocol.ts`). A device (`
 `?role=device`) is idle until a proxy binds: `RemoteTransport.send()` returns before serialising. On bind
 the relay sends `attach` and `snapshot`; the device replays globals and the current story to the remote
 only, then the proxy re-sends the manager's story, which wins. Native selections reach the web as
-`SELECT_STORY`. Devices are named by `/device/<label>`; the proxy remembers the chosen key; both sides
-reconnect with backoff.
+`SELECT_STORY`. Devices are named by `/device/<label>` (unnamed: `<platform>-<id>`, the id kept in MMKV);
+the proxy remembers the chosen key; both sides reconnect with backoff.
 
 ## 8. MCP, the rendered signal and screenshots
 
@@ -151,14 +152,18 @@ Lazy, 500 story files: 2095 to 2342 ms process start to first story, 1 of 503 fi
 Workarounds: re-implemented dev server, copied `refreshPlugin`, path-loaded `optimizeNitroReexports`, a
 `Proxy` view controller for the story root, `canvasInsets` for layout, Hermes shims and bounded console,
 measure callbacks for self-sizing, an own non-modal sheet, per-scheme chrome colours, quote straightening,
-search above the tree, `simctl`/`adb` screenshots, internal Storybook services, a separate MCP endpoint.
+search above the tree, `simctl`/`adb` screenshots, internal Storybook services, a separate MCP endpoint,
+the story tree's cold first `List` bind warning logged as info (`ui/sidebar/coldListBind.ts`).
 Not possible yet: play functions, docs on device, per-subtree scheme/Dynamic Type/RTL for NitroUI views,
 physical-device screenshots, deep links.
 
 Review notes (details in the HTML page): `parameters.nitroui.layout` is never read; native packages ship in
-Release binaries; native controls may snap back before `STORY_ARGS_UPDATED` arrives; timer wrappers stay
-installed after the first render RPC; unnamed devices share the key `<platform>:<platform>`; the web Run
-button never compares screenshots; argTypes HMR does not update the open story.
+Release binaries; the web Run button never compares screenshots; argTypes HMR does not update the open
+story. Fixed after device checks: native controls snapping back before `STORY_ARGS_UPDATED` (they now keep
+the user's value until the owner answers, or revert after 1 s), timer wrappers staying installed after the
+first render RPC (now scoped to the RPC, and they rethrow), unnamed devices sharing the key `ios:ios` (now
+`<platform>-<id>` with an id kept in MMKV). Worked around: the dev "1 Warning" toast was NitroUI's `List`
+slow-bind warning for the story tree's cold first bind; that one warning is logged as info.
 
 ## How to run it
 
