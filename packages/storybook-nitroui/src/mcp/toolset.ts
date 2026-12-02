@@ -1,0 +1,191 @@
+/**
+ * The `nitroui` toolset: device tools in Storybook's toolset registry. Storybook surfaces registered
+ * toolsets on its own transports (the `storybook tools` CLI, the SDK); `server.ts` serves them, with
+ * core's `docs` toolset, over MCP.
+ */
+import { mkdir, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import * as v from 'valibot'
+import { defineToolset } from 'storybook/open-service'
+import type { StoryIndex } from 'storybook/internal/types'
+import { deviceActions, deviceState, renderOnDevice, screenshot, selectStories } from '../server/device-tools.ts'
+import { getRelay } from '../server/relay.ts'
+import { runDeviceTests } from '../test-runner/run.ts'
+import type { RenderResult } from '../remote/protocol.ts'
+
+export type ToolsetEnvironment = {
+  getIndex: () => Promise<StoryIndex>
+  /** Where screenshots are written so an agent (or a person) can open them. */
+  screenshotDirectory: string
+  testScreenshotDirectory: string
+}
+
+const device = v.optional(v.pipe(v.string(), v.description('Device id, key (ios:<udid>), label or platform. Defaults to the most recently connected device.')))
+const record = v.record(v.string(), v.unknown())
+
+function describeRender(result: RenderResult, label: string) {
+  const lines = [`Story \`${result.storyId}\` on ${label}: **${result.status}** in ${result.durationMs} ms.`]
+  for (const error of result.errors) lines.push(`- ${error.message}`)
+  if (!result.canvasVisible) lines.push('The canvas is not on screen on the device (the native UI may show the story list).')
+  return lines.join('\n')
+}
+
+async function savePng(directory: string, name: string, png: Buffer) {
+  await mkdir(directory, { recursive: true })
+  const path = join(directory, `${name.replace(/[^a-zA-Z0-9_.-]+/g, '_')}.png`)
+  await writeFile(path, png)
+  return path
+}
+
+export function createNitroToolset(env: ToolsetEnvironment) {
+  return defineToolset({
+    id: 'nitroui',
+    description: 'Drive stories rendered natively on NitroUI devices (iOS simulator, Android emulator).',
+    methods: {
+      listDevices: {
+        title: 'List NitroUI devices',
+        description: 'Lists the NitroUI apps connected to this Storybook, most recent first, with the story each shows.',
+        input: v.strictObject({}),
+        requiresDevServer: true,
+        handler: () => {
+          const devices = getRelay().listDevices()
+          return {
+            ok: true,
+            data: { devices },
+            markdown: devices.length === 0
+              ? 'No device is connected. Launch the NitroUI app against this Storybook.'
+              : devices.map((d) => `- \`${d.key}\` (id \`${d.id}\`, ${d.platform})${d.storyId === undefined ? '' : `: showing \`${d.storyId}\``}`).join('\n'),
+          }
+        },
+      },
+      listStories: {
+        title: 'List stories',
+        description: 'Lists stories from the story index (no device needed). Filter by id/title prefix or glob, and by tags.',
+        input: v.strictObject({
+          query: v.optional(v.array(v.string())),
+          tags: v.optional(v.array(v.string())),
+        }),
+        positional: 'query',
+        handler: async ({ query, tags }) => {
+          const stories = selectStories(await env.getIndex(), { include: query, tags })
+          return {
+            ok: true,
+            data: { stories: stories.map(({ id, title, name, tags: storyTags, importPath }) => ({ id, title, name, tags: storyTags, importPath })) },
+            markdown: stories.length === 0 ? 'No stories match.' : stories.map((s) => `- \`${s.id}\`: ${s.title} / ${s.name}`).join('\n'),
+          }
+        },
+      },
+      selectStory: {
+        title: 'Render a story on the device',
+        description: 'Selects a story on the device, optionally with args and globals, and waits until it has rendered natively. Returns render errors and timing.',
+        input: v.strictObject({
+          storyId: v.string(),
+          args: v.optional(record),
+          resetArgs: v.optional(v.boolean()),
+          globals: v.optional(record),
+          device,
+        }),
+        requiresDevServer: true,
+        handler: async ({ storyId, args, resetArgs, globals, device: selector }) => {
+          const { device: d, result } = await renderOnDevice(selector, { storyId, args, resetArgs, globals })
+          return { ok: result.status === 'rendered', data: { device: d.key, result }, markdown: describeRender(result, d.label) }
+        },
+      },
+      setArgs: {
+        title: 'Set story args on the device',
+        description: 'Updates args of the story shown on the device (or `storyId`) and waits for the re-render. `reset` restores the initial args first.',
+        input: v.strictObject({ args: v.optional(record), storyId: v.optional(v.string()), reset: v.optional(v.boolean()), device }),
+        requiresDevServer: true,
+        handler: async ({ args, storyId, reset, device: selector }) => {
+          const { device: d, result } = await renderOnDevice(selector, { storyId, args, resetArgs: reset })
+          return { ok: result.status === 'rendered', data: { device: d.key, result }, markdown: describeRender(result, d.label) }
+        },
+      },
+      setGlobals: {
+        title: 'Set globals on the device',
+        description: 'Updates globals (theme, locale, text size and other toolbar globals) on the device and waits for the re-render.',
+        input: v.strictObject({ globals: record, device }),
+        requiresDevServer: true,
+        handler: async ({ globals, device: selector }) => {
+          const { device: d, result } = await renderOnDevice(selector, { globals })
+          return { ok: result.status === 'rendered', data: { device: d.key, result }, markdown: describeRender(result, d.label) }
+        },
+      },
+      getState: {
+        title: 'Get device state',
+        description: 'The story shown on the device, its current args, the globals and the last render result.',
+        input: v.strictObject({ device }),
+        requiresDevServer: true,
+        handler: async ({ device: selector }) => {
+          const { device: d, state } = await deviceState(selector)
+          return { ok: true, data: { device: d.key, state }, markdown: `\`${d.key}\` shows \`${state.storyId ?? 'no story'}\`.\n\n\`\`\`json\n${JSON.stringify({ args: state.args, globals: state.globals }, null, 2)}\n\`\`\`` }
+        },
+      },
+      screenshot: {
+        title: 'Screenshot the story canvas',
+        description: 'Captures the story canvas (or the whole screen) after it has rendered natively. Renders `storyId` with `args` first when given. Saves the PNG and returns it as an image.',
+        input: v.strictObject({
+          storyId: v.optional(v.string()),
+          args: v.optional(record),
+          globals: v.optional(record),
+          scope: v.optional(v.picklist(['canvas', 'screen'])),
+          device,
+        }),
+        requiresDevServer: true,
+        handler: async ({ storyId, args, globals, scope, device: selector }) => {
+          const { device: d, result, png } = await screenshot(selector, { scope, render: { storyId, args, globals } })
+          const path = await savePng(env.screenshotDirectory, `${result.storyId}-${d.platform}-${scope ?? 'canvas'}`, png)
+          return {
+            ok: result.status === 'rendered',
+            data: { device: d.key, result, path, image: { mimeType: 'image/png', data: png.toString('base64') } },
+            markdown: `${describeRender(result, d.label)}\n\nScreenshot saved to ${path}`,
+          }
+        },
+      },
+      getActions: {
+        title: 'Read logged actions',
+        description: 'Actions (Storybook `action`/`fn` handlers such as onPress) logged on the device, oldest first. Pass `since` (the last `seq` seen) to read only new ones.',
+        input: v.strictObject({ since: v.optional(v.number()), clear: v.optional(v.boolean()), device }),
+        requiresDevServer: true,
+        handler: async ({ since, clear, device: selector }) => {
+          const { device: d, actions, last } = await deviceActions(selector, since, clear)
+          return {
+            ok: true,
+            data: { device: d.key, actions, last },
+            markdown: actions.length === 0 ? 'No actions logged.' : actions.map((a) => `- #${a.seq} \`${a.name}\` on \`${a.storyId ?? '?'}\`: ${JSON.stringify(a.args)}`).join('\n'),
+          }
+        },
+      },
+      runTests: {
+        title: 'Run story tests on the device',
+        description: 'Renders each selected story (by default stories tagged `test`) on the device and reports render errors and uncaught exceptions. `screenshots` also compares each canvas with its baseline. Results also appear in the Storybook sidebar.',
+        input: v.strictObject({
+          stories: v.optional(v.array(v.string())),
+          tags: v.optional(v.array(v.string())),
+          screenshots: v.optional(v.boolean()),
+          updateScreenshots: v.optional(v.boolean()),
+          device,
+        }),
+        positional: 'stories',
+        requiresDevServer: true,
+        handler: async ({ stories, tags, screenshots, updateScreenshots, device: selector }) => {
+          const summary = await runDeviceTests(env.getIndex, {
+            include: stories,
+            tags,
+            device: selector,
+            screenshots: screenshots === true || updateScreenshots === true ? { directory: env.testScreenshotDirectory, update: updateScreenshots } : undefined,
+          })
+          const failed = summary.results.filter((result) => result.status === 'failed')
+          return {
+            ok: summary.failed === 0,
+            data: summary,
+            markdown: [
+              `${summary.passed} passed, ${summary.failed} failed on \`${summary.device}\` in ${(summary.durationMs / 1000).toFixed(1)} s.`,
+              ...failed.map((result) => `- ✗ \`${result.storyId}\`: ${result.errors.map((error) => error.message).join('; ')}`),
+            ].join('\n'),
+          }
+        },
+      },
+    },
+  })
+}
