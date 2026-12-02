@@ -7,7 +7,7 @@ import { useSelectedStoryId, useStorybookApi, useStorybookState } from '../hooks
 import { getStorybook } from '../runtime.ts'
 import { Inspector } from './Inspector.tsx'
 import { useRenderCount } from './perf.ts'
-import { setCanvasBottomInset } from './preview/canvasInsets.ts'
+import { setCanvasBottomInset, setCanvasHorizontalInsets } from './preview/canvasInsets.ts'
 import { readUiValue, writeUiValue } from './session.ts'
 import { StoryTree } from './sidebar/StoryTree.tsx'
 import { StoryCanvas } from './StoryCanvas.tsx'
@@ -51,8 +51,10 @@ export function DefaultManager() {
 
 function Placeholder() {
   const theme = useTheme()
+  // The sidebar and inspector float over the detail column and report themselves as safe-area insets.
+  const insets = useSafeAreaInsets()
   return (
-    <View layout={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 }} style={{ background: theme.background }}>
+    <View layout={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, paddingLeft: 24 + insets.left, paddingRight: 24 + insets.right }} style={{ background: theme.background }}>
       <Text fontSize={20} fontWeight="semibold" color={theme.label}>No story selected</Text>
       <Text color={theme.secondaryLabel} layout={{ marginTop: 6 }}>Pick a story in the sidebar.</Text>
     </View>
@@ -107,8 +109,13 @@ function StoryScreen() {
   useEffect(() => {
     if (!isCollapsed) showInspector()
   }, [isCollapsed, showInspector])
+  // The sidebar and inspector columns float over the canvas; keep the story between them.
+  useEffect(() => {
+    setCanvasHorizontalInsets(isCollapsed ? 0 : insets.left, isCollapsed ? 0 : insets.right)
+  }, [isCollapsed, insets.left, insets.right])
+  useEffect(() => () => setCanvasHorizontalInsets(0, 0), [])
   return (
-    <View layout={{ flex: 1, paddingTop: insets.top, paddingLeft: isCollapsed ? 0 : insets.left }} style={{ background: theme.background }}>
+    <View layout={{ flex: 1, paddingTop: insets.top }} style={{ background: theme.background }}>
       <StoryCanvas />
       {isCollapsed ? <ControlsSheet title={title} /> : null}
     </View>

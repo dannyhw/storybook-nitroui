@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { ScrollView, ScrollViewContent, useKeyboardInset, View } from 'nitro-ui-renderer'
+import { ScrollView, ScrollViewContent, useKeyboardInset, useSafeAreaInsets, View } from 'nitro-ui-renderer'
 import { SegmentedControl } from 'storybook-nitroui-controls'
 import { useStore } from '../Store.ts'
 import { actionsStore } from './actions/actionsStore.ts'
@@ -37,8 +37,10 @@ export function Inspector({ keyboardAware = false, bottomPadding = 0, inSheet = 
   useRenderCount('Inspector')
   const theme = useTheme()
   const [tab, setTab] = useState<InspectorTab>(() => readUiValue('inspectorTab', 'controls'))
+  // The inspector column draws under its navigation bar; the sheet lays out below its own header.
+  const insets = useSafeAreaInsets()
   return (
-    <View layout={{ flex: 1 }} style={{ background: inSheet ? undefined : isIOS ? theme.groupedBackground : theme.background }}>
+    <View layout={{ flex: 1, paddingTop: inSheet ? 0 : insets.top }} style={{ background: inSheet ? undefined : isIOS ? theme.groupedBackground : theme.background }}>
       <View layout={{ paddingHorizontal: 16, paddingTop: inSheet ? 0 : 8, paddingBottom: 8 }}>
         <ActionsTabs
           tab={tab}

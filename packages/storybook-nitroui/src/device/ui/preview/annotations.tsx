@@ -107,7 +107,7 @@ export const deviceAnnotations = {
  * this frame only, never the story below it.
  */
 function EnvironmentFrame({ globals, parameters, children }: { globals: Globals; parameters: Parameters; children: ReactNode }) {
-  const bottom = useStore(canvasInsets, (insets) => insets.bottom)
+  const insets = useStore(canvasInsets, (value) => value)
   const appColorScheme = useColorScheme()
   const environment = resolveEnvironment(globals, parameters)
   const dark = (environment.colorScheme ?? appColorScheme) === 'dark'
@@ -120,7 +120,7 @@ function EnvironmentFrame({ globals, parameters, children }: { globals: Globals;
       width={environment.width}
       height={environment.height}
       // Absolute insets: the story root is laid out at the canvas view's size, whatever the story's own layout.
-      layout={{ position: 'absolute', left: 0, top: 0, right: 0, bottom }}
+      layout={{ position: 'absolute', left: insets.left, top: 0, right: insets.right, bottom: insets.bottom }}
       style={{ background: environment.background ?? (dark ? 0x000000ff : 0xffffffff) }}
     >
       {children}
