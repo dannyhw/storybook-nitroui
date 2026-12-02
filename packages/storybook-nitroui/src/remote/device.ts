@@ -55,6 +55,7 @@ const MAX_ACTIONS = 200
 const stringifyOptions = { maxDepth: 25 }
 
 type Handler = (event: ChannelEvent) => void
+type Selection = ChannelEvent & { args: [{ storyId: string; viewMode?: string }] }
 type NativeView = { readonly parent?: NativeView; getFrame(): Frame; getFrameInWindow(): Frame }
 
 /** Internals of `PreviewWithSelection` the remote reads; they are protected in core's types. */
@@ -396,7 +397,13 @@ export class DeviceRemote {
       if (!isJSON(data)) return
       const { key, event } = parse(data) as { key?: string; event?: ChannelEvent }
       if (key !== CHANNEL_KEY || event === undefined) return
-      if (event.type === SET_CURRENT_STORY) this.remoteSelection = (event.args[0] as { storyId?: string })?.storyId
+      if (event.type === SET_CURRENT_STORY) {
+        const selection = this.resolveSelection(event)
+        if (selection === undefined) return
+        this.remoteSelection = selection.args[0].storyId
+        this.transport.receive(selection)
+        return
+      }
       this.transport.receive(event)
       return
     }
@@ -420,6 +427,26 @@ export class DeviceRemote {
       default:
         break
     }
+  }
+
+  /**
+   * The web manager loads its preview as `iframe.html?id=*` before it has a story, and the proxy
+   * forwards that specifier. Web's preview resolves `*` to the first story in its URL store; here it
+   * keeps the device's current story, or picks the first one, and tells the manager which story it
+   * meant with STORY_SPECIFIED, as web's `selectSpecifiedStory` does. Keeping the current story
+   * sends nothing to the preview, so it does not render again.
+   */
+  private resolveSelection(event: ChannelEvent): Selection | undefined {
+    const selection = event.args[0] as { storyId?: string; viewMode?: string } | undefined
+    const requested = selection?.storyId
+    if (requested !== '*') return requested === undefined ? undefined : (event as Selection)
+    const current = this.currentStoryId()
+    const entries = Object.values(this.runtime.manager.get().index.entries)
+    const storyId = current ?? entries.find((entry) => entry.type === 'story')?.id
+    if (storyId === undefined) return undefined
+    this.transport.sendRemoteOnly(STORY_SPECIFIED, { storyId, viewMode: 'story' })
+    if (storyId === current) return undefined
+    return { ...event, args: [{ ...selection, storyId, viewMode: 'story' }] }
   }
 
   /** What a web manager that just loaded needs: globals, then the current story as if just rendered. */

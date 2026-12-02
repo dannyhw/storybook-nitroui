@@ -53,7 +53,8 @@ export function proxyIframeHtml(options: { token: string }) {
     set(key, value) { try { localStorage.setItem('storybook-nitroui:' + key, value); } catch {} },
   };
   const params = new URLSearchParams(location.search);
-  // The story the manager shows; the device follows it after (re)binding.
+  // The story the manager shows; the device follows it after (re)binding. Before the manager has a
+  // story it loads this page with id=*, which the device resolves to its current or first story.
   let managerStory = params.get('id');
   let socket, open = false, bound, devices = [], retry = 500, lastRender, mirrorUrl;
   const outbox = [];
