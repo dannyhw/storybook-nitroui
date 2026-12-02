@@ -13,5 +13,6 @@ Reference checkouts (sibling folders):
 - `../react-native-storybook`, `../nitro-ui` (react-native-nitro-ui) — inspiration/context only
 
 ## Research
-- `research/01-core-storybook.md` — core args/controls, what runs without a DOM
+- `research/00-summary.md` — findings and proposed design (start here)
+- `research/01-core-storybook.md` … `04-ux-perf-prior-art.md` — detailed reports
 - `research/rn-context/` — earlier React Native–focused reports (context only)
