@@ -17,8 +17,9 @@ final class HybridNativeDatePicker: HybridNativeDatePickerSpec {
     try super.init()
     view.preferredDatePickerStyle = .compact
     view.datePickerMode = .date
+    // The compact style reports no intrinsicContentSize before it is laid out; ask Auto Layout instead.
     measurer = LayoutMeasurer(node: layoutNode.ref) { [unowned view] _ in
-      view.intrinsicContentSize
+      view.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize)
     }
     view.addAction(UIAction { [weak self] _ in
       guard let self else { return }

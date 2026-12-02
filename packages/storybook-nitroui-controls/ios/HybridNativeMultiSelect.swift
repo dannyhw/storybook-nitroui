@@ -73,6 +73,8 @@ final class HybridNativeMultiSelect: HybridNativeMultiSelectSpec {
       menuButton.setMenuTitle(title, isPlaceholder: names.isEmpty)
       menuButton.menu = makeMenu()
     }
+    // Selected chips gain a checkmark and grow, so the flow has to be laid out again.
+    chips.setNeedsLayout()
     view.setNeedsLayout()
     measurer?.invalidate()
   }

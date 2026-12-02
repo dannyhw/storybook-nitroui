@@ -14,6 +14,8 @@ final class SwatchButton: UIControl {
     layer.borderWidth = 1
     layer.borderColor = UIColor.separator.cgColor
     accessibilityTraits = .button
+    let hex = String(format: "%08x", UInt32(color.packedRGBA))
+    accessibilityLabel = "Preset #\(hex)"
     isAccessibilityElement = true
   }
 

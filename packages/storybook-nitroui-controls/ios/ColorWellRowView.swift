@@ -19,7 +19,7 @@ final class ColorWellRowView: FlowLayoutView {
     }
     for color in colors {
       let swatch = SwatchButton(color: color)
-      swatch.addAction(UIAction { _ in onSelect(color) }, for: .primaryActionTriggered)
+      swatch.addAction(UIAction { _ in onSelect(color) }, for: .touchUpInside)
       addSubview(swatch)
     }
     setNeedsLayout()
