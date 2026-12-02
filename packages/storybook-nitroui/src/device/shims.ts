@@ -52,6 +52,36 @@ if (typeof g.crypto.randomUUID !== 'function') {
   }
 }
 
+// TODO: NitroUI's console formatter (nitro-ui-runtime formatConsoleArguments) JSON-stringifies whole
+// objects with no depth or size limit. Storybook and React log contexts that reference large object
+// graphs, which runs Hermes out of memory and aborts the app. Pre-format objects here, bounded.
+const boundedConsole = Symbol.for('storybook-nitroui.boundedConsole')
+if (g.console !== undefined && g.console[boundedConsole] !== true) {
+  for (const level of ['log', 'info', 'debug', 'warn', 'error'] as const) {
+    const original = g.console[level]
+    if (typeof original !== 'function') continue
+    g.console[level] = (...args: unknown[]) => original.apply(g.console, args.map((arg) => (typeof arg === 'object' && arg !== null && !(arg instanceof Error) ? preview(arg, 3) : arg)))
+  }
+  g.console[boundedConsole] = true
+}
+
+function preview(value: unknown, depth: number, budget = { left: 2000 }): string {
+  if (budget.left <= 0) return '…'
+  let text: string
+  if (value === null || typeof value !== 'object') {
+    text = typeof value === 'string' ? JSON.stringify(value) : typeof value === 'function' ? '[Function]' : String(value)
+  } else if (depth <= 0) {
+    text = Array.isArray(value) ? `[Array(${value.length})]` : '{…}'
+  } else if (Array.isArray(value)) {
+    text = `[${value.slice(0, 20).map((item) => preview(item, depth - 1, budget)).join(', ')}${value.length > 20 ? ', …' : ''}]`
+  } else {
+    const entries = Object.keys(value).slice(0, 30).map((key) => `${key}: ${preview((value as Record<string, unknown>)[key], depth - 1, budget)}`)
+    text = `{ ${entries.join(', ')} }`
+  }
+  budget.left -= text.length
+  return text
+}
+
 // `storybook/internal/csf` imports `storybook/test` at load time, whose chai plugin creates an
 // EventTarget. Hermes in NitroUI has none, so install a minimal one.
 if (typeof g.Event !== 'function') {

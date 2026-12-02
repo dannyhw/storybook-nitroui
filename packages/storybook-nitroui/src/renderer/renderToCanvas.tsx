@@ -5,7 +5,7 @@ import type { NitroRenderer, StoryContext } from './types.ts'
 // Adapted from @storybook/react 11.0.1 `renderToCanvas.tsx`. react-dom's root is replaced by
 // `CanvasRoot`, a separate NitroUI root; there is no `act` environment on device.
 
-class ErrorBoundary extends Component<{ showException: (err: Error) => void; showMain: () => void; children?: ReactNode }> {
+class ErrorBoundary extends Component<{ showException: (err: Error) => void; showMain: () => void; onError: () => void; children?: ReactNode }> {
   state = { hasError: false }
 
   static getDerivedStateFromError() {
@@ -17,6 +17,7 @@ class ErrorBoundary extends Component<{ showException: (err: Error) => void; sho
   }
 
   componentDidCatch(err: Error) {
+    this.props.onError()
     this.props.showException(err)
   }
 
@@ -26,6 +27,7 @@ class ErrorBoundary extends Component<{ showException: (err: Error) => void; sho
 }
 
 const remountCounts = new WeakMap<NitroRenderer['canvasElement'], number>()
+const errored = new WeakSet<NitroRenderer['canvasElement']>()
 
 export async function renderToCanvas(
   { storyContext, unboundStoryFn, showMain, showException, forceRemount }: RenderContext<NitroRenderer>,
@@ -34,9 +36,14 @@ export async function renderToCanvas(
   const Story = unboundStoryFn as FC<StoryContext>
   // A fresh key replaces the story subtree in one commit, so component state resets on remount
   // but not when args or globals change.
-  if (forceRemount) remountCounts.set(canvasElement, (remountCounts.get(canvasElement) ?? 0) + 1)
+  // Unlike @storybook/react, a story that threw also gets a fresh boundary on its next render: on
+  // device, args are typed character by character, and an intermediate value may throw.
+  if (forceRemount || errored.has(canvasElement)) {
+    errored.delete(canvasElement)
+    remountCounts.set(canvasElement, (remountCounts.get(canvasElement) ?? 0) + 1)
+  }
   const element = (
-    <ErrorBoundary key={`${storyContext.id}-${remountCounts.get(canvasElement) ?? 0}`} showMain={showMain} showException={showException}>
+    <ErrorBoundary key={`${storyContext.id}-${remountCounts.get(canvasElement) ?? 0}`} showMain={showMain} showException={showException} onError={() => errored.add(canvasElement)}>
       <Story {...storyContext} />
     </ErrorBoundary>
   )

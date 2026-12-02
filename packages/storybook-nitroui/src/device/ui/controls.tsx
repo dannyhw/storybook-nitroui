@@ -65,9 +65,15 @@ export function parseValue(type: ControlType | undefined, text: string): { value
       const time = Date.parse(trimmed)
       return Number.isNaN(time) ? { error: 'a date, such as 2026-12-02' } : { value: time }
     }
+    case 'color':
+      // NitroUI throws on colors it cannot parse, so apply only complete ones.
+      return /^(#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})|(rgb|rgba|hsl|hsla)\(.*\)|[a-z]+)$/i.test(trimmed)
+        ? { value: trimmed }
+        : { error: 'a color, such as #ff2d55' }
     case 'object':
       try {
-        return { value: trimmed === '' ? undefined : JSON.parse(trimmed) }
+        // TODO: NitroUI's TextInput has no way to turn off iOS smart quotes, so undo them here.
+        return { value: trimmed === '' ? undefined : JSON.parse(trimmed.replace(/[\u201c\u201d]/g, '"').replace(/[\u2018\u2019]/g, "'")) }
       } catch {
         return { error: 'valid JSON' }
       }
