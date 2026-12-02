@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "storybook": "storybook dev --port 6006 --ci",
     "build-storybook": "storybook build",
-    "storybook:serve": "storybook-nitroui serve storybook-static"
+    "storybook:serve": "storybook-nitroui serve storybook-static",
+    "perf:generate": "bun scripts/generate-perf-stories.ts"
   },
   "dependencies": {
     "nitro-ui-core": "0.3.0",

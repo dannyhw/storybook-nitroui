@@ -29,7 +29,8 @@ for (const platform of platforms) {
     ],
     platform: 'neutral',
     resolve: { mainFields: ['module', 'main'] },
-    transform: { define: { __DEV__: 'false', 'process.env.NODE_ENV': '"production"' } },
+    // No HMR in a static bundle; the generated modules check `import.meta.hot`.
+    transform: { define: { __DEV__: 'false', 'process.env.NODE_ENV': '"production"', 'import.meta.hot': 'undefined' } },
     onLog(level, log, handler) {
       handler(log.code === 'UNRESOLVED_IMPORT' ? 'error' : level, log)
     },

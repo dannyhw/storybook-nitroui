@@ -7,6 +7,7 @@ import {
   SET_GLOBALS,
   STORY_ARGS_UPDATED,
   STORY_PREPARED,
+  STORY_SPECIFIED,
   UPDATE_GLOBALS,
   UPDATE_STORY_ARGS,
 } from 'storybook/internal/core-events'
@@ -50,9 +51,12 @@ export class ManagerStore extends Store<ManagerState> {
       const story = this.get().stories[storyId]
       if (story !== undefined) this.setStory(storyId, { ...story, args })
     })
-    channel.on(CURRENT_STORY_WAS_SET, ({ storyId }: { storyId: StoryId }) => {
+    // SET_CURRENT_STORY gets CURRENT_STORY_WAS_SET; an initial selection gets STORY_SPECIFIED.
+    const selected = ({ storyId }: { storyId: StoryId }) => {
       this.set((state) => (state.storyId === storyId ? state : { ...state, storyId }))
-    })
+    }
+    channel.on(CURRENT_STORY_WAS_SET, selected)
+    channel.on(STORY_SPECIFIED, selected)
     channel.on(SET_GLOBALS, ({ globals, globalTypes }: { globals: Globals; globalTypes: GlobalTypes }) => {
       this.set((state) => ({ ...state, globals, globalTypes }))
     })

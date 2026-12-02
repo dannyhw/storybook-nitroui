@@ -20,14 +20,17 @@ const Stack = createStackNavigator<Routes>()
 export function DefaultManager() {
   const initial = storybookConfig.initialStoryId
   const entry = initial === undefined ? undefined : getStorybook().manager.get().index.entries[initial]
+  // An initial story opens on top of the list, so back goes to the list.
+  const initialState = entry === undefined
+    ? undefined
+    : { index: 1, routes: [{ name: 'Stories' }, { name: 'Story', params: { storyId: entry.id, title: entry.name } }] }
   return (
-    <NavigationContainer>
-      <Stack.Navigator initialRouteName={entry === undefined ? 'Stories' : 'Story'}>
+    <NavigationContainer initialState={initialState}>
+      <Stack.Navigator initialRouteName="Stories">
         <Stack.Screen name="Stories" component={StoriesScreen} options={{ title: 'Storybook' }} />
         <Stack.Screen
           name="Story"
           component={StoryScreen}
-          initialParams={entry === undefined ? undefined : { storyId: entry.id, title: entry.name }}
           options={({ route }: { route: { params?: Routes['Story'] } }) => ({ title: route.params?.title ?? 'Story' })}
         />
       </Stack.Navigator>

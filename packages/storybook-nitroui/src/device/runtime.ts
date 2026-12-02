@@ -66,8 +66,10 @@ function createRuntime(): StorybookRuntime {
   const total = new Set(Object.values(storyIndex.entries).map((entry) => entry.importPath)).size
   channel.once(STORY_RENDERED, (storyId: string) => {
     const evaluated = (globalThis as { __SB_PERF_EVALUATED__?: number }).__SB_PERF_EVALUATED__
+    const now = performance.now()
     console.log(
-      `[storybook-nitroui] first story ${storyId} rendered ${(performance.now() - startedAt).toFixed(1)} ms after the runtime started; ` +
+      `[storybook-nitroui] first story ${storyId} rendered at ${now.toFixed(1)} ms of JS time ` +
+      `(${(now - startedAt).toFixed(1)} ms after the Storybook runtime loaded); ` +
       `${loadedStoryFiles.size}/${total} story files loaded` + (evaluated === undefined ? '' : `, ${evaluated} evaluated`),
     )
   })
