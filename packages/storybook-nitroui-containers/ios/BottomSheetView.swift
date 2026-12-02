@@ -22,6 +22,8 @@ final class BottomSheetView: UIView, UIGestureRecognizerDelegate {
   private var allowed: [SheetDetent] = [.collapsed, .medium, .large]
   private(set) var detent: SheetDetent = .medium
   private var dismissible = false
+  private var dismissOnDimTap = false
+  private var mediumFraction: CGFloat = 0.5
   private var keyboardHeight: CGFloat = 0
   private var panelTop: CGFloat = 0
   private var dragStartTop: CGFloat = 0
@@ -62,6 +64,7 @@ final class BottomSheetView: UIView, UIGestureRecognizerDelegate {
     titleLabel.adjustsFontForContentSizeCategory = true
     titleLabel.textAlignment = .center
     titleLabel.textColor = .label
+    titleLabel.isHidden = true
     panel.addSubview(titleLabel)
 
     contentView.clipsToBounds = true
@@ -82,6 +85,17 @@ final class BottomSheetView: UIView, UIGestureRecognizerDelegate {
   }
 
   // MARK: Configuration
+
+  /// Appearance and behaviour that do not move the sheet by themselves.
+  func configure(dismissOnDimTap: Bool, mediumFraction: CGFloat, panelColor: UIColor?) {
+    self.dismissOnDimTap = dismissOnDimTap
+    let fraction = min(0.9, max(0.2, mediumFraction))
+    if fraction != self.mediumFraction {
+      self.mediumFraction = fraction
+      setNeedsLayout()
+    }
+    panel.backgroundColor = panelColor ?? .systemBackground
+  }
 
   /// Applies the props of one React commit.
   func update(open: Bool, detents: [SheetDetent], detent requested: SheetDetent?, title: String?, dismissible: Bool) {
@@ -132,7 +146,7 @@ final class BottomSheetView: UIView, UIGestureRecognizerDelegate {
     case .collapsed:
       height = max(headerHeight + 30, 56) + bottomInset
     case .medium:
-      height = (bounds.height * 0.5).rounded()
+      height = (bounds.height * mediumFraction).rounded()
     case .large:
       height = available - largeTop
     }
@@ -281,6 +295,13 @@ final class BottomSheetView: UIView, UIGestureRecognizerDelegate {
   }
 
   @objc private func handleDimmingTap() {
+    if dismissible && dismissOnDimTap {
+      isOpen = false
+      animate(to: hiddenTop, velocity: 0)
+      let callback = onDismiss
+      DispatchQueue.main.async { callback?() }
+      return
+    }
     let lower = allowed.filter { $0 != .large }
     guard let next = lower.last else { return }
     settle(on: next, velocity: 0)

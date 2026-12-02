@@ -8,6 +8,9 @@ export interface NativeBottomSheetHostProps extends SharedViewProps {
   detent: SheetDetent
   title: string | undefined
   dismissible: boolean
+  dismissOnDimTap: boolean
+  mediumFraction: number
+  panelColor: number | undefined
   onDetentChange: ((detent: SheetDetent) => void) | undefined
   onDismiss: (() => void) | undefined
   onCoveredHeightChange: ((height: number) => void) | undefined
@@ -27,6 +30,9 @@ export const NativeBottomSheetHost = registerView('StorybookBottomSheet', () => 
   detent: (view, detent) => { view.detent = detent ?? 'medium' },
   title: (view, title) => { view.title = title },
   dismissible: (view, dismissible) => { view.dismissible = dismissible ?? false },
+  dismissOnDimTap: (view, value) => { view.dismissOnDimTap = value ?? false },
+  mediumFraction: (view, value) => { view.mediumFraction = value ?? 0.5 },
+  panelColor: (view, value) => { view.panelColor = value },
   onDetentChange: (view, callback) => { view.onDetentChange = callback },
   onDismiss: (view, callback) => { view.onDismiss = callback },
   onCoveredHeightChange: (view, callback) => { view.onCoveredHeightChange = callback },

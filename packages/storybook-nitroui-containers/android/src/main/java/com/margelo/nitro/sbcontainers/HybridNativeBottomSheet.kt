@@ -24,6 +24,9 @@ private constructor(
     }
   override var title: String? = null
   override var dismissible = false
+  override var dismissOnDimTap = false
+  override var mediumFraction = 0.5
+  override var panelColor: Double? = null
   private var detentChanged = true
 
   override var onDetentChange: Callback<(detent: SheetDetent) -> Unit>? = null
@@ -59,6 +62,7 @@ private constructor(
     // A detent prop that did not change keeps where the user dragged the sheet.
     val requested = if (detentChanged) detent else null
     detentChanged = false
+    layout.configure(mediumFraction, panelColor?.let { HybridNativeVectorIcon.packedToArgb(it) })
     layout.update(open, detents, requested, title, dismissible)
   }
 

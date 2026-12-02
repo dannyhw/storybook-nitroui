@@ -23,6 +23,9 @@ final class HybridNativeBottomSheet: HybridNativeBottomSheetSpec {
   }
   var title: String?
   var dismissible = false
+  var dismissOnDimTap = false
+  var mediumFraction = 0.5
+  var panelColor: Double?
   private var detentChanged = true
 
   var onDetentChange: (any Callback<SheetDetent, Void>)? {
@@ -61,6 +64,9 @@ final class HybridNativeBottomSheet: HybridNativeBottomSheetSpec {
     // A detent prop that did not change keeps where the user dragged the sheet.
     let requested = detentChanged ? detent : nil
     detentChanged = false
+    view.configure(
+      dismissOnDimTap: dismissOnDimTap, mediumFraction: CGFloat(mediumFraction),
+      panelColor: panelColor.map { UIColor(vectorIconRGBA: $0) })
     view.update(open: open, detents: detents, detent: requested, title: title, dismissible: dismissible)
   }
 

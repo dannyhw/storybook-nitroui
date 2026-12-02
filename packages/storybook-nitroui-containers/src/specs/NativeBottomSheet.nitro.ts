@@ -22,6 +22,12 @@ export declare class NativeBottomSheet extends View {
   title: string | undefined
   /** Whether dragging below the lowest detent dismisses the sheet and calls {@linkcode onDismiss}. */
   dismissible: boolean
+  /** Whether tapping the dimmed area behind the large detent dismisses the sheet instead of lowering it. */
+  dismissOnDimTap: boolean
+  /** The medium detent's height as a fraction of the sheet's frame, from 0.2 to 0.9. */
+  mediumFraction: number
+  /** The panel's fill as 0xRRGGBBAA, or `undefined` for the platform's sheet background. */
+  panelColor: number | undefined
   /** Called when the user drags the sheet to another detent. */
   onDetentChange: ((detent: SheetDetent) => void) | undefined
   /** Called when the user dismisses the sheet. */

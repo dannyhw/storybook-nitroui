@@ -7,6 +7,8 @@ Native container views for [storybook-nitroui](../../README.md), built as a Nitr
   The screen behind it stays visible and interactive at collapsed and medium.
 - **`PreviewContainer`**: overrides the environment (color scheme, layout direction, text size, locale, viewport)
   for its subtree only, like Xcode Previews variants or Compose `@Preview`.
+- **`VectorIcon`**: draws SVG paths natively (`CAShapeLayer` on iOS, `Path` on Android), for icon sets such as
+  `@storybook/icons`.
 
 Targets NitroUI `0.3.0` (`nitro-ui-renderer`, `nitro-core` pinned by `nitro-ui-cli`).
 
@@ -51,12 +53,19 @@ const [covered, setCovered] = useState(0)
   Touches outside the sheet panel pass through to the views behind it.
 - `detent` is controlled: changing it animates the sheet; a drag reports the new detent through `onDetentChange`.
   If the prop does not change, the sheet stays where the user dragged it.
+- `dismissOnDimTap` (with `onDismiss`): tapping the dimmed area behind the large detent closes the sheet instead
+  of lowering it. Android sheets have no dimmed area.
+- `mediumFraction` (default 0.5, clamped to 0.2 to 0.9): the medium detent's height as a fraction of the parent.
+- `backgroundColor`: the panel's color, instead of the platform's sheet background.
 - `onCoveredHeightChange(points)` reports how much of the parent's bottom the sheet covers, including the keyboard
   when a text input inside the sheet has focus; 0 when closed. Use it as the canvas's bottom inset.
 - Children are laid out at the content area's size (below the header, above the home indicator or keyboard).
   The content grows before the sheet rises and shrinks after it settles lower, so no gap shows while it moves.
   Scroll views inside the content scroll normally at the highest detent; below it, dragging up raises the sheet
   first (like Maps), and at the top of their content dragging down lowers it.
+- The native sheet mounts closed and applies `open` right after its first layout.
+  TODO: NitroUI lays out children of a sheet that is open in its first update before the sheet has a size, and
+  that layout does not recover.
 
 | | iOS | Android |
 |---|---|---|
@@ -79,6 +88,26 @@ const [covered, setCovered] = useState(0)
   would live in a different view controller outside the host view's subtree. An embedded sheet keeps renderer-owned
   children as plain subviews of the host (the same ownership model as `nitro-ui-glass`), works identically on
   both platforms, and leaves presentation to the story.
+
+## `VectorIcon`
+
+```tsx
+import { VectorIcon } from 'storybook-nitroui-containers'
+
+<VectorIcon
+  viewBox={[0, 0, 14, 14]}
+  paths={[{ d: 'M1 2h12v1H1zM1 6.5h12v1H1zM1 11h12v1H1z' }]}
+  color={0x2e3438ff}
+  size={14}
+/>
+```
+
+- `paths` take SVG path data with every command, arcs included. `normalizeSvgPath` turns them into absolute
+  `M`, `L`, `C` and `Z` commands in JavaScript once per string, so the native side only parses those.
+- A path can have its own `color`, `fillRule` (`'nonzero'` or `'evenodd'`) and `clipTo` (the index of an earlier
+  path to clip to), which is enough for multi-color logos.
+- The paths are scaled uniformly to fit the view, keeping the `viewBox` aspect ratio. The view does not take
+  touches, so it can sit inside any button.
 
 ## `PreviewContainer`
 
@@ -180,10 +209,11 @@ adb reverse tcp:8093 tcp:8093 && NITRO_DEV_SERVER_URL=http://localhost:8093 bun 
 ## Layout
 
 ```
-src/specs/*.nitro.ts      Nitro view specs (NativeBottomSheet, NativePreviewContainer)
+src/specs/*.nitro.ts      Nitro view specs (NativeBottomSheet, NativePreviewContainer, NativeVectorIcon)
 src/*.tsx                 React components and usePreviewEnvironment
-ios/                      Swift: BottomSheetView, hybrid views
-android/src/main/java/…   Kotlin: BottomSheetLayout (CoordinatorLayout), PreviewContainerLayout, hybrid views
+src/svgPath.ts            SVG path normalization for VectorIcon
+ios/                      Swift: BottomSheetView, VectorIconView, hybrid views
+android/src/main/java/…   Kotlin: BottomSheetLayout (CoordinatorLayout), PreviewContainerLayout, VectorIconView, hybrid views
 example/                  Minimal NitroUI app for manual verification
 ```
 

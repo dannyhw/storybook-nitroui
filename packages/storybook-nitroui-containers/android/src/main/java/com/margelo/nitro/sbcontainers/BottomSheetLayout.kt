@@ -105,6 +105,15 @@ class BottomSheetLayout(context: Context) : CoordinatorLayout(context) {
     }
   }
 
+  private val defaultPanelColor = MaterialColors.getColor(context, com.google.android.material.R.attr.colorSurfaceContainerLow, Color.WHITE)
+
+  /** Appearance that does not move the sheet by itself. Material standard sheets have no scrim to tap. */
+  fun configure(mediumFraction: Double, panelColor: Int?) {
+    val ratio = mediumFraction.coerceIn(0.2, 0.9).toFloat()
+    if (behavior.halfExpandedRatio != ratio) behavior.halfExpandedRatio = ratio
+    (sheet.background as? MaterialShapeDrawable)?.fillColor = android.content.res.ColorStateList.valueOf(panelColor ?: defaultPanelColor)
+  }
+
   /** Applies the props of one React commit. */
   fun update(open: Boolean, detents: Array<SheetDetent>, requested: SheetDetent?, title: String?, dismissible: Boolean) {
     this.dismissible = dismissible

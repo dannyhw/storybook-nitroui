@@ -1,5 +1,5 @@
-import { useCallback, useState, type ReactNode } from 'react'
-import { View } from 'nitro-ui-renderer'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { processColor, View, type ColorValue } from 'nitro-ui-renderer'
 import { NativeBottomSheetHost } from './NativeBottomSheetHost'
 import type { SheetDetent } from './specs/SheetDetent'
 
@@ -18,8 +18,14 @@ export interface BottomSheetProps {
   onDetentChange?: (detent: SheetDetent) => void
   /** When set, dragging below the lowest detent dismisses the sheet and calls this. Set `open` to false in it. */
   onDismiss?: () => void
-  /** A title shown in the sheet's header. */
+  /** A title shown in the sheet's header. Leave it unset to draw your own header as the first child. */
   title?: string
+  /** With `onDismiss`, tapping the dimmed area behind the large detent dismisses the sheet instead of lowering it. */
+  dismissOnDimTap?: boolean
+  /** The medium detent's height as a fraction of the parent's height. Defaults to 0.5. */
+  mediumFraction?: number
+  /** The panel's background. Defaults to the platform's sheet background. */
+  backgroundColor?: ColorValue
   /**
    * Called with the height in points the sheet covers at the bottom of its parent, including the keyboard
    * when a text input in the sheet has focus. It fires when the sheet starts moving to a new resting height,
@@ -41,20 +47,33 @@ export function BottomSheet({
   onDetentChange,
   onDismiss,
   title,
+  dismissOnDimTap = false,
+  mediumFraction = 0.5,
+  backgroundColor,
   onCoveredHeightChange,
   children,
 }: BottomSheetProps) {
   const [size, setSize] = useState({ width: 0, height: 0 })
+  // The native sheet mounts closed and opens right after its first layout. A sheet that is already open in its
+  // first update lays its content out before it has a size, and that layout does not recover.
+  const [mounted, setMounted] = useState(false)
+  useEffect(() => {
+    const timer = setTimeout(() => setMounted(true), 0)
+    return () => clearTimeout(timer)
+  }, [])
   const onContentSizeChange = useCallback((width: number, height: number) => {
     setSize((previous) => (previous.width === width && previous.height === height ? previous : { width, height }))
   }, [])
   return (
     <NativeBottomSheetHost
-      open={open}
+      open={open && mounted}
       detents={detents}
       detent={detent}
       title={title}
       dismissible={onDismiss !== undefined}
+      dismissOnDimTap={dismissOnDimTap}
+      mediumFraction={mediumFraction}
+      panelColor={backgroundColor === undefined ? undefined : processColor(backgroundColor)}
       onDetentChange={onDetentChange}
       onDismiss={onDismiss}
       onCoveredHeightChange={onCoveredHeightChange}
