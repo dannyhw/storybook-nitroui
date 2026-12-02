@@ -1,7 +1,7 @@
 # storybook-nitroui
 
 A Storybook for React Native whose UI is built with native iOS/Android components from
-[nitro-ui](https://github.com/margelo/nitro-ui) (native bottom sheets, pickers, etc.).
+[react-native-nitro-ui](https://github.com/dannyhw/react-native-nitro-ui) (native bottom sheets, pickers, etc.).
 
 - Inspiration: `@storybook/react-native` (on-device UI, no iframe).
 - Goal: behave like core Storybook, especially args/argTypes/controls.
