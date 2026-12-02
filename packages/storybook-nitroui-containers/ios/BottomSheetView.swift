@@ -27,6 +27,8 @@ final class BottomSheetView: UIView, UIGestureRecognizerDelegate {
   private var dragStartTop: CGFloat = 0
   private var isDragging = false
   private var isAnimating = false
+  private var laidOutSize = CGSize.zero
+  private var needsShowAnimation = false
   private var reportedCoveredHeight: CGFloat = -1
   private var reportedContentSize = CGSize(width: -1, height: -1)
 
@@ -148,6 +150,22 @@ final class BottomSheetView: UIView, UIGestureRecognizerDelegate {
   override func layoutSubviews() {
     super.layoutSubviews()
     dimmingView.frame = bounds
+    guard bounds.height > 0 else { return }
+    if bounds.size != laidOutSize {
+      // A new frame (first layout, rotation) moves the panel straight to its resting place.
+      laidOutSize = bounds.size
+      if !isDragging {
+        panel.layer.removeAllAnimations()
+        isAnimating = false
+        if needsShowAnimation {
+          needsShowAnimation = false
+          panelTop = hiddenTop
+          layoutPanel()
+          animate(to: top(for: detent), velocity: 0)
+          return
+        }
+      }
+    }
     if !isDragging && !isAnimating {
       panelTop = isOpen ? top(for: detent) : hiddenTop
     }
@@ -209,7 +227,12 @@ final class BottomSheetView: UIView, UIGestureRecognizerDelegate {
 
   private func showPanel() {
     isHidden = false
-    layoutIfNeeded()
+    guard bounds.height > 0 else {
+      // Not laid out yet: slide in once the layout engine gives this view its frame.
+      needsShowAnimation = true
+      setNeedsLayout()
+      return
+    }
     panelTop = hiddenTop
     layoutPanel()
     animate(to: top(for: detent), velocity: 0)
@@ -266,6 +289,8 @@ final class BottomSheetView: UIView, UIGestureRecognizerDelegate {
   @objc private func handlePan(_ gesture: UIPanGestureRecognizer) {
     switch gesture.state {
     case .began:
+      // Lay the content out at the large size so dragging up never reveals an empty panel.
+      report(top: panelTop, contentTop: top(for: allowed.last ?? .large))
       isDragging = true
       isAnimating = false
       panel.layer.removeAllAnimations()
@@ -281,7 +306,10 @@ final class BottomSheetView: UIView, UIGestureRecognizerDelegate {
       let velocity = gesture.velocity(in: self).y
       let projected = panelTop + velocity * 0.18
       let lowestTop = top(for: allowed.first ?? .collapsed)
-      if dismissible && (projected > lowestTop + (bounds.height - lowestTop) * 0.5 || velocity > 1800 && panelTop > lowestTop) {
+      let halfwayOut = lowestTop + (bounds.height - lowestTop) * 0.5
+      // A fling dismisses only from the lowest detent; from higher up the sheet stops at the lowest one first.
+      let startedAtLowest = dragStartTop >= lowestTop - 1
+      if dismissible && (panelTop > halfwayOut || startedAtLowest && projected > halfwayOut) {
         isOpen = false
         animate(to: hiddenTop, velocity: velocity)
         let callback = onDismiss
