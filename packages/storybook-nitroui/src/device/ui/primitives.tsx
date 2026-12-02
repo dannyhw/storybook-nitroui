@@ -1,6 +1,7 @@
 import { useMemo, useRef, type ReactNode } from 'react'
 import { TapGestureRecognizer, Text, View, type SharedViewProps } from 'nitro-ui-renderer'
-import { isIOS, useTheme } from './theme.ts'
+import { Icon, type IconData } from './icons/Icon.tsx'
+import { useTheme } from './theme.ts'
 
 /**
  * A tap recognizer that always calls the latest handler, so the recognizer (and the native view's
@@ -18,69 +19,105 @@ export function useTap(handler: (() => void) | undefined): TapGestureRecognizer[
   }, [enabled])
 }
 
-/** A text button in the platform's style: tinted label on iOS, a tonal pill on Android. */
-export function TextButton({ title, onPress, disabled = false, destructive = false, layout }: {
-  title: string
+/**
+ * Web Storybook's ghost icon button (`Button variant="ghost" padding="small"`): a 14 pt icon in the
+ * bar text color, blue when active. The touch target is larger than the web's 28 px.
+ */
+export function IconButton({ icon, onPress, active = false, disabled = false, size = 36, iconSize = 14, layout }: {
+  icon: IconData
   onPress: () => void
+  active?: boolean
   disabled?: boolean
-  destructive?: boolean
+  size?: number
+  iconSize?: number
   layout?: SharedViewProps['layout']
 }) {
   const theme = useTheme()
   const tap = useTap(disabled ? undefined : onPress)
-  const color = destructive ? theme.error : theme.tint
-  if (isIOS) {
-    return (
-      <View gestureRecognizers={tap} layout={{ paddingVertical: 6, paddingHorizontal: 4, ...layout }} style={{ opacity: disabled ? 0.35 : 1 }}>
-        <Text fontSize={15} color={color}>{title}</Text>
-      </View>
-    )
-  }
   return (
     <View
       gestureRecognizers={tap}
-      layout={{ paddingVertical: 8, paddingHorizontal: 14, ...layout }}
-      style={{ background: theme.selection, cornerRadius: 18, opacity: disabled ? 0.38 : 1 }}
+      layout={{ width: size, height: size, alignItems: 'center', justifyContent: 'center', flexShrink: 0, ...layout }}
+      style={{ opacity: disabled ? 0.5 : 1, cornerRadius: theme.radius, background: active ? theme.appHoverBg : undefined }}
     >
-      <Text fontSize={14} fontWeight="medium" color={destructive ? theme.error : theme.selectedLabel}>{title}</Text>
+      <Icon icon={icon} size={iconSize} color={active ? theme.barSelectedColor : theme.barTextColor} />
     </View>
   )
 }
 
-/** A section title above a group of rows. */
-export function SectionHeader({ title, trailing }: { title: string; trailing?: ReactNode }) {
+/** A small bold text button in web Storybook's link color, for "Reset", "Clear" and "Set string". */
+export function TextButton({ title, onPress, disabled = false, destructive = false, icon, layout }: {
+  title: string
+  onPress: () => void
+  disabled?: boolean
+  destructive?: boolean
+  icon?: IconData
+  layout?: SharedViewProps['layout']
+}) {
+  const theme = useTheme()
+  const tap = useTap(disabled ? undefined : onPress)
+  const color = destructive ? theme.error : theme.secondary
+  return (
+    <View
+      gestureRecognizers={tap}
+      layout={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6, paddingHorizontal: 10, borderWidth: 1, ...layout }}
+      style={{ opacity: disabled ? 0.4 : 1, background: theme.buttonBg, borderColor: theme.buttonBorder, cornerRadius: theme.radius }}
+    >
+      {icon === undefined ? null : <Icon icon={icon} size={12} color={color} />}
+      <Text fontSize={13} fontWeight="bold" color={color}>{title}</Text>
+    </View>
+  )
+}
+
+/**
+ * A section row of web's ArgsTable (`SectionRow.tsx`): an uppercase, letter-spaced, bold, muted label
+ * on the app background. Subsections use a sentence-case variant.
+ */
+export function SectionHeader({ title, trailing, subsection = false }: { title: string; trailing?: ReactNode; subsection?: boolean }) {
   const theme = useTheme()
   return (
-    <View layout={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: isIOS ? 20 : 16, paddingTop: 18, paddingBottom: 6 }}>
-      <Text
-        fontSize={isIOS ? 13 : 14}
-        fontWeight={isIOS ? 'regular' : 'medium'}
-        color={isIOS ? theme.secondaryLabel : theme.tint}
-      >
-        {isIOS ? title.toUpperCase() : title}
+    <View layout={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingVertical: 10 }} style={{ background: theme.appBg }}>
+      <View layout={{ position: 'absolute', left: 0, right: 0, top: 0, height: 1 }} style={{ background: theme.appBorderColor }} />
+      {/* TODO: NitroUI's Text has no letterSpacing; thin spaces stand in for web's 0.35em. Android
+          measures them short, so the label takes the row's free width instead of its own. */}
+      <Text fontSize={subsection ? 13 : 11} fontWeight="bold" color={subsection ? theme.textColor : theme.sectionLabel} layout={{ flex: 1 }}>
+        {subsection ? title : title.toUpperCase().split('').join('\u2009')}
       </Text>
       {trailing}
     </View>
   )
 }
 
-/** A group of rows: an inset grouped card on iOS, a plain full-width block on Android. */
-export function Section({ children }: { children: ReactNode }) {
+/** A group of rows in web's bordered table box: content background, 1 px border, 4 px corners. */
+export function Section({ children, inset = 12 }: { children: ReactNode; inset?: number }) {
   const theme = useTheme()
-  if (!isIOS) return <View>{children}</View>
   return (
-    <View layout={{ marginHorizontal: theme.sectionInset }} style={{ background: theme.cell, cornerRadius: theme.rowRadius }}>
+    <View
+      layout={{ marginHorizontal: inset, borderWidth: 1, overflow: 'hidden' }}
+      style={{ background: theme.appContentBg, borderColor: theme.appBorderColor, cornerRadius: theme.radius }}
+    >
       {children}
     </View>
   )
 }
 
-export function Separator({ inset = 16 }: { inset?: number }) {
+export function Separator({ inset = 0 }: { inset?: number }) {
   const theme = useTheme()
-  return <View layout={{ height: isIOS ? 0.5 : 1, marginLeft: inset }} style={{ background: theme.separator }} />
+  return <View layout={{ height: 1, marginLeft: inset }} style={{ background: theme.appBorderColor }} />
 }
 
-/** A small round badge, used for the "modified" marker and counts. */
+/** A small round badge, used for the "modified" marker. */
 export function Dot({ color, size = 8 }: { color: number; size?: number }) {
   return <View layout={{ width: size, height: size }} style={{ background: color, cornerRadius: size / 2 }} />
+}
+
+/** An empty-state message in the web panels' style. */
+export function EmptyMessage({ title, description }: { title: string; description?: string }) {
+  const theme = useTheme()
+  return (
+    <View layout={{ padding: 24, gap: 6, alignItems: 'center' }}>
+      <Text fontSize={14} fontWeight="bold" color={theme.textColor} textAlign="center">{title}</Text>
+      {description === undefined ? null : <Text fontSize={13} color={theme.textMutedColor} textAlign="center">{description}</Text>}
+    </View>
+  )
 }
