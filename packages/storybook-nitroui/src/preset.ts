@@ -36,4 +36,10 @@ export const previewAnnotations: PresetProperty<'previewAnnotations'> = async ()
   fileURLToPath(import.meta.resolve('./renderer/entry-preview.ts')),
 ]
 
+/** Registers the device test provider in the web UI's Testing widget. */
+export const managerEntries = async (entries: string[] = []) => [
+  ...entries,
+  fileURLToPath(import.meta.resolve('./manager/manager.tsx')),
+]
+
 export { frameworkOptions } from './frameworkOptions.ts'
