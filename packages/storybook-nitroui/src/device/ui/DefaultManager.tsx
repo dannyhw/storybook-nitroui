@@ -110,13 +110,13 @@ function StoryScreen() {
   return (
     <View layout={{ flex: 1, paddingTop: insets.top, paddingLeft: isCollapsed ? 0 : insets.left }} style={{ background: theme.background }}>
       <StoryCanvas />
-      {isCollapsed ? <ControlsSheet /> : null}
+      {isCollapsed ? <ControlsSheet title={title} /> : null}
     </View>
   )
 }
 
 /** The phone's inspector: a non-modal sheet that keeps the story visible above it. */
-function ControlsSheet() {
+function ControlsSheet({ title }: { title: string }) {
   useRenderCount('ControlsSheet')
   const [detent, setDetent] = useState<SheetDetent>(() => readUiValue<SheetDetent>('sheetDetent', 'collapsed'))
   useEffect(() => () => setCanvasBottomInset(0), [])
@@ -130,8 +130,9 @@ function ControlsSheet() {
         writeUiValue('sheetDetent', next)
       }}
       onCoveredHeightChange={setCanvasBottomInset}
+      title={title}
     >
-      <Inspector />
+      <Inspector inSheet />
     </BottomSheet>
   )
 }

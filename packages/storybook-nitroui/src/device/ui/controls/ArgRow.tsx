@@ -9,7 +9,7 @@ import { deepEqual } from '../session.ts'
 import { isIOS, useTheme } from '../theme.ts'
 
 /** Widgets narrow enough to sit at the trailing edge of the row, as in iOS Settings and M3 lists. */
-const trailingTypes = new Set<ControlType | undefined>(['boolean', 'number', 'select', 'date', 'inline-radio'])
+const trailingTypes = new Set<ControlType | undefined>(['boolean', 'number', 'select', 'inline-radio'])
 
 /** Web's "Set boolean" / "Set string" / ... buttons, with the value each one seeds. */
 function setDefault(type: ControlType | undefined, argType: StrictInputType): { label: string; value: unknown } | undefined {
@@ -72,25 +72,23 @@ export const ArgRow = memo(function ArgRow({ storyId, name, argType, parameters,
   const trailing = trailingTypes.has(type) || setter !== undefined || type === undefined || disabled
 
   return (
-    <View layout={{ paddingHorizontal: 16, paddingVertical: isIOS ? 10 : 12, gap: 8 }}>
-      <View layout={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 28 }}>
-        <View layout={{ flex: 1, gap: 2 }}>
-          <View layout={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <Text fontSize={isIOS ? 17 : 16} color={theme.label}>{name}</Text>
-            {required ? <Text color={theme.error}>*</Text> : null}
-            {modified ? <Dot color={theme.modified} size={7} /> : null}
-          </View>
-          {argType.description ? <Text fontSize={13} color={theme.secondaryLabel}>{argType.description}</Text> : null}
-          {typeSummary !== undefined || defaultSummary !== undefined ? (
-            <Text fontSize={12} color={theme.tertiaryLabel}>
-              {[typeSummary, defaultSummary === undefined ? undefined : `default: ${defaultSummary}`].filter(Boolean).join('  ·  ')}
-            </Text>
-          ) : null}
+    <View layout={{ paddingHorizontal: 16, paddingVertical: isIOS ? 10 : 12, gap: 6 }}>
+      <View layout={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 30 }}>
+        <View layout={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <Text fontSize={isIOS ? 17 : 16} color={theme.label} numberOfLines={1}>{name}</Text>
+          {required ? <Text color={theme.error}>*</Text> : null}
+          {modified ? <Dot color={theme.modified} size={7} /> : null}
         </View>
         {trailing ? control : null}
         {modified ? <TextButton title="↺" onPress={reset} /> : null}
       </View>
-      {trailing ? null : control}
+      {argType.description ? <Text fontSize={13} color={theme.secondaryLabel}>{argType.description}</Text> : null}
+      {typeSummary !== undefined || defaultSummary !== undefined ? (
+        <Text fontSize={12} color={theme.tertiaryLabel}>
+          {[typeSummary, defaultSummary === undefined ? undefined : `default: ${defaultSummary}`].filter(Boolean).join('  ·  ')}
+        </Text>
+      ) : null}
+      {trailing ? null : <View layout={{ marginTop: 2 }}>{control}</View>}
       {last || !isIOS ? null : <View layout={{ position: 'absolute', left: 16, right: 0, bottom: 0, height: 0.5 }} style={{ background: theme.separator }} />}
     </View>
   )
