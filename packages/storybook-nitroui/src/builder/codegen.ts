@@ -16,9 +16,10 @@ function hot(name: VirtualModule) {
   return `if (import.meta.hot) import.meta.hot.accept((next) => globalThis.__STORYBOOK_NITROUI_HOT__?.(${JSON.stringify(name)}, next))\n`
 }
 
-export function generatedDirectory(projectRoot: string) {
-  // `.nitro/` is NitroUI's disposable, git-ignored build folder.
-  return join(projectRoot, '.nitro', 'storybook')
+export function generatedDirectory(projectRoot: string, port?: number) {
+  // `.nitro/` is NitroUI's disposable, git-ignored build folder. A second Storybook on another
+  // device-server port gets its own folder, so the two do not overwrite each other's modules.
+  return join(projectRoot, '.nitro', port === undefined || port === 8082 ? 'storybook' : `storybook-${port}`)
 }
 
 /** Code for the `importFn` map: one loader per story file, which evaluates it only when called. */
@@ -61,11 +62,17 @@ export type DeviceConfig = {
   initialStoryId?: string
   features: Record<string, unknown>
   frameworkOptions: FrameworkOptions
+  /** The relay in `storybook dev`; absent in a static build. */
+  remote?: { port: number; token: string }
 }
 
 export async function previewAnnotationPaths(options: Options): Promise<string[]> {
   const annotations = await options.presets.apply<PreviewAnnotation[]>('previewAnnotations', [], options)
-  const paths = annotations.map((annotation) => (typeof annotation === 'string' ? annotation : annotation.absolute))
+  const paths = annotations
+    .map((annotation) => (typeof annotation === 'string' ? annotation : annotation.absolute))
+    // Web addons (`@storybook/addon-mcp` and the like) add DOM preview annotations; the device runs
+    // none of them. Their Node side (presets, MCP) still works.
+    .filter((path) => !/[\\/]@storybook[\\/]addon-[^\\/]+[\\/]/.test(path))
   const preview = loadPreviewOrConfigFile({ configDir: options.configDir })
   if (preview !== undefined) paths.push(preview)
   return paths

@@ -19,6 +19,7 @@ import {
   projectAnnotationsCode,
   writeGenerated,
 } from './codegen.ts'
+import { startRemote, type RemoteSetup } from '../server/remote.ts'
 
 type NitroBuilder = Builder<Record<string, never>>
 
@@ -62,9 +63,9 @@ async function loadDocgenArgTypes(index: StoryIndex, features: Options['features
 }
 
 /** Writes every virtual module for the current index. Returns the generated directory. */
-async function generate(options: Options, generator: StoryIndexGenerator, frameworkOptions: FrameworkOptions) {
+async function generate(options: Options, generator: StoryIndexGenerator, frameworkOptions: FrameworkOptions, remote?: RemoteSetup) {
   const root = projectRoot(options)
-  const directory = generatedDirectory(root)
+  const directory = generatedDirectory(root, remote === undefined ? undefined : frameworkOptions.port)
   const index = await generator.getIndex()
   const features = await options.presets.apply('features', {})
   await writeGenerated(directory, 'index', indexCode(index))
@@ -74,6 +75,7 @@ async function generate(options: Options, generator: StoryIndexGenerator, framew
     initialStoryId: frameworkOptions.initialStoryId,
     features: (features ?? {}) as Record<string, unknown>,
     frameworkOptions,
+    remote,
   }))
   await writeGenerated(directory, 'argtypes', argTypesCode(await loadDocgenArgTypes(index, features)))
   return { directory, index }
@@ -95,14 +97,16 @@ async function serverArguments(options: Options, frameworkOptions: FrameworkOpti
 
 export const getConfig: NitroBuilder['getConfig'] = async () => ({})
 
-export const start: NitroBuilder['start'] = async ({ options, startTime, router }) => {
+export const start: NitroBuilder['start'] = async ({ options, startTime, router, server: httpServer }) => {
   const frameworkOptions = await getFrameworkOptions(options)
   const generator = await options.presets.apply<StoryIndexGenerator>('storyIndexGenerator')
-  const { directory } = await generate(options, generator, frameworkOptions)
+  // The relay, the proxy iframe.html for the web manager, MCP and the device test API.
+  const remote = await startRemote({ router: router as never, server: httpServer, options, getIndex: () => generator.getIndex() })
+  const { directory } = await generate(options, generator, frameworkOptions, remote)
   // Regenerate on story file changes; Rolldown watches the files and sends the device an update.
   let pending: Promise<unknown> = Promise.resolve()
   generator.onInvalidated(() => {
-    pending = pending.then(() => generate(options, generator, frameworkOptions)).catch((error) => logger.error(error))
+    pending = pending.then(() => generate(options, generator, frameworkOptions, remote)).catch((error) => logger.error(error))
   })
 
   const port = frameworkOptions.port ?? 8082
@@ -112,14 +116,6 @@ export const start: NitroBuilder['start'] = async ({ options, startTime, router 
   server.on('exit', (code) => {
     if (code !== 0 && code !== null) logger.error(`storybook-nitroui: the NitroUI dev server exited with ${code}`)
     server = undefined
-  })
-
-  // The web manager iframes iframe.html. The preview runs on the device, so explain where it is.
-  router.get('/iframe.html', (_request, response) => {
-    response.setHeader('Content-Type', 'text/html')
-    response.end(`<!doctype html><meta charset="utf-8"><body style="font:14px system-ui;padding:24px">` +
-      `<h3>This story renders on your device</h3><p>Open the NitroUI app with ` +
-      `<code>-NitroUIDevServerURL http://localhost:${port}</code>.</p></body>`)
   })
 
   logger.info(`storybook-nitroui: NitroUI dev server on http://localhost:${port}`)
