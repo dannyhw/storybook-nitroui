@@ -117,26 +117,68 @@ function nextFrame() {
 
 /** Errors thrown by timers and unhandled rejections, recorded while a strict render runs. */
 const uncaught: unknown[] = []
-let capturingUncaught = false
-function captureUncaughtErrors() {
-  if (capturingUncaught) return
-  capturingUncaught = true
+let captureDepth = 0
+let rejectionTracker = false
+
+/**
+ * Records errors thrown by timer and animation frame callbacks, and unhandled rejections, until the
+ * returned function is called, so a render RPC can report them. The wrappers are installed only for
+ * that window and rethrow, so NitroUI's own error handling (the dev error UI, the native log) still
+ * sees every error, during the window and after it.
+ */
+function captureUncaughtErrors(): () => void {
+  captureDepth++
+  if (captureDepth === 1) installTimerGuards()
+  if (!rejectionTracker) {
+    rejectionTracker = true
+    // Hermes has no way to remove a tracker, so it stays installed and records only during a window.
+    // NitroUI installs none of its own, so nothing else is replaced.
+    const hermes = (globalThis as { HermesInternal?: Record<string, unknown> }).HermesInternal
+    const enable = hermes?.enablePromiseRejectionTracker
+    if (typeof enable === 'function') {
+      enable.call(hermes, {
+        allRejections: true,
+        onUnhandled: (_id: number, rejection: unknown) => {
+          if (captureDepth > 0) uncaught.push(rejection)
+        },
+      })
+    }
+  }
+  let released = false
+  return () => {
+    if (released) return
+    released = true
+    captureDepth--
+    if (captureDepth === 0) restoreTimerGuards?.()
+  }
+}
+
+let restoreTimerGuards: (() => void) | undefined
+
+function installTimerGuards() {
   const guard = <A extends unknown[]>(callback: (...args: A) => void) => (...args: A) => {
     try {
       callback(...args)
     } catch (error) {
-      uncaught.push(error)
-      console.error(error)
+      if (captureDepth > 0) uncaught.push(error)
+      throw error
     }
   }
-  const { setTimeout: timeout, setInterval: interval, requestAnimationFrame: raf } = globalThis
-  globalThis.setTimeout = ((callback: (...args: unknown[]) => void, ms?: number, ...rest: unknown[]) => timeout(guard(callback), ms, ...rest)) as typeof setTimeout
-  globalThis.setInterval = ((callback: (...args: unknown[]) => void, ms?: number, ...rest: unknown[]) => interval(guard(callback), ms, ...rest)) as typeof setInterval
-  if (typeof raf === 'function') globalThis.requestAnimationFrame = (callback) => raf(guard(callback))
-  const hermes = (globalThis as { HermesInternal?: Record<string, unknown> }).HermesInternal
-  const enable = hermes?.enablePromiseRejectionTracker
-  if (typeof enable === 'function') {
-    enable.call(hermes, { allRejections: true, onUnhandled: (_id: number, rejection: unknown) => uncaught.push(rejection) })
+  const original = { setTimeout: globalThis.setTimeout, setInterval: globalThis.setInterval, requestAnimationFrame: globalThis.requestAnimationFrame }
+  const wrapped = {
+    setTimeout: ((callback: (...args: unknown[]) => void, ms?: number, ...rest: unknown[]) => original.setTimeout(guard(callback), ms, ...rest)) as typeof setTimeout,
+    setInterval: ((callback: (...args: unknown[]) => void, ms?: number, ...rest: unknown[]) => original.setInterval(guard(callback), ms, ...rest)) as typeof setInterval,
+    requestAnimationFrame: typeof original.requestAnimationFrame === 'function'
+      ? ((callback: Parameters<typeof requestAnimationFrame>[0]) => original.requestAnimationFrame(guard(callback))) as typeof requestAnimationFrame
+      : original.requestAnimationFrame,
+  }
+  Object.assign(globalThis, wrapped)
+  restoreTimerGuards = () => {
+    restoreTimerGuards = undefined
+    // Leave a global alone if something else replaced it in the meantime.
+    for (const name of ['setTimeout', 'setInterval', 'requestAnimationFrame'] as const) {
+      if (globalThis[name] === wrapped[name]) (globalThis as Record<string, unknown>)[name] = original[name]
+    }
   }
 }
 
@@ -450,8 +492,16 @@ export class DeviceRemote {
   }
 
   private async renderNow(params: RenderParams): Promise<RenderResult> {
-    captureUncaughtErrors()
     uncaught.splice(0)
+    const release = captureUncaughtErrors()
+    try {
+      return await this.renderSteps(params)
+    } finally {
+      release()
+    }
+  }
+
+  private async renderSteps(params: RenderParams): Promise<RenderResult> {
     const { manager } = this.runtime
     const timeoutMs = params.timeoutMs ?? 15_000
     const current = this.currentStoryId()
