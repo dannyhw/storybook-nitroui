@@ -1,14 +1,17 @@
 # storybook-nitroui
 
-A Storybook for React Native whose UI is built with native iOS/Android components from
-[react-native-nitro-ui](https://github.com/dannyhw/react-native-nitro-ui) (native bottom sheets, pickers, etc.).
+A Storybook for apps built with [NitroUI](https://nitro-ui.com) (`margelo/nitro-ui`): React rendering
+real UIKit/Android views, not React Native.
 
-- Inspiration: `@storybook/react-native` (on-device UI, no iframe).
-- Goal: behave like core Storybook, especially args/argTypes/controls.
+- Goal: the best on-device Storybook — native feel, fast out of the box — reusing Storybook core
+  (`storybook` preview-api, CSF, args/controls semantics) as much as possible.
+- Designed from first principles. `@storybook/react-native` and `react-native-nitro-ui` are context only.
 
 Reference checkouts (sibling folders):
-- `../react-native-storybook`
-- `../storybook`
-- `../nitro-ui`
+- `../margelo-nitro-ui` — the target framework
+- `../storybook` — core to reuse
+- `../react-native-storybook`, `../nitro-ui` (react-native-nitro-ui) — inspiration/context only
 
-Phase 1: research what is possible. See `research/`.
+## Research
+- `research/01-core-storybook.md` — core args/controls, what runs without a DOM
+- `research/rn-context/` — earlier React Native–focused reports (context only)
