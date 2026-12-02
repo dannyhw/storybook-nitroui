@@ -2,7 +2,7 @@ import './shims.ts'
 import { Channel } from 'storybook/internal/channels'
 import { STORY_RENDERED } from 'storybook/internal/core-events'
 import { addons, composeConfigs } from 'storybook/internal/preview-api'
-import type { ModuleExports, ProjectAnnotations, StoryIndex, StrictArgTypes } from 'storybook/internal/types'
+import type { Args, Globals, ModuleExports, ProjectAnnotations, StoryId, StoryIndex, StrictArgTypes } from 'storybook/internal/types'
 import { docgenArgTypes } from 'virtual:storybook-nitroui/argtypes'
 import { config } from 'virtual:storybook-nitroui/config'
 import { importers } from 'virtual:storybook-nitroui/importers'
@@ -13,6 +13,7 @@ import { ManagerStore } from './ManagerStore.ts'
 import { MemorySelectionStore } from './MemorySelectionStore.ts'
 import { NitroView } from './NitroView.ts'
 import { createPreview, type PreviewNitro } from './PreviewNitro.ts'
+import { deviceAnnotations } from './ui/preview/annotations.tsx'
 
 const startedAt = performance.now()
 
@@ -24,6 +25,21 @@ export type StorybookRuntime = {
   view: NitroView
   /** Story files evaluated so far (each at most once), to verify lazy loading. */
   loadedStoryFiles: Set<string>
+  /** The story selected at startup (framework option or restored session), if any. */
+  initialStoryId: StoryId | undefined
+}
+
+/** State to restore at startup: the story, its args (a delta from its initial args) and the user globals. */
+export type InitialSelection = { storyId: StoryId; args?: Args; globals?: Globals }
+
+let restoreSelection: ((index: StoryIndex) => InitialSelection | undefined) | undefined
+
+/**
+ * Restores a previous session. Call it before the first `getStorybook()`; it runs synchronously while
+ * the runtime is created. The framework option `initialStoryId` wins over the restored story.
+ */
+export function setInitialSelection(restore: (index: StoryIndex) => InitialSelection | undefined) {
+  restoreSelection = restore
 }
 
 declare global {
@@ -42,7 +58,9 @@ function createImportFn(map: Record<string, () => unknown>, loaded: Set<string>)
 }
 
 function composeProjectAnnotations(modules: ModuleExports[]) {
-  return composeConfigs<NitroRenderer>(modules) as ProjectAnnotations<NitroRenderer>
+  // Device defaults (control matchers, built-in globals, actions, the environment decorator) come
+  // first, so the project overrides them and the decorator wraps every project decorator.
+  return composeConfigs<NitroRenderer>([deviceAnnotations, ...modules]) as ProjectAnnotations<NitroRenderer>
 }
 
 function createRuntime(): StorybookRuntime {
@@ -53,7 +71,13 @@ function createRuntime(): StorybookRuntime {
   const loadedStoryFiles = new Set<string>()
   const view = new NitroView()
   const manager = new ManagerStore(channel, storyIndex, docgenArgTypes)
-  const selectionStore = new MemorySelectionStore(config.initialStoryId)
+  const restored = restoreSelection?.(storyIndex)
+  const initialStoryId = config.initialStoryId ?? restored?.storyId
+  const selectionStore = new MemorySelectionStore(initialStoryId === undefined ? undefined : {
+    storyId: initialStoryId,
+    args: initialStoryId === restored?.storyId ? restored.args : undefined,
+    globals: restored?.globals,
+  })
   let annotations = composeProjectAnnotations(projectAnnotations)
   const preview = createPreview({
     index: storyIndex,
@@ -90,7 +114,7 @@ function createRuntime(): StorybookRuntime {
     }
   }
 
-  return { channel, preview, manager, view, loadedStoryFiles }
+  return { channel, preview, manager, view, loadedStoryFiles, initialStoryId }
 }
 
 /** The Storybook runtime, created on first use (one per JS runtime). */
