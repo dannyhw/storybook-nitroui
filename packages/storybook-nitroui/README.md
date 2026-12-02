@@ -222,7 +222,9 @@ It uses web's light and dark theme tokens and follows the system appearance.
 - **Tablets and landscape phones** use web's desktop layout:
   - the sidebar on the left (the menu icon hides and shows it);
   - a toolbar above the story with its name, fullscreen and the panel toggle;
-  - the addon panel at the bottom or on the right, moved by the button in its tab bar.
+  - the addon panel at the bottom or on the right, moved by the button in its tab bar. The right panel is
+    400 points wide; when it and a 360-point canvas do not fit beside the sidebar (an 11-inch iPad in
+    portrait), the panel shows at the bottom until there is room.
 - **Sidebar**: web's tree, in a virtualised `List`:
   - web's icons and colors for groups, components and stories, and its expand and collapse
     chevrons;

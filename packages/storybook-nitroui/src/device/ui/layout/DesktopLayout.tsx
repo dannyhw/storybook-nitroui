@@ -17,7 +17,16 @@ type PanelPosition = 'bottom' | 'right'
 
 const SIDEBAR_WIDTH = 260
 const TOOLBAR_HEIGHT = 40
+/**
+ * The right panel's width: its ArgsTable fits a control beside the 120 pt Name column (a date control
+ * needs about 200 pt). Narrower, controls squash and truncate.
+ */
 const PANEL_WIDTH = 400
+/**
+ * The narrowest canvas a story keeps beside a right panel. When the panel and this do not fit beside the
+ * sidebar (an 11-inch iPad in portrait), the panel goes to the bottom until there is room.
+ */
+const MIN_CANVAS_WIDTH = 360
 
 /** A boolean or string the user toggles, saved with the session. */
 function useSavedState<T>(key: string, initial: () => T) {
@@ -44,14 +53,18 @@ export function DesktopLayout() {
   const background = useCanvasBackground()
   const [sidebarOpen, setSidebarOpen] = useSavedState('desktopSidebar', () => size.width >= 900)
   const [panelOpen, setPanelOpen] = useSavedState('desktopPanel', () => true)
-  const [position, setPosition] = useSavedState<PanelPosition>('panelPosition', () => (size.height >= 700 ? 'bottom' : 'right'))
+  const [savedPosition, setPosition] = useSavedState<PanelPosition>('panelPosition', () => (size.height >= 700 ? 'bottom' : 'right'))
   const [fullscreen, setFullscreen] = useSavedState('desktopFullscreen', () => false)
 
   const showSidebar = sidebarOpen && !fullscreen
   const showPanel = panelOpen && !fullscreen
   const sidebarWidth = showSidebar ? SIDEBAR_WIDTH + insets.left : 0
   const panelHeight = Math.round(Math.min(360, Math.max(220, size.height * 0.35)))
-  const panelWidth = Math.min(PANEL_WIDTH, Math.max(300, (size.width - sidebarWidth) * 0.42))
+  const mainWidth = size.width - sidebarWidth - insets.right
+  const panelWidth = PANEL_WIDTH
+  // The saved position is kept; a right panel that would squeeze the story and the controls shows at the bottom.
+  const fitsRight = mainWidth - panelWidth - 2 >= MIN_CANVAS_WIDTH
+  const position = savedPosition === 'right' && fitsRight ? 'right' : 'bottom'
   const toolbarBottom = fullscreen ? insets.top : insets.top + TOOLBAR_HEIGHT
 
   useEffect(() => {
@@ -101,7 +114,9 @@ export function DesktopLayout() {
             keyboardAware
             trailing={
               <View layout={{ flexDirection: 'row' }}>
-                <IconButton icon={position === 'bottom' ? SidebarAltIcon : BottomBarIcon} onPress={() => setPosition(position === 'bottom' ? 'right' : 'bottom')} />
+                {fitsRight ? (
+                  <IconButton icon={position === 'bottom' ? SidebarAltIcon : BottomBarIcon} onPress={() => setPosition(position === 'bottom' ? 'right' : 'bottom')} />
+                ) : null}
                 <IconButton icon={CloseIcon} onPress={() => setPanelOpen(false)} />
               </View>
             }
