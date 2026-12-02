@@ -6,13 +6,18 @@
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 
+if (process.argv[2] === 'test') {
+  const { main } = await import('./test-runner/cli.ts')
+  process.exit(await main(process.argv.slice(3)))
+}
+
 const { positionals, values } = parseArgs({
   allowPositionals: true,
   options: { port: { type: 'string', default: '8083' } },
 })
 const [command, directory = 'storybook-static'] = positionals
 if (command !== 'serve') {
-  console.log('Usage: storybook-nitroui serve [storybook-static] [--port 8083]')
+  console.log('Usage: storybook-nitroui serve [storybook-static] [--port 8083]\n       storybook-nitroui test --help')
   process.exit(command === undefined ? 0 : 1)
 }
 const root = join(resolve(directory), 'nitroui')
