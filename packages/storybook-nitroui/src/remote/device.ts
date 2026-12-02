@@ -30,6 +30,7 @@ import {
 } from 'storybook/internal/core-events'
 import { isJSON, parse, stringify } from 'telejson'
 import type { StorybookRuntime } from '../device/runtime.ts'
+import { canvasInsets } from '../device/ui/preview/canvasInsets.ts'
 import {
   CHANNEL_KEY,
   RELAY_PATH,
@@ -265,7 +266,15 @@ export class DeviceRemote {
     const view = (this.runtime.view.root as unknown as { attachedTo?: NativeView }).attachedTo
     if (view === undefined) return { visible: false }
     try {
-      const frame = view.getFrameInWindow()
+      const full = view.getFrameInWindow()
+      // The canvas view fills the screen under the chrome; the story sits inside the chrome's insets.
+      const insets = canvasInsets.get()
+      const frame = {
+        x: full.x + insets.left,
+        y: full.y + insets.top,
+        width: Math.max(0, full.width - insets.left - insets.right),
+        height: Math.max(0, full.height - insets.top - insets.bottom),
+      }
       // The topmost ancestor is the window's root view, the size of the screen in points.
       let root: NativeView = view
       while (root.parent !== undefined) root = root.parent

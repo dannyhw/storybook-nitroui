@@ -1,19 +1,29 @@
 import { Store } from '../../Store.ts'
 
-export type CanvasInsets = { left: number; right: number; bottom: number }
+export type CanvasInsets = { top: number; left: number; right: number; bottom: number }
 
 /**
- * How much of the canvas the manager covers: the phone's controls sheet at the bottom, and on
- * tablets the sidebar and inspector columns that float over the detail column. The story root
- * reads it inside its environment frame, so the story moves without the chrome re-rendering and
- * without re-rendering the story itself.
+ * How much of the canvas the manager's chrome covers. The canvas view fills the whole screen and the
+ * chrome draws over it: on phones the status bar, the bottom bar and the sheets; on tablets the
+ * sidebar, the toolbar and the addon panel. The story root reads this inside its environment frame,
+ * so the story moves without the chrome re-rendering and without re-rendering the story itself.
+ * TODO: the story root lays itself out only on its own commits, not when its host view resizes, so
+ * the canvas cannot simply be a flex cell between the chrome.
  */
-export const canvasInsets = new Store<CanvasInsets>({ left: 0, right: 0, bottom: 0 })
+export const canvasInsets = new Store<CanvasInsets>({ top: 0, left: 0, right: 0, bottom: 0 })
+
+/** Sets some edges and keeps the others. */
+export function setCanvasInsets(next: Partial<CanvasInsets>) {
+  canvasInsets.set((previous) => {
+    const merged = { ...previous, ...next }
+    return merged.top === previous.top && merged.left === previous.left && merged.right === previous.right && merged.bottom === previous.bottom ? previous : merged
+  })
+}
 
 export function setCanvasBottomInset(bottom: number) {
-  canvasInsets.set((previous) => (previous.bottom === bottom ? previous : { ...previous, bottom }))
+  setCanvasInsets({ bottom })
 }
 
 export function setCanvasHorizontalInsets(left: number, right: number) {
-  canvasInsets.set((previous) => (previous.left === left && previous.right === right ? previous : { ...previous, left, right }))
+  setCanvasInsets({ left, right })
 }

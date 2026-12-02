@@ -50,7 +50,7 @@ function EnvironmentFrame({ globals, parameters, children }: { globals: Globals;
       width={environment.width}
       height={environment.height}
       // Absolute insets: the story root is laid out at the canvas view's size, whatever the story's own layout.
-      layout={{ position: 'absolute', left: insets.left, top: 0, right: insets.right, bottom: insets.bottom }}
+      layout={{ position: 'absolute', left: insets.left, top: insets.top, right: insets.right, bottom: insets.bottom }}
       style={{ background: environment.background ?? (dark ? 0x000000ff : 0xffffffff) }}
     >
       {children}
