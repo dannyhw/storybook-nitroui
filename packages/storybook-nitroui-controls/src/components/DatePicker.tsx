@@ -37,7 +37,7 @@ export interface DatePickerProps extends Omit<SharedViewProps, 'children'> {
  */
 export function DatePicker(props: DatePickerProps) {
   const { value, mode, onValueChange, disabled = false, ...viewProps } = props
-  const ref = useNativeControl<NativeDatePicker, number, number>({
+  const [ref, shown] = useNativeControl<NativeDatePicker, number, number>({
     value,
     read: (view) => view.value,
     write: (view, next) => { view.value = next },
@@ -47,5 +47,5 @@ export function DatePicker(props: DatePickerProps) {
     },
     onChange: onValueChange,
   })
-  return <DatePickerHost {...viewProps} ref={ref} value={value} mode={mode} enabled={!disabled} />
+  return <DatePickerHost {...viewProps} ref={ref} value={shown} mode={mode} enabled={!disabled} />
 }

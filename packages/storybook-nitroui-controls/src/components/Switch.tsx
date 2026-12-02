@@ -25,7 +25,7 @@ export interface SwitchProps extends Omit<SharedViewProps, 'children'> {
 /** UISwitch on iOS, Material 3 switch on Android. Sizes itself. */
 export function Switch(props: SwitchProps) {
   const { value, onValueChange, disabled = false, ...viewProps } = props
-  const ref = useNativeControl<NativeSwitch, boolean, boolean>({
+  const [ref, shown] = useNativeControl<NativeSwitch, boolean, boolean>({
     value,
     read: (view) => view.value,
     write: (view, next) => { view.value = next },
@@ -35,5 +35,5 @@ export function Switch(props: SwitchProps) {
     },
     onChange: onValueChange,
   })
-  return <SwitchHost {...viewProps} ref={ref} value={value} enabled={!disabled} />
+  return <SwitchHost {...viewProps} ref={ref} value={shown} enabled={!disabled} />
 }

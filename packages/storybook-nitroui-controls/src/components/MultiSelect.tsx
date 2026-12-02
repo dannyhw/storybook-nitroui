@@ -51,7 +51,7 @@ export function MultiSelect(props: MultiSelectProps) {
   const selectedKey = options.map((option) => (value.includes(option.value) ? '1' : '0')).join('')
   // Stable identity while the selection is unchanged, so the native prop is only set on change.
   const selected = useMemo(() => [...selectedKey].map((flag) => flag === '1'), [selectedKey])
-  const ref = useNativeControl<NativeMultiSelect, boolean[], boolean[]>({
+  const [ref, shown] = useNativeControl<NativeMultiSelect, boolean[], boolean[]>({
     value: selected,
     read: (view) => view.selected,
     write: (view, next) => { view.selected = next },
@@ -69,7 +69,7 @@ export function MultiSelect(props: MultiSelectProps) {
       {...viewProps}
       ref={ref}
       labels={labels}
-      selected={selected}
+      selected={shown}
       presentation={presentation}
       placeholder={placeholder}
       enabled={!disabled}

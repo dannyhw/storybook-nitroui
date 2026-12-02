@@ -43,7 +43,7 @@ export function SelectMenu(props: SelectMenuProps) {
   const { options, value, placeholder = 'Select', onValueChange, disabled = false, ...viewProps } = props
   const labels = useLabels(options)
   const selectedIndex = optionIndex(options, value)
-  const ref = useNativeControl<NativeSelectMenu, number, number>({
+  const [ref, shown] = useNativeControl<NativeSelectMenu, number, number>({
     value: selectedIndex,
     read: (view) => view.selectedIndex,
     write: (view, next) => { view.selectedIndex = next },
@@ -61,7 +61,7 @@ export function SelectMenu(props: SelectMenuProps) {
       {...viewProps}
       ref={ref}
       labels={labels}
-      selectedIndex={selectedIndex}
+      selectedIndex={shown}
       placeholder={placeholder}
       enabled={!disabled}
     />

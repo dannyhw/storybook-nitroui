@@ -21,10 +21,12 @@ Then rebuild the native app. Peer dependencies: `nitro-ui-renderer@0.3.0`, `reac
 
 ## API
 
-All components are controlled: pass `value` and update it in the change callback. If the owner does not
-accept a change (does not update `value`), the native widget is set back to `value` after the next render,
-like a controlled React DOM input. All values are plain JS values. Every component also accepts the shared
-NitroUI view props (`layout`, `style`, `gestureRecognizers`) and `disabled`.
+All components are controlled: pass `value` and update it in the change callback. The widget keeps the
+user's value while the owner answers, so an owner that updates `value` asynchronously (Storybook's args
+update after the story re-renders) does not make it jump back first. If the owner does not accept a change
+(`value` still differs 1 s after the last user change), the native widget is set back to `value`, like a
+controlled React DOM input. All values are plain JS values. Every component also accepts the shared NitroUI
+view props (`layout`, `style`, `gestureRecognizers`) and `disabled`.
 
 ```ts
 type Option = { label: string; value: string }

@@ -39,7 +39,7 @@ export function SegmentedControl(props: SegmentedControlProps) {
   const { options, value, onValueChange, disabled = false, ...viewProps } = props
   const labels = useLabels(options)
   const selectedIndex = optionIndex(options, value)
-  const ref = useNativeControl<NativeSegmentedControl, number, number>({
+  const [ref, shown] = useNativeControl<NativeSegmentedControl, number, number>({
     value: selectedIndex,
     read: (view) => view.selectedIndex,
     write: (view, next) => { view.selectedIndex = next },
@@ -52,5 +52,5 @@ export function SegmentedControl(props: SegmentedControlProps) {
       if (option !== undefined) onValueChange?.(option.value)
     },
   })
-  return <SegmentedControlHost {...viewProps} ref={ref} labels={labels} selectedIndex={selectedIndex} enabled={!disabled} />
+  return <SegmentedControlHost {...viewProps} ref={ref} labels={labels} selectedIndex={shown} enabled={!disabled} />
 }

@@ -54,7 +54,7 @@ export function ColorWell(props: ColorWellProps) {
     () => (presetsKey === '' ? [] : presetsKey.split(',').map((preset) => parseHexColor(preset)).filter((preset) => preset !== undefined)),
     [presetsKey],
   )
-  const ref = useNativeControl<NativeColorWell, number, number>({
+  const [ref, shown] = useNativeControl<NativeColorWell, number, number>({
     value: color,
     read: (view) => view.color,
     write: (view, next) => { view.color = next },
@@ -71,7 +71,7 @@ export function ColorWell(props: ColorWellProps) {
     <ColorWellHost
       {...viewProps}
       ref={ref}
-      color={color}
+      color={shown}
       supportsAlpha={supportsAlpha}
       presets={presetColors}
       enabled={!disabled}

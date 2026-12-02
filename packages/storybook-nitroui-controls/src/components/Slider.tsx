@@ -43,7 +43,7 @@ export interface SliderProps extends Omit<SharedViewProps, 'children'> {
 /** UISlider on iOS, Material 3 slider on Android. Takes the width it is given; height is intrinsic. */
 export function Slider(props: SliderProps) {
   const { value, min, max, step = 0, onValueChange, onSlidingComplete, disabled = false, ...viewProps } = props
-  const ref = useNativeControl<NativeSlider, number, SliderEvent>({
+  const [ref, shown] = useNativeControl<NativeSlider, number, SliderEvent>({
     value,
     read: (view) => view.value,
     write: (view, next) => { view.value = next },
@@ -64,7 +64,7 @@ export function Slider(props: SliderProps) {
     <SliderHost
       {...viewProps}
       ref={ref}
-      value={value}
+      value={shown}
       min={min}
       max={max}
       step={step}
