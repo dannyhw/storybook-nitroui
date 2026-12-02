@@ -28,7 +28,10 @@ export type DeviceInfo = {
   /** Stable across reloads of the same app: `<platform>:<label>`. Proxies remember this. */
   key: string
   platform: 'ios' | 'android'
-  /** From the server URL path `/device/<label>`, else the screen size. */
+  /**
+   * From the server URL path `/device/<label>` (the test runner passes the simulator UDID or adb
+   * serial), else `<platform>-<id>` with a random id kept in the app's MMKV storage.
+   */
   label: string
   serverURL: string
 }

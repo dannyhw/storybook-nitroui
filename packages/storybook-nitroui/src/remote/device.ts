@@ -31,6 +31,7 @@ import {
 import { isJSON, parse, stringify } from 'telejson'
 import type { StorybookRuntime } from '../device/runtime.ts'
 import { canvasInsets } from '../device/ui/preview/canvasInsets.ts'
+import { installId } from './installId.ts'
 import {
   CHANNEL_KEY,
   RELAY_PATH,
@@ -579,9 +580,10 @@ function deviceInfo(): Omit<DeviceInfo, 'id'> {
   const serverURL = DevBundles.getServerURL()
   const platform = Platform.OS === 'android' ? 'android' : 'ios'
   // `-NitroUIDevServerURL http://host:port/device/<label>` names a device (the test runner passes
-  // the simulator UDID or adb serial); the dev server ignores the prefix.
+  // the simulator UDID or adb serial); the dev server ignores the prefix. An unnamed device uses an id
+  // kept for this app install, so two unnamed simulators do not share a key.
   const named = /\/device\/([^/?#]+)/.exec(serverURL)?.[1]
-  const label = named === undefined ? platform : decodeURIComponent(named)
+  const label = named === undefined ? `${platform}-${installId()}` : decodeURIComponent(named)
   return { key: `${platform}:${label}`, platform, label, serverURL }
 }
 
