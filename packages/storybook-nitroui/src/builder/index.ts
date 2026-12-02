@@ -72,7 +72,7 @@ async function generate(options: Options, generator: StoryIndexGenerator, framew
   await writeGenerated(directory, 'project-annotations', projectAnnotationsCode(await previewAnnotationPaths(options)))
   await writeGenerated(directory, 'config', configCode({
     initialStoryId: frameworkOptions.initialStoryId,
-    features: features ?? {},
+    features: (features ?? {}) as Record<string, unknown>,
     frameworkOptions,
   }))
   await writeGenerated(directory, 'argtypes', argTypesCode(await loadDocgenArgTypes(index, features)))

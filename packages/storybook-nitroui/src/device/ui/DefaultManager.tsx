@@ -1,6 +1,6 @@
 import { useCallback } from 'react'
 import { createStackNavigator, NavigationContainer, useNavigation } from 'nitro-ui-navigation'
-import { useSafeAreaInsets, View } from 'nitro-ui-renderer'
+import { useKeyboardInset, useSafeAreaInsets, View } from 'nitro-ui-renderer'
 import type { StoryId } from 'storybook/internal/types'
 import { useStorybookApi } from '../hooks.ts'
 import { getStorybook, storybookConfig } from '../runtime.ts'
@@ -50,8 +50,10 @@ function StoryScreen() {
   const theme = useTheme()
   // The stack screen extends under the navigation bar; its controller reports the bar as safe area.
   const insets = useSafeAreaInsets()
+  // While editing a control, the canvas and the panel share the space above the keyboard.
+  const keyboard = useKeyboardInset()
   return (
-    <View layout={{ flex: 1, paddingTop: insets.top, paddingBottom: insets.bottom }} style={{ background: theme.background }}>
+    <View layout={{ flex: 1, paddingTop: insets.top, paddingBottom: insets.bottom + keyboard }} style={{ background: theme.background }}>
       <StoryCanvas layout={{ flex: 3 }} />
       <View layout={{ height: 1 }} style={{ background: theme.separator }} />
       <View layout={{ flex: 2 }}>

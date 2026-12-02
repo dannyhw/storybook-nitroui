@@ -8,7 +8,7 @@
  */
 import { serve, type ServerWebSocket } from 'bun'
 import { basename } from 'node:path'
-import type { BundleError, Plugin } from 'rolldown'
+import type { BundleError, RolldownPluginOption } from 'rolldown'
 import { dev, type DevEngine } from 'rolldown/experimental'
 import { bundleDevClient } from 'nitro-ui-bundler'
 import { inlinePlatform, nativeAssets, reactCompiler, SourceMaps, type BundlePlatform, type DevServerAssets } from 'nitro-ui-bundler/internal'
@@ -41,7 +41,8 @@ async function buildFailure(error: BundleError): Promise<Update> {
 }
 
 async function startEngine(platform: BundlePlatform, bundle: BundleState) {
-  const plugins: Plugin[] = [
+  // reactCompiler() returns a plugin array; Rolldown accepts nested arrays.
+  const plugins: RolldownPluginOption[] = [
     storybookVirtualModules(options.generated),
     clientRuntime,
     inlinePlatform(platform),

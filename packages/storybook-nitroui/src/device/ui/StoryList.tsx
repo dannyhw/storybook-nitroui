@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { createListDataSource, List, TapGestureRecognizer, Text, View, type ListRenderers } from 'nitro-ui-renderer'
+import { createListDataSource, List, TapGestureRecognizer, Text, View, type ListItem, type ListRenderers } from 'nitro-ui-renderer'
 import type { IndexEntry, StoryId, StoryIndex } from 'storybook/internal/types'
 import { useStoryIndex } from '../hooks.ts'
 import { useTheme } from './theme.ts'
@@ -32,7 +32,7 @@ export function StoryList({ onSelect }: { onSelect: (storyId: StoryId) => void }
     },
   }))
   useEffect(() => {
-    const items: Parameters<typeof source.replaceData>[0] = []
+    const items: ListItem<Rows>[] = []
     for (const [title, entries] of storyRows(index)) {
       items.push({ type: 'group', key: title, data: title })
       for (const entry of entries) items.push({ type: 'story', key: entry.id, data: { id: entry.id, name: entry.name, onPress: onSelect } })

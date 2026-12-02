@@ -1,4 +1,4 @@
-import { useCallback } from 'react'
+import { useCallback, type ComponentProps } from 'react'
 import { Text, useRootContext, View, type ViewSpec } from 'nitro-ui-renderer'
 import { useCanvasStatus } from '../hooks.ts'
 import { getStorybook } from '../runtime.ts'
@@ -8,7 +8,7 @@ import { useTheme } from './theme.ts'
  * Hosts the story root. The story renders into the inner view through its own React root; this
  * component never re-renders on arg changes, only when the canvas status changes.
  */
-export function StoryCanvas({ layout }: { layout?: Parameters<typeof View>[0]['layout'] }) {
+export function StoryCanvas({ layout }: { layout?: ComponentProps<typeof View>['layout'] }) {
   const controller = useRootContext()
   const attach = useCallback((view: ViewSpec | null) => {
     if (view !== null) getStorybook().view.root.attach(view, controller)
