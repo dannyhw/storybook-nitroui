@@ -8,3 +8,6 @@ android/.kotlin/
 android/local.properties
 android/**/build/
 android/**/.cxx/
+storybook-static/
+perf/
+debug-storybook.log

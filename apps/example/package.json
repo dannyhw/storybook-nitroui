@@ -7,7 +7,10 @@
     "start": "nitro-ui start",
     "ios": "nitro-ui ios",
     "android": "nitro-ui android",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "storybook": "storybook dev --port 6006 --ci",
+    "build-storybook": "storybook build",
+    "storybook:serve": "storybook-nitroui serve storybook-static"
   },
   "dependencies": {
     "nitro-ui-core": "0.3.0",
@@ -19,6 +22,9 @@
   },
   "devDependencies": {
     "@types/react": "19.3.0",
-    "typescript": "7.0.2"
+    "typescript": "npm:@typescript/typescript6@^6.0.2",
+    "storybook": "11.0.1",
+    "storybook-nitroui": "workspace:*",
+    "@typescript/native": "npm:typescript@7.0.2"
   }
 }
