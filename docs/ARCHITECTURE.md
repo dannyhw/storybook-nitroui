@@ -73,7 +73,8 @@ The phone UI is being redesigned around native bottom sheets over a full-screen 
 Storybook styling and icons; the architecture below stays.
 
 - `<Storybook manager? controls? persist? />` merges `controls` over `nativeControls` into `ControlsContext`
-  and renders `manager` (default `DefaultManager`: split view on tablets, stack plus `BottomSheet` on phones).
+  and renders `manager` (default `DefaultManager`: web's desktop layout on tablets, a full-screen story with web's mobile
+  bottom bar and two non-modal `BottomSheet`s on phones).
 - Stores (`Store<T>` + `useSyncExternalStore`): `ManagerStore`, `NitroView.status`, `canvasInsets`,
   `actionsStore`, story globals, `modifiedStories`.
 - Hooks shaped like `storybook/manager-api`: `useStorybookState`, `useArgs`, `useArgTypes`, `useGlobals`,

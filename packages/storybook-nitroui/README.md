@@ -194,25 +194,57 @@ storybook-nitroui test --start --launch ios --udid booted --bundle-id com.exampl
 
 ## Manager UI
 
-The default manager is built from NitroUI views, so it looks and behaves like the platform:
+The default manager looks like web Storybook's manager, drawn with NitroUI views and native widgets.
+It uses web's light and dark theme tokens and follows the system appearance.
 
-- **Tablets** (iPad, Android at 600 dp and wider) use a split view: the story tree in the sidebar,
-  the canvas in the middle and an inspector column with Controls, Actions and Globals.
-- **Phones** use a navigation stack, with the tree first and then the story. The inspector sits in a
-  non-modal bottom sheet with collapsed, medium and large heights. At collapsed and medium, the
-  story moves up and stays visible and interactive above the sheet.
-- **Story tree**: roots, groups, components and stories in a virtualised `List`. It has search
-  (flat results with their path) and a tag filter, and marks stories whose args you changed.
-- **Session**: the last story, its args, every other story's changed args, the globals, the open
-  tab, the sheet height and the tree's expanded state are saved with `nitro-mmkv`. They are restored
-  synchronously at launch, so the first render is already the restored story. Pass
-  `persist={false}` to turn this off.
+| Phone | Phone, dark | Tablet |
+| --- | --- | --- |
+| ![Phone with the addons sheet](../../docs/screenshots/ios-phone-addons.png) | ![Phone with the navigation sheet in dark mode](../../docs/screenshots/ios-phone-navigation-dark.png) | ![iPad in landscape](../../docs/screenshots/ios-ipad-landscape.png) |
+
+- **Phones** (narrower than 600 points or dp), after web's mobile UI and React Native Storybook:
+  - The story fills the screen and stays mounted.
+  - A slim bottom bar, like web's mobile navigation, holds:
+    - the menu icon and the story's name, which open the navigation sheet;
+    - fullscreen;
+    - the addons button.
+  - **Navigation sheet**: a native non-modal sheet with web's sidebar: the Storybook logo, search,
+    the tag filter and the tree.
+    - Picking a story updates the preview behind the sheet.
+    - The sheet stays open at its medium height.
+  - **Addons sheet**: web's addon panel, with the Controls, Actions and Globals tabs.
+  - At the medium height the story stays visible and interactive, and moves up by the height the
+    sheet covers.
+  - A sheet closes when you drag it down, tap outside it or tap its close button.
+  - Fullscreen hides the bar and leaves a small button to bring it back.
+- **Tablets and landscape phones** use web's desktop layout:
+  - the sidebar on the left (the menu icon hides and shows it);
+  - a toolbar above the story with its name, fullscreen and the panel toggle;
+  - the addon panel at the bottom or on the right, moved by the button in its tab bar.
+- **Sidebar**: web's tree, in a virtualised `List`:
+  - web's icons and colors for groups, components and stories, and its expand and collapse
+    chevrons;
+  - the blue selected row;
+  - search, showing flat results with their path;
+  - a tag filter;
+  - a dot on stories whose args you changed.
+- **Icons**: the SVG paths from `@storybook/icons` and web's logo, copied as they are by
+  `scripts/generate-icons.ts`. `VectorIcon` from `storybook-nitroui-containers` draws them natively.
+- **Session**: `nitro-mmkv` saves, and restores synchronously at launch, so the first render is
+  already the restored story:
+  - the last story, its args and every other story's changed args;
+  - the globals;
+  - the open tab, the open sheet and its height, fullscreen, the desktop panel's position;
+  - the tree's expanded state.
+
+  Pass `persist={false}` to turn this off.
 
 Controls follow web Storybook's Controls panel:
 
 - Every control type, with categories and subcategories, `include`/`exclude`, conditional `if` (on
   args and globals), `mapping`, `labels`, `presetColors`, `min`/`max`/`step` and `maxLength`.
-- A "Set" button for undefined args, a reset button per changed arg, and "Reset controls".
+- Web's ArgsTable layout: a Name column (name, required mark, description, type and default) and a
+  Control column with a native widget. Each changed arg has a reset icon, and the header resets all.
+- A "Set" button for undefined args.
 - Docgen descriptions, types and defaults.
 - Text and color commit with a short debounce.
 - Dates are epoch milliseconds.
@@ -272,11 +304,17 @@ Hooks:
 Components:
 
 - `StoryCanvas`: hosts the story root and the loading and error overlay.
-- `StoryTree` (`onSelect`, `highlightSelection`), `ArgsPanel`, `ActionsPanel`, `GlobalsPanel` and
-  `Inspector` (the three panels behind tabs).
+- `PhoneLayout` and `DesktopLayout`: the two layouts `DefaultManager` picks between by width.
+- `Sidebar` (`onSelect`, `trailing`, `bottomPadding`): the logo header and `StoryTree`
+  (`onSelect`, `highlightSelection`). `StorybookLogo` is web's logo.
+- `ArgsPanel`, `ActionsPanel` and `GlobalsPanel`, and `AddonPanel` (also exported as `Inspector`),
+  which shows the three behind web's tab bar.
+- `Icon` draws an icon from `storybookIcons`, the generated `@storybook/icons` set.
+- `useTheme()` returns the web theme tokens for the current appearance.
 - `nativeControls`: the default control widgets, from `storybook-nitroui-controls`.
-- `setCanvasBottomInset(px)` and `setCanvasHorizontalInsets(left, right)`: tell the story how much
-  of the canvas your own chrome covers, so it stays clear of it.
+- `setCanvasInsets({ top, left, right, bottom })` and the `canvasInsets` store: tell the story how
+  much of the screen your own chrome covers, so it stays clear of it.
+  `setCanvasBottomInset` and `setCanvasHorizontalInsets` set some of the edges.
 - `Control` and `TextControl`, plus `ControlsContext`, `ControlRegistry`, `ControlProps` and `controlType`.
 
 Channel events:
@@ -312,8 +350,12 @@ Each is marked with a `// TODO:` in the source.
 - The console formatter `JSON.stringify`s whole objects, and Storybook objects run Hermes out of memory. Console output is bounded in `src/device/shims.ts`.
 - Hermes lacks `EventTarget`, `Event`, `CustomEvent`, `crypto.getRandomValues`, `structuredClone` and an object-valued `process.env`, which Storybook's preview code needs. These are shimmed in `src/device/shims.ts`.
 - `TextInput` has no `smartQuotesType`, so raw JSON fields straighten quotes and dashes in `onBeforeTextChange`.
-- The story root lays itself out only on its own commits, not when the canvas view moves. The bottom sheet's height and the split view's floating columns are passed to the story through a store that its environment decorator reads.
-- NitroUI has no navigation bar items, header search or incoming URL API. Search and the tag filter sit above the tree, the inspector uses tabs instead of toolbar buttons, and there are no deep links.
+- The story root lays itself out only on its own commits, not when the canvas view moves. The canvas fills the screen, and the space the bar, sheets, sidebar and panel cover is passed to the story through a store that its environment decorator reads.
+- NitroUI has no incoming URL API, so there are no deep links.
+- `TextInput` has no font, text color or placeholder color props, so the search field and text controls keep the system text style.
+- Text has no letter spacing, so section headers space their uppercase letters with thin spaces.
+- On iOS, `List` places rows of mixed heights a few points off. Every tree row has the same fixed height, so the gap before a section is a full row instead of web's 14 px.
+- A `View` laid out at 0 by 0 inside a sheet that is open in its first update does not recover. `BottomSheet` mounts closed and opens right after its first layout.
 - There are no dynamic system colors yet (#895), so the theme picks colors from `useColorScheme`.
 - Storybook's `core/docgen` service is internal-only. It is read with `{ internal: true }`.
 - There is no native view snapshot API, so screenshots use `simctl`/`adb` and crop to the canvas frame. They do not work on physical devices and include anything drawn over the canvas, such as the manager sheet or the error toast.
