@@ -11,6 +11,7 @@ import { useRenderCount } from '../perf.ts'
 import { Dot, IconButton, useTap } from '../primitives.tsx'
 import { modifiedStories, readUiValue, writeUiValue } from '../session.ts'
 import { useTheme, type Theme } from '../theme.ts'
+import { expectColdListBind } from './coldListBind.ts'
 import { buildTree, filterableTags, filterByTags, searchRows, storyEntries, treeRows, type TreeRow } from './tree.ts'
 
 type Rows = { [Row in TreeRow as Row['type']]: Row['data'] }
@@ -85,14 +86,25 @@ export function StoryTree({ onSelect, highlightSelection = true, bottomPadding =
     animateNext.current = false
   }, [rows, source, theme.rowHeight])
 
-  const renderers = useMemo<ListRenderers<Rows>>(() => ({
-    root: ({ item }) => <RootRow {...item.data} />,
-    branch: ({ item }) => <BranchRow {...item.data} />,
-    story: ({ item }) => <StoryRow id={item.data.id} name={item.data.name} depth={item.data.depth} highlight={highlightSelection} />,
-    result: ({ item }) => <StoryRow id={item.data.id} name={item.data.name} depth={0} path={item.data.path} highlight={highlightSelection} />,
-    gap: () => null,
-    empty: ({ item }) => <Text fontSize={14} color={theme.textMutedColor} layout={{ padding: 20 }}>{item.data}</Text>,
-  }), [highlightSelection, theme])
+  // The list's first bind is cold and trips NitroUI's slow-row warning; see coldListBind.ts.
+  const firstBind = useRef(true)
+  const renderers = useMemo<ListRenderers<Rows>>(() => {
+    const cold = <Props,>(render: (props: Props) => ReactNode) => (props: Props) => {
+      if (firstBind.current) {
+        firstBind.current = false
+        expectColdListBind()
+      }
+      return render(props)
+    }
+    return {
+      root: cold(({ item }) => <RootRow {...item.data} />),
+      branch: cold(({ item }) => <BranchRow {...item.data} />),
+      story: cold(({ item }) => <StoryRow id={item.data.id} name={item.data.name} depth={item.data.depth} highlight={highlightSelection} />),
+      result: cold(({ item }) => <StoryRow id={item.data.id} name={item.data.name} depth={0} path={item.data.path} highlight={highlightSelection} />),
+      gap: cold(() => null),
+      empty: cold(({ item }) => <Text fontSize={14} color={theme.textMutedColor} layout={{ padding: 20 }}>{item.data}</Text>),
+    }
+  }, [highlightSelection, theme])
 
   return (
     <View layout={{ flex: 1 }}>
