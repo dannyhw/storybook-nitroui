@@ -7,3 +7,5 @@ export {
   type PreviewEnvironment,
 } from './PreviewEnvironment'
 export type { SheetDetent } from './specs/SheetDetent'
+export { VectorIcon, type VectorIconPath, type VectorIconProps } from './VectorIcon'
+export { normalizeSvgPath } from './svgPath'
