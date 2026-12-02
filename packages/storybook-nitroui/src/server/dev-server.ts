@@ -124,6 +124,9 @@ const server = serve<Client>({
   port: options.port,
   async fetch(request, server) {
     const url = new URL(request.url)
+    // `-NitroUIDevServerURL http://host:port/device/<label>` names a device for the relay (a simulator
+    // UDID or adb serial, so screenshots find it). The routes are the same under that prefix.
+    url.pathname = url.pathname.replace(/^\/device\/[^/]+/, '') || '/'
     if (url.pathname === '/symbolicate' && request.method === 'POST') {
       return Response.json(await sourceMaps.symbolicate(await request.text()))
     }
