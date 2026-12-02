@@ -8,8 +8,11 @@ import { Dot, TextButton } from '../primitives.tsx'
 import { deepEqual } from '../session.ts'
 import { isIOS, useTheme } from '../theme.ts'
 
-/** Widgets narrow enough to sit at the trailing edge of the row, as in iOS Settings and M3 lists. */
-const trailingTypes = new Set<ControlType | undefined>(['boolean', 'number', 'select', 'inline-radio'])
+/**
+ * Widgets narrow enough to sit at the trailing edge of the row, as in iOS Settings and M3 lists.
+ * Material 3 segmented buttons need the full width for their labels, so inline radios stack there.
+ */
+const trailingTypes = new Set<ControlType | undefined>(isIOS ? ['boolean', 'number', 'select', 'inline-radio'] : ['boolean', 'number', 'select'])
 
 /** Web's "Set boolean" / "Set string" / ... buttons, with the value each one seeds. */
 function setDefault(type: ControlType | undefined, argType: StrictInputType): { label: string; value: unknown } | undefined {

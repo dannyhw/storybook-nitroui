@@ -16,7 +16,7 @@ import {
 } from '../preview/environment.ts'
 import { Section, SectionHeader, Separator, TextButton } from '../primitives.tsx'
 import { deepEqual } from '../session.ts'
-import { useTheme } from '../theme.ts'
+import { isIOS, useTheme } from '../theme.ts'
 
 /** Globals the story pins (`globals` in CSF); the toolbar shows them locked, like web Storybook 9+. */
 const storyGlobalsStore = new Store<{ storyGlobals: Globals; initialGlobals: Globals }>({ storyGlobals: {}, initialGlobals: {} })
@@ -96,7 +96,7 @@ export function GlobalsPanel() {
       <SectionHeader title="Environment" />
       <Section>
         {builtIn('colorScheme') ? (
-          <Row title="Appearance" locked={locked('colorScheme')}>
+          <Row title="Appearance" locked={locked('colorScheme')} segmented>
             <SegmentedControl
               options={[{ label: 'Auto', value: NONE }, { label: 'Light', value: 'light' }, { label: 'Dark', value: 'dark' }]}
               value={(globals.colorScheme as string | undefined) ?? NONE}
@@ -106,7 +106,7 @@ export function GlobalsPanel() {
           </Row>
         ) : null}
         {builtIn('layoutDirection') ? (
-          <Row title="Layout direction" locked={locked('layoutDirection')}>
+          <Row title="Layout direction" locked={locked('layoutDirection')} segmented>
             <SegmentedControl
               options={[{ label: 'LTR', value: 'ltr' }, { label: 'RTL', value: 'rtl' }]}
               value={(globals.layoutDirection as string | undefined) ?? 'ltr'}
@@ -175,16 +175,26 @@ export function GlobalsPanel() {
   )
 }
 
-function Row({ title, locked, last = false, children }: { title: string; locked: boolean; last?: boolean; children: ReactNode }) {
+/**
+ * A settings row. `segmented` rows stack the control under the title on Android, where Material 3
+ * segmented buttons need the full width for their labels.
+ */
+function Row({ title, locked, last = false, segmented = false, children }: { title: string; locked: boolean; last?: boolean; segmented?: boolean; children: ReactNode }) {
   const theme = useTheme()
+  const stacked = segmented && !isIOS
   return (
     <View>
-      <View layout={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingHorizontal: 16, paddingVertical: 10, minHeight: theme.rowHeight }}>
-        <View layout={{ flexShrink: 1 }}>
+      <View
+        layout={stacked
+          ? { flexDirection: 'column', alignItems: 'stretch', gap: 8, paddingHorizontal: 16, paddingVertical: 10 }
+          : { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingHorizontal: 16, paddingVertical: 10, minHeight: theme.rowHeight }}
+      >
+        <View layout={{ flexShrink: 0 }}>
           <Text color={theme.label}>{title}</Text>
           {locked ? <Text fontSize={12} color={theme.secondaryLabel}>Set by the story</Text> : null}
         </View>
-        {children}
+        {/* The control gives way to the title, never the other way round. */}
+        <View layout={stacked ? {} : { flexShrink: 1, alignItems: 'flex-end' }}>{children}</View>
       </View>
       {last ? null : <Separator />}
     </View>
@@ -197,9 +207,10 @@ function ToolbarRow({ name, type, value, locked, onChange }: { name: string; typ
   const selected = items.findIndex((item) => deepEqual(item.value, value))
   const title = type.toolbar.title ?? type.name ?? name
   const choose = (key: string) => onChange(items[Number(key)]?.value)
+  const segmented = options.length <= 3 && options.every((option) => option.label.length <= 10)
   return (
-    <Row title={title} locked={locked} last>
-      {options.length <= 3 && options.every((option) => option.label.length <= 10) ? (
+    <Row title={title} locked={locked} last segmented={segmented}>
+      {segmented ? (
         <SegmentedControl options={options} value={selected === -1 ? undefined : String(selected)} disabled={locked} onValueChange={choose} />
       ) : (
         <SelectMenu options={options} value={selected === -1 ? undefined : String(selected)} placeholder={title} disabled={locked} onValueChange={choose} />
