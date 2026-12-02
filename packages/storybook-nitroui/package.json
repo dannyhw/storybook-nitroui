@@ -55,6 +55,7 @@
     "nitro-ui-dev": "0.3.0"
   },
   "devDependencies": {
+    "@storybook/icons": "2.2.0",
     "@types/bun": "^1.4.2",
     "@types/node": "^22.20.3",
     "@types/pngjs": "^6",
