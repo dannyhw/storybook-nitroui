@@ -1,4 +1,4 @@
-# nitro-ui-storybook
+# storybook-nitroui
 
 A Storybook for React Native whose UI is built with native iOS/Android components from
 [nitro-ui](https://github.com/margelo/nitro-ui) (native bottom sheets, pickers, etc.).
