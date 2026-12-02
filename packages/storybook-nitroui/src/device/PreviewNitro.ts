@@ -1,0 +1,54 @@
+import { PreviewWithSelection } from 'storybook/internal/preview-api'
+import type { ModuleImportFn, ProjectAnnotations, StoryIndex } from 'storybook/internal/types'
+import type { NitroRenderer } from '../renderer/types.ts'
+import { MemorySelectionStore } from './MemorySelectionStore.ts'
+import type { NitroView } from './NitroView.ts'
+
+type RenderArg = Parameters<PreviewWithSelection<NitroRenderer>['renderSelection']>[0]
+type TeardownRender = PreviewWithSelection<NitroRenderer>['teardownRender']
+
+/**
+ * Core's `PreviewWithSelection`, with no DOM: an in-memory selection, a `NitroView`, and the story
+ * index bundled at build time instead of fetched.
+ */
+export function createPreview(options: {
+  index: StoryIndex
+  importFn: ModuleImportFn
+  getProjectAnnotations: () => ProjectAnnotations<NitroRenderer> | Promise<ProjectAnnotations<NitroRenderer>>
+  selectionStore: MemorySelectionStore
+  view: NitroView
+}) {
+  let index = options.index
+
+  class PreviewNitro extends PreviewWithSelection<NitroRenderer> {
+    private renderQueue: Promise<void> = Promise.resolve()
+
+    // `initialize()` runs from the constructor, so this must be a method, not a patched property.
+    async getStoryIndexFromServer() {
+      return index
+    }
+
+    /** Replaces the bundled index after an HMR update of the generated modules. */
+    async setStoryIndex(next: StoryIndex) {
+      index = next
+      await this.onStoryIndexChanged()
+    }
+
+    // `renderSelection` is not re-entrant. Serialise it so quick taps don't interleave renders.
+    async renderSelection(options?: RenderArg) {
+      const run = this.renderQueue.then(() => super.renderSelection(options))
+      this.renderQueue = run.catch(() => undefined)
+      return run
+    }
+
+    // Core reloads the page when a render won't tear down. There is no page; the abort is enough.
+    teardownRender: TeardownRender = async (render, options) => {
+      this.storyRenders = this.storyRenders.filter((r) => r !== render)
+      await render?.teardown?.(options)
+    }
+  }
+
+  return new PreviewNitro(options.importFn, options.getProjectAnnotations, options.selectionStore, options.view)
+}
+
+export type PreviewNitro = ReturnType<typeof createPreview>

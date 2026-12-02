@@ -1,0 +1,100 @@
+import './shims.ts'
+import { Channel } from 'storybook/internal/channels'
+import { STORY_RENDERED } from 'storybook/internal/core-events'
+import { addons, composeConfigs } from 'storybook/internal/preview-api'
+import type { ModuleExports, ProjectAnnotations, StoryIndex, StrictArgTypes } from 'storybook/internal/types'
+import { docgenArgTypes } from 'virtual:storybook-nitroui/argtypes'
+import { config } from 'virtual:storybook-nitroui/config'
+import { importers } from 'virtual:storybook-nitroui/importers'
+import { storyIndex } from 'virtual:storybook-nitroui/index'
+import { projectAnnotations } from 'virtual:storybook-nitroui/project-annotations'
+import type { NitroRenderer } from '../renderer/types.ts'
+import { ManagerStore } from './ManagerStore.ts'
+import { MemorySelectionStore } from './MemorySelectionStore.ts'
+import { NitroView } from './NitroView.ts'
+import { createPreview, type PreviewNitro } from './PreviewNitro.ts'
+
+const startedAt = performance.now()
+
+export type StorybookRuntime = {
+  /** In-process channel shared by the preview and the manager. Events pass by reference, unserialised. */
+  channel: Channel
+  preview: PreviewNitro
+  manager: ManagerStore
+  view: NitroView
+  /** Story files evaluated so far (each at most once), to verify lazy loading. */
+  loadedStoryFiles: Set<string>
+}
+
+declare global {
+  var __STORYBOOK_NITROUI__: StorybookRuntime | undefined
+  var __STORYBOOK_NITROUI_HOT__: ((name: string, exports: Record<string, unknown>) => void) | undefined
+  var FEATURES: Record<string, unknown> | undefined
+}
+
+function createImportFn(map: Record<string, () => unknown>, loaded: Set<string>) {
+  return async (path: string) => {
+    const load = map[path]
+    if (load === undefined) throw new Error(`storybook-nitroui: no story file ${path} in the index`)
+    loaded.add(path)
+    return load() as ModuleExports
+  }
+}
+
+function composeProjectAnnotations(modules: ModuleExports[]) {
+  return composeConfigs<NitroRenderer>(modules) as ProjectAnnotations<NitroRenderer>
+}
+
+function createRuntime(): StorybookRuntime {
+  // prepareStory reads FEATURES (e.g. docgenServer, which skips the docgen enhancers on device).
+  globalThis.FEATURES = { ...globalThis.FEATURES, ...config.features }
+  const channel = new Channel({})
+  addons.setChannel(channel)
+  const loadedStoryFiles = new Set<string>()
+  const view = new NitroView()
+  const manager = new ManagerStore(channel, storyIndex, docgenArgTypes)
+  const selectionStore = new MemorySelectionStore(config.initialStoryId)
+  let annotations = composeProjectAnnotations(projectAnnotations)
+  const preview = createPreview({
+    index: storyIndex,
+    importFn: createImportFn(importers, loadedStoryFiles),
+    getProjectAnnotations: () => annotations,
+    selectionStore,
+    view,
+  })
+
+  const total = new Set(Object.values(storyIndex.entries).map((entry) => entry.importPath)).size
+  channel.once(STORY_RENDERED, (storyId: string) => {
+    const evaluated = (globalThis as { __SB_PERF_EVALUATED__?: number }).__SB_PERF_EVALUATED__
+    console.log(
+      `[storybook-nitroui] first story ${storyId} rendered ${(performance.now() - startedAt).toFixed(1)} ms after the runtime started; ` +
+      `${loadedStoryFiles.size}/${total} story files loaded` + (evaluated === undefined ? '' : `, ${evaluated} evaluated`),
+    )
+  })
+
+  globalThis.__STORYBOOK_NITROUI_HOT__ = (name, exports) => {
+    if (name === 'importers') {
+      loadedStoryFiles.clear()
+      preview.onStoriesChanged({ importFn: createImportFn(exports.importers as typeof importers, loadedStoryFiles) })
+    } else if (name === 'index') {
+      const index = exports.storyIndex as StoryIndex
+      manager.replaceGenerated({ index })
+      void preview.setStoryIndex(index)
+    } else if (name === 'argtypes') {
+      manager.replaceGenerated({ docgenArgTypes: exports.docgenArgTypes as Record<string, StrictArgTypes> })
+    } else if (name === 'project-annotations') {
+      annotations = composeProjectAnnotations(exports.projectAnnotations as ModuleExports[])
+      void preview.onGetProjectAnnotationsChanged({ getProjectAnnotations: () => annotations })
+    }
+  }
+
+  return { channel, preview, manager, view, loadedStoryFiles }
+}
+
+/** The Storybook runtime, created on first use (one per JS runtime). */
+export function getStorybook(): StorybookRuntime {
+  globalThis.__STORYBOOK_NITROUI__ ??= createRuntime()
+  return globalThis.__STORYBOOK_NITROUI__
+}
+
+export { config as storybookConfig }

@@ -1,0 +1,26 @@
+import type { ComponentType, ReactElement } from 'react'
+import type { Canvas, Renderer, StoryContext as StoryContextBase } from 'storybook/internal/types'
+import type { CanvasRoot } from './CanvasRoot.tsx'
+
+export type { RenderContext } from 'storybook/internal/types'
+
+/**
+ * The NitroUI renderer. Like `ReactRenderer`, but the canvas is a separate NitroUI React root
+ * (`CanvasRoot`), not an `HTMLElement`.
+ */
+export interface NitroRenderer extends Renderer {
+  component: ComponentType<this['T']>
+  storyResult: ReactElement
+  canvasElement: CanvasRoot
+  mount: (ui?: ReactElement) => Promise<Canvas>
+}
+
+export type StoryContext = StoryContextBase<NitroRenderer>
+
+export interface NitroParameters {
+  /** NitroUI renderer configuration. */
+  nitroui?: {
+    /** Fill the canvas instead of centring the story. */
+    layout?: 'centered' | 'fullscreen' | 'padded'
+  }
+}
