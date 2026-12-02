@@ -13,6 +13,7 @@ import { ManagerStore } from './ManagerStore.ts'
 import { MemorySelectionStore } from './MemorySelectionStore.ts'
 import { NitroView } from './NitroView.ts'
 import { createPreview, type PreviewNitro } from './PreviewNitro.ts'
+import { startRemote } from '../remote/device.ts'
 import { deviceAnnotations } from './ui/preview/annotations.tsx'
 
 const startedAt = performance.now()
@@ -114,7 +115,10 @@ function createRuntime(): StorybookRuntime {
     }
   }
 
-  return { channel, preview, manager, view, loadedStoryFiles, initialStoryId }
+  const runtime = { channel, preview, manager, view, loadedStoryFiles, initialStoryId }
+  // Connects to the relay of `storybook dev`; idle until the web manager, MCP or a test run attaches.
+  startRemote(runtime, config.remote)
+  return runtime
 }
 
 /** The Storybook runtime, created on first use (one per JS runtime). */
