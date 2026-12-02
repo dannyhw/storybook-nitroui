@@ -1,0 +1,6 @@
+nitrogen/generated/
+.build/
+.swiftpm/
+example/node_modules
+example/.nitro/
+example/ios/build/

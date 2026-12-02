@@ -1,0 +1,67 @@
+import { useCallback, useState, type ReactNode } from 'react'
+import { View } from 'nitro-ui-renderer'
+import { NativeBottomSheetHost } from './NativeBottomSheetHost'
+import type { SheetDetent } from './specs/SheetDetent'
+
+const allDetents: SheetDetent[] = ['collapsed', 'medium', 'large']
+const fill = { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } as const
+
+/** Props for a {@link BottomSheet}. */
+export interface BottomSheetProps {
+  /** Whether the sheet is shown. Opening and closing animate. */
+  open: boolean
+  /** The heights the sheet can rest at. Defaults to all three. */
+  detents?: SheetDetent[]
+  /** The height the sheet rests at. Changing it animates the sheet; dragging reports through {@linkcode onDetentChange}. */
+  detent: SheetDetent
+  /** Called when the user drags the sheet to another detent. Store it and pass it back as {@linkcode detent}. */
+  onDetentChange?: (detent: SheetDetent) => void
+  /** When set, dragging below the lowest detent dismisses the sheet and calls this. Set `open` to false in it. */
+  onDismiss?: () => void
+  /** A title shown in the sheet's header. */
+  title?: string
+  /**
+   * Called with the height in points the sheet covers at the bottom of its parent, including the keyboard
+   * when a text input in the sheet has focus. It fires when the sheet starts moving to a new resting height,
+   * so the content behind can animate along with it. 0 when closed.
+   */
+  onCoveredHeightChange?: (height: number) => void
+  children?: ReactNode
+}
+
+/**
+ * A non-modal bottom sheet with collapsed, medium and large detents. It fills its parent, so render it as the
+ * last child of a full-size container. Content behind the sheet stays visible and interactive at the
+ * collapsed and medium detents; the large detent dims it, and tapping the dimmed area lowers the sheet.
+ */
+export function BottomSheet({
+  open,
+  detents = allDetents,
+  detent,
+  onDetentChange,
+  onDismiss,
+  title,
+  onCoveredHeightChange,
+  children,
+}: BottomSheetProps) {
+  const [size, setSize] = useState({ width: 0, height: 0 })
+  const onContentSizeChange = useCallback((width: number, height: number) => {
+    setSize((previous) => (previous.width === width && previous.height === height ? previous : { width, height }))
+  }, [])
+  return (
+    <NativeBottomSheetHost
+      open={open}
+      detents={detents}
+      detent={detent}
+      title={title}
+      dismissible={onDismiss !== undefined}
+      onDetentChange={onDetentChange}
+      onDismiss={onDismiss}
+      onCoveredHeightChange={onCoveredHeightChange}
+      onContentSizeChange={onContentSizeChange}
+      layout={fill}
+    >
+      <View layout={{ position: 'absolute', top: 0, left: 0, width: size.width, height: size.height }}>{children}</View>
+    </NativeBottomSheetHost>
+  )
+}
