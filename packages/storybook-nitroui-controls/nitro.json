@@ -1,0 +1,13 @@
+{
+  "$schema": "https://nitro.margelo.com/nitro.schema.json",
+  "environment": "bare",
+  "cxxNamespace": ["sbcontrols"],
+  "apple": {
+    "moduleName": "StorybookNitroControls"
+  },
+  "android": {
+    "namespace": ["sbcontrols"],
+    "cxxLibName": "StorybookNitroControls"
+  },
+  "ignorePaths": ["**/node_modules", "**/.build", "**/.swiftpm", "example"]
+}
