@@ -1,74 +1,91 @@
-import { useMemo, useState } from 'react'
-import { Keyboard, ScrollView, ScrollViewContent, TapGestureRecognizer, Text, useKeyboardInset, View } from 'nitro-ui-renderer'
-import type { StrictInputType } from 'storybook/internal/types'
-import { useArgs, useArgTypes } from '../hooks.ts'
-import { Control, controlType } from './controls.tsx'
-import { useTheme } from './theme.ts'
-
-/** Whether a row shows, following the web ArgsTable rules for `table.disable` and `control: false`. */
-function isVisible(argType: StrictInputType) {
-  const table = argType.table as { disable?: boolean } | undefined
-  return table?.disable !== true && argType.control !== false
-}
+import { Fragment, useMemo } from 'react'
+import { Text, View } from 'nitro-ui-renderer'
+import { useSelectedStoryId, useStorybookApi, useStorybookState } from '../hooks.ts'
+import { ArgRow } from './controls/ArgRow.tsx'
+import { controlsParameters, groupRows, visibleRowKey } from './controls/argRows.ts'
+import { useRenderCount } from './perf.ts'
+import { Section, SectionHeader, TextButton } from './primitives.tsx'
+import { deepEqual } from './session.ts'
+import { isIOS, useTheme } from './theme.ts'
 
 /**
- * Minimal Controls panel: one control per arg. It subscribes to args and argTypes only, so editing
- * re-renders this panel and the story root, never the rest of the manager.
+ * The Controls panel, with web Storybook's semantics: `include`/`exclude`, `table.disable`,
+ * conditional `if` on args and globals, `sort`, categories and subcategories as sections, per-arg
+ * and global reset. It renders inside a scroll view the caller provides (sheet or inspector).
+ *
+ * The panel subscribes to the list of visible rows and to "is anything modified", never to arg
+ * values, so editing an arg re-renders one row (see `ArgRow`).
  */
 export function ArgsPanel() {
-  const [args, updateArgs, resetArgs] = useArgs()
-  const argTypes = useArgTypes()
+  useRenderCount('ArgsPanel')
   const theme = useTheme()
-  // Text fields are uncontrolled; a reset remounts them with the new values.
-  const [generation, setGeneration] = useState(0)
-  const reset = useMemo(() => {
-    const recognizer = new TapGestureRecognizer()
-    recognizer.onTap = () => {
-      resetArgs()
-      setGeneration((value) => value + 1)
-    }
-    return [recognizer]
-  }, [resetArgs])
-  const keyboardVisible = useKeyboardInset() > 0
-  const done = useMemo(() => {
-    const recognizer = new TapGestureRecognizer()
-    recognizer.onTap = () => {
-      void Keyboard.dismiss()
-    }
-    return [recognizer]
-  }, [])
-  const rows = Object.entries(argTypes).filter(([, argType]) => isVisible(argType))
-  return (
-    <View layout={{ flex: 1 }}>
-      <View layout={{ flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 10 }}>
-        <Text fontWeight="semibold" color={theme.label}>Controls</Text>
-        <View layout={{ flexDirection: 'row' }}>
-          {keyboardVisible ? <Text color={theme.tint} fontWeight="semibold" gestureRecognizers={done} layout={{ marginRight: 16 }}>Done</Text> : null}
-          <Text color={theme.tint} gestureRecognizers={reset}>Reset</Text>
-        </View>
+  const storyId = useSelectedStoryId()
+  const api = useStorybookApi()
+  const argTypes = useStorybookState((state) => (storyId === undefined ? undefined : state.stories[storyId]?.argTypes))
+  const parameters = useStorybookState((state) => (storyId === undefined ? undefined : state.stories[storyId]?.parameters))
+  const rowKey = useStorybookState((state) => {
+    const story = storyId === undefined ? undefined : state.stories[storyId]
+    return story === undefined ? undefined : visibleRowKey(story.argTypes, story.args, state.globals, story.parameters)
+  })
+  const modified = useStorybookState((state) => {
+    const story = storyId === undefined ? undefined : state.stories[storyId]
+    return story !== undefined && !deepEqual(story.args, story.initialArgs)
+  })
+  const sections = useMemo(() => {
+    if (rowKey === undefined || argTypes === undefined || rowKey === '') return []
+    return groupRows(rowKey.split('\u0000').map((name) => [name, argTypes[name]!]))
+  }, [rowKey, argTypes])
+
+  if (storyId === undefined || rowKey === undefined) {
+    return <Message text="Loading story…" />
+  }
+  if (controlsParameters(parameters).disable === true) {
+    return <Message text="Controls are disabled for this story." />
+  }
+  if (sections.length === 0) {
+    return (
+      <View layout={{ padding: 20, gap: 6 }}>
+        <Text fontWeight="semibold" color={theme.label}>No controls</Text>
+        <Text fontSize={14} color={theme.secondaryLabel}>This story has no args. Add args or argTypes to the story to edit them here.</Text>
       </View>
-      <ScrollView layout={{ flex: 1 }}>
-        {/* Bottom padding keeps the last field clear of the floating dev-tools pill. */}
-        <ScrollViewContent layout={{ paddingHorizontal: 16, paddingBottom: 96 }}>
-          {rows.length === 0 ? <Text color={theme.secondaryLabel}>This story has no args.</Text> : null}
-          {rows.map(([name, argType]) => {
-            const type = controlType(argType)
-            return (
-              <View key={`${name}-${generation}`} layout={{ marginBottom: 12 }}>
-                <Text fontSize={14} fontWeight="medium" color={theme.label}>{name}</Text>
-                {argType.description ? <Text fontSize={12} color={theme.secondaryLabel} layout={{ marginBottom: 4 }}>{argType.description}</Text> : null}
-                <Control
-                  name={name}
-                  argType={argType}
-                  type={type}
-                  value={args[name]}
-                  onChange={(value) => updateArgs({ [name]: value })}
-                />
-              </View>
-            )
-          })}
-        </ScrollViewContent>
-      </ScrollView>
+    )
+  }
+  return (
+    <View layout={{ paddingBottom: 16 }}>
+      <View layout={{ flexDirection: 'row', justifyContent: 'flex-end', paddingHorizontal: 16, paddingTop: 4 }}>
+        <TextButton title="Reset controls" disabled={!modified} onPress={() => api.resetArgs(storyId)} />
+      </View>
+      {sections.map((section) => (
+        <Fragment key={section.key}>
+          {section.category === undefined ? <View layout={{ height: isIOS ? 8 : 0 }} /> : <SectionHeader title={section.category} />}
+          {section.subsections.map((subsection, index) => (
+            <View key={subsection.subcategory ?? index} layout={{ marginBottom: isIOS ? 12 : 4 }}>
+              {subsection.subcategory === undefined ? null : (
+                <Text fontSize={13} fontWeight="medium" color={theme.secondaryLabel} layout={{ paddingHorizontal: isIOS ? 32 : 16, paddingBottom: 4 }}>
+                  {subsection.subcategory}
+                </Text>
+              )}
+              <Section>
+                {subsection.names.map((name, i) => (
+                  <ArgRow
+                    key={`${storyId}:${name}`}
+                    storyId={storyId}
+                    name={name}
+                    argType={argTypes![name]!}
+                    parameters={parameters}
+                    last={i === subsection.names.length - 1}
+                  />
+                ))}
+              </Section>
+            </View>
+          ))}
+        </Fragment>
+      ))}
     </View>
   )
+}
+
+function Message({ text }: { text: string }) {
+  const theme = useTheme()
+  return <Text color={theme.secondaryLabel} layout={{ padding: 20 }}>{text}</Text>
 }

@@ -1,6 +1,6 @@
 import { createContext, useContext, useState, type ComponentType } from 'react'
 import { Text, TextInput, View } from 'nitro-ui-renderer'
-import type { StrictInputType } from 'storybook/internal/types'
+import type { Parameters, StrictInputType } from 'storybook/internal/types'
 import { useTheme } from './theme.ts'
 
 /** Storybook control types (web semantics, see research/01-core-storybook.md §2). */
@@ -15,10 +15,13 @@ export type ControlProps = {
   type: ControlType | undefined
   value: unknown
   onChange: (value: unknown) => void
+  /** The story's parameters (for panel-level settings such as `controls.presetColors`). */
+  parameters?: Parameters
 }
 
 /**
- * Seam for native controls (storybook-nitroui-controls): map a control type to a component.
+ * Maps a control type to a component. `<Storybook>` uses the native widgets from
+ * storybook-nitroui-controls by default (`nativeControls`); a `controls` prop overrides them per type.
  * Types without an entry use the text control below.
  */
 export type ControlRegistry = Partial<Record<ControlType, ComponentType<ControlProps>>>

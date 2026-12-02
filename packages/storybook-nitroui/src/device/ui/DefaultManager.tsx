@@ -1,67 +1,144 @@
-import { useCallback } from 'react'
-import { createStackNavigator, NavigationContainer, useNavigation } from 'nitro-ui-navigation'
-import { useKeyboardInset, useSafeAreaInsets, View } from 'nitro-ui-renderer'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { createSplitNavigator, NavigationContainer, useNavigation, useSplitView, type SplitNavigationProp } from 'nitro-ui-navigation'
+import { Text, useSafeAreaInsets, View } from 'nitro-ui-renderer'
+import { BottomSheet, type SheetDetent } from 'storybook-nitroui-containers'
 import type { StoryId } from 'storybook/internal/types'
-import { useStorybookApi } from '../hooks.ts'
-import { getStorybook, storybookConfig } from '../runtime.ts'
-import { ArgsPanel } from './ArgsPanel.tsx'
+import { useSelectedStoryId, useStorybookApi, useStorybookState } from '../hooks.ts'
+import { getStorybook } from '../runtime.ts'
+import { Inspector } from './Inspector.tsx'
+import { useRenderCount } from './perf.ts'
+import { setCanvasBottomInset } from './preview/canvasInsets.ts'
+import { readUiValue, writeUiValue } from './session.ts'
+import { StoryTree } from './sidebar/StoryTree.tsx'
 import { StoryCanvas } from './StoryCanvas.tsx'
-import { StoryList } from './StoryList.tsx'
 import { useTheme } from './theme.ts'
 
-type Routes = { Stories: undefined; Story: { storyId: StoryId; title: string } }
-const Stack = createStackNavigator<Routes>()
+type Routes = { Stories: undefined; Story: undefined }
+const Split = createSplitNavigator<Routes>()
 
 /**
- * The milestone-1 manager: a native stack with the story list, then the story with a plain text
- * Controls panel under it. Phones get a non-modal sheet and tablets a split view later
- * (storybook-nitroui-containers); this is the seam they replace via `<Storybook manager={...} />`.
+ * The default on-device manager, on NitroUI's split navigator:
+ *
+ * - Tablets (iPad, Android at 600 dp and wider): the story tree in the sidebar, the canvas in the
+ *   detail column and Controls / Actions / Globals in the trailing inspector column.
+ * - Phones: one native stack (tree, then story) with the inspector in a non-modal bottom sheet. At
+ *   its collapsed and medium heights the story stays visible and interactive above it.
+ *
+ * The story screen is a single route (`getId` is constant), so switching stories never remounts the
+ * canvas: the selection changes in the store and only the story root re-renders.
  */
 export function DefaultManager() {
-  const initial = storybookConfig.initialStoryId
-  const entry = initial === undefined ? undefined : getStorybook().manager.get().index.entries[initial]
-  // An initial story opens on top of the list, so back goes to the list.
-  const initialState = entry === undefined
-    ? undefined
-    : { index: 1, routes: [{ name: 'Stories' }, { name: 'Story', params: { storyId: entry.id, title: entry.name } }] }
+  useRenderCount('DefaultManager')
+  const initialStoryId = getStorybook().initialStoryId
   return (
-    <NavigationContainer initialState={initialState}>
-      <Stack.Navigator initialRouteName="Stories">
-        <Stack.Screen name="Stories" component={StoriesScreen} options={{ title: 'Storybook' }} />
-        <Stack.Screen
+    <NavigationContainer>
+      <Split.Navigator
+        initialRouteName={initialStoryId === undefined ? undefined : 'Story'}
+        placeholder={<Placeholder />}
+        inspectorWidth={380}
+      >
+        <Split.Screen name="Stories" component={SidebarScreen} options={{ title: 'Storybook' }} />
+        <Split.Screen
           name="Story"
           component={StoryScreen}
-          options={({ route }: { route: { params?: Routes['Story'] } }) => ({ title: route.params?.title ?? 'Story' })}
+          getId={() => 'story'}
+          options={{ title: '', inspector: <TabletInspector />, inspectorTitle: 'Inspector' }}
         />
-      </Stack.Navigator>
+      </Split.Navigator>
     </NavigationContainer>
   )
 }
 
-function StoriesScreen() {
-  const navigation = useNavigation<{ navigate: (name: 'Story', params: Routes['Story']) => void }>()
+function Placeholder() {
+  const theme = useTheme()
+  return (
+    <View layout={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 }} style={{ background: theme.background }}>
+      <Text fontSize={20} fontWeight="semibold" color={theme.label}>No story selected</Text>
+      <Text color={theme.secondaryLabel} layout={{ marginTop: 6 }}>Pick a story in the sidebar.</Text>
+    </View>
+  )
+}
+
+function SidebarScreen() {
+  useRenderCount('SidebarScreen')
+  const navigation = useNavigation<SplitNavigationProp<Routes>>()
+  const { isCollapsed } = useSplitView()
   const api = useStorybookApi()
+  const insets = useSafeAreaInsets()
   const select = useCallback((storyId: StoryId) => {
     api.selectStory(storyId)
-    const entry = getStorybook().manager.get().index.entries[storyId]
-    navigation.navigate('Story', { storyId, title: entry?.name ?? storyId })
+    navigation.showDetail('Story')
   }, [api, navigation])
-  return <StoryList onSelect={select} />
+  // A story selected from outside the native UI (web manager, MCP, test runner) opens the canvas
+  // too, so the story root attaches and renders. The Story route has a constant id, so showing it
+  // again while it is open keeps it as it is.
+  const selected = useSelectedStoryId()
+  const previous = useRef(selected)
+  useEffect(() => {
+    if (selected === undefined || selected === previous.current) return
+    previous.current = selected
+    navigation.showDetail('Story')
+  }, [navigation, selected])
+  return (
+    <View layout={{ flex: 1, paddingTop: insets.top }}>
+      <StoryTree onSelect={select} highlightSelection={!isCollapsed} />
+    </View>
+  )
+}
+
+/** "Button / Primary" for the navigation bar. */
+function useStoryTitle() {
+  return useStorybookState((state) => {
+    const entry = state.storyId === undefined ? undefined : state.index.entries[state.storyId]
+    return entry === undefined ? '' : `${entry.title.split('/').pop()} / ${entry.name}`
+  })
 }
 
 function StoryScreen() {
-  const theme = useTheme()
-  // The stack screen extends under the navigation bar; its controller reports the bar as safe area.
+  useRenderCount('StoryScreen')
+  const navigation = useNavigation<SplitNavigationProp<Routes>>()
+  const { isCollapsed, showInspector } = useSplitView()
+  const title = useStoryTitle()
   const insets = useSafeAreaInsets()
-  // While editing a control, the canvas and the panel share the space above the keyboard.
-  const keyboard = useKeyboardInset()
+  const theme = useTheme()
+  useEffect(() => {
+    navigation.setOptions({ title })
+  }, [navigation, title])
+  useEffect(() => {
+    if (!isCollapsed) showInspector()
+  }, [isCollapsed, showInspector])
   return (
-    <View layout={{ flex: 1, paddingTop: insets.top, paddingBottom: insets.bottom + keyboard }} style={{ background: theme.background }}>
-      <StoryCanvas layout={{ flex: 3 }} />
-      <View layout={{ height: 1 }} style={{ background: theme.separator }} />
-      <View layout={{ flex: 2 }}>
-        <ArgsPanel />
-      </View>
+    <View layout={{ flex: 1, paddingTop: insets.top, paddingLeft: isCollapsed ? 0 : insets.left }} style={{ background: theme.background }}>
+      <StoryCanvas />
+      {isCollapsed ? <ControlsSheet /> : null}
     </View>
   )
+}
+
+/** The phone's inspector: a non-modal sheet that keeps the story visible above it. */
+function ControlsSheet() {
+  useRenderCount('ControlsSheet')
+  const [detent, setDetent] = useState<SheetDetent>(() => readUiValue<SheetDetent>('sheetDetent', 'collapsed'))
+  useEffect(() => () => setCanvasBottomInset(0), [])
+  return (
+    <BottomSheet
+      open
+      detents={['collapsed', 'medium', 'large']}
+      detent={detent}
+      onDetentChange={(next) => {
+        setDetent(next)
+        writeUiValue('sheetDetent', next)
+      }}
+      onCoveredHeightChange={setCanvasBottomInset}
+    >
+      <Inspector />
+    </BottomSheet>
+  )
+}
+
+/** The inspector column on tablets. On phones the sheet hosts the panels, so this renders nothing. */
+function TabletInspector() {
+  const { isCollapsed } = useSplitView()
+  if (isCollapsed) return null
+  return <Inspector keyboardAware />
 }
