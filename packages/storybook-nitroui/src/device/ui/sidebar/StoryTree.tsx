@@ -96,7 +96,8 @@ export function StoryTree({ onSelect, highlightSelection }: { onSelect: (storyId
               setTags(next)
               writeUiValue('tags', next)
             }}
-            layout={{ maxWidth: 140 }}
+            // Material's exposed dropdown needs room for its label beside the arrow.
+            layout={isIOS ? { maxWidth: 140 } : { width: 140 }}
           />
         ) : null}
       </View>
