@@ -28,6 +28,7 @@ private constructor(
       if (value.contentEquals(field)) return
       field = value
       control.field.setSimpleItems(value)
+      control.fitTo(value.toList() + placeholder)
       applySelection()
     }
 
@@ -40,7 +41,9 @@ private constructor(
   override var placeholder: String = "Select"
     set(value) {
       field = value
-      control.hint = value
+      control.placeholder = value
+      control.fitTo(labels.toList() + value)
+      nativeState.layoutNode.markDirty()
     }
 
   override var enabled: Boolean = true

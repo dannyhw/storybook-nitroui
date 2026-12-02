@@ -56,7 +56,7 @@ private constructor(
   override var placeholder: String = "Select"
     set(value) {
       field = value
-      menu.hint = value
+      menu.placeholder = value
     }
 
   override var enabled: Boolean = true
