@@ -1,83 +1,15 @@
 import type { ReactNode } from 'react'
 import { useColorScheme } from 'nitro-ui-renderer'
 import { PreviewContainer } from 'storybook-nitroui-containers'
-import { action } from 'storybook/actions'
-import type { Args, ArgsEnhancer, Globals, Parameters, StoryContext } from 'storybook/internal/types'
+import type { Globals, Parameters, StoryContext } from 'storybook/internal/types'
 import { useStore } from '../../Store.ts'
 import { canvasInsets } from './canvasInsets.ts'
 import { environmentGlobals, resolveEnvironment } from './environment.ts'
 
-declare const require: (id: string) => unknown
-
-// Project annotations the device adds around the user's `.storybook/preview.tsx`. Core's own preview
-// annotations (actions, backgrounds, viewport, ...) target the DOM and are not bundled, so the parts
-// that make sense on device are re-implemented here with the same parameters and globals.
-
-/** Whether an initial arg is missing, as core's `isInInitialArgs` (actions addon). */
-function isMissing(name: string, initialArgs: Args) {
-  return initialArgs[name] === undefined && !(name in initialArgs)
-}
-
-/** `argTypes: { onPress: { action: 'pressed' } }` creates an action arg (core `addActionsFromArgTypes`). */
-const addActionsFromArgTypes: ArgsEnhancer = (context) => {
-  const { initialArgs, argTypes, parameters } = context
-  if ((parameters.actions as { disable?: boolean } | undefined)?.disable || !argTypes) return {}
-  const added: Args = {}
-  for (const [name, argType] of Object.entries(argTypes)) {
-    if (!argType.action || !isMissing(name, initialArgs)) continue
-    added[name] = action(typeof argType.action === 'string' ? argType.action : name)
-  }
-  return added
-}
-
-/** `parameters.actions.argTypesRegex` (core `inferActionsFromArgTypesRegex`). */
-const inferActionsFromArgTypesRegex: ArgsEnhancer = (context) => {
-  const { initialArgs, argTypes, id, parameters } = context
-  const actions = parameters.actions as { disable?: boolean; argTypesRegex?: string } | undefined
-  if (!actions || actions.disable || !actions.argTypesRegex || !argTypes) return {}
-  const regex = new RegExp(actions.argTypesRegex)
-  const added: Args = {}
-  for (const name of Object.keys(argTypes)) {
-    if (regex.test(name) && isMissing(name, initialArgs)) added[name] = action(name, { implicit: true, id })
-  }
-  return added
-}
-
-type MockFunction = ((...args: unknown[]) => unknown) & {
-  mock: unknown
-  getMockName: () => string
-  mockName: (name: string) => unknown
-}
-
-function isMockFunction(value: unknown): value is MockFunction {
-  return typeof value === 'function' && 'mock' in value && typeof (value as MockFunction).getMockName === 'function'
-}
-
-let subscribedToMocks = false
-
-/**
- * Logs `fn()` spies to the Actions panel, like core's `logActionsWhenMockCalled` and test
- * annotations: spies in the initial args are named after their arg, and every named spy call
- * becomes an action. `storybook/test` loads only once a story actually has a spy, because it is
- * large and most stories never need it.
- */
-function logSpiesAsActions(context: StoryContext) {
-  if ((context.parameters.actions as { disable?: boolean } | undefined)?.disable) return
-  let hasSpy = false
-  for (const [name, value] of Object.entries(context.initialArgs)) {
-    if (!isMockFunction(value)) continue
-    hasSpy = true
-    const current = value.getMockName()
-    if (current === 'spy' || current === 'vi.fn()') value.mockName(name)
-  }
-  if (!hasSpy || subscribedToMocks) return
-  subscribedToMocks = true
-  const { onMockCall } = require('storybook/test') as { onMockCall: (callback: (mock: MockFunction, args: unknown[]) => void) => void }
-  onMockCall((mock, args) => {
-    const name = mock.getMockName()
-    if (name !== 'vi.fn()' && name !== 'spy') action(name)(args)
-  })
-}
+// Project annotations the device adds around the user's `.storybook/preview.tsx`. Core's own
+// annotations (actions from argTypes, `fn()` spies logged as actions, test loaders, ...) are
+// prepended by the StoryStore itself; these add what the device needs on top: the default control
+// matchers and the environment globals applied natively.
 
 /**
  * Composed before the project's annotations: the project overrides every value here, and because
@@ -90,8 +22,6 @@ export const deviceAnnotations = {
     controls: { matchers: { color: /(background|color)$/i, date: /Date$/i } },
   } satisfies Parameters,
   initialGlobals: environmentGlobals as Globals,
-  argsEnhancers: [addActionsFromArgTypes, inferActionsFromArgTypesRegex],
-  loaders: [logSpiesAsActions],
   decorators: [
     (Story: () => ReactNode, context: StoryContext) => (
       <EnvironmentFrame globals={context.globals} parameters={context.parameters}>
