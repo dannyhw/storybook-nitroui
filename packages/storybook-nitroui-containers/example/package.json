@@ -1,0 +1,15 @@
+{
+  "name": "containersexample",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "nitro-ui start",
+    "ios": "nitro-ui ios",
+    "android": "nitro-ui android",
+    "typecheck": "tsc --noEmit",
+    "link": "sh scripts/link.sh"
+  },
+  "dependencies": {
+    "storybook-nitroui-containers": "*"
+  }
+}
