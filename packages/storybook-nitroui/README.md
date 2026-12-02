@@ -192,12 +192,66 @@ storybook-nitroui test --start --launch ios --udid booted --bundle-id com.exampl
 - **Remounting.** Each story is remounted with its initial args.
 - **No play functions.** NitroUI has no API to query views or simulate input yet.
 
+## Manager UI
+
+The default manager is built from NitroUI views, so it looks and behaves like the platform:
+
+- **Tablets** (iPad, Android at 600 dp and wider) use a split view: the story tree in the sidebar,
+  the canvas in the middle and an inspector column with Controls, Actions and Globals.
+- **Phones** use a navigation stack, with the tree first and then the story. The inspector sits in a
+  non-modal bottom sheet with collapsed, medium and large heights. At collapsed and medium, the
+  story moves up and stays visible and interactive above the sheet.
+- **Story tree**: roots, groups, components and stories in a virtualised `List`. It has search
+  (flat results with their path) and a tag filter, and marks stories whose args you changed.
+- **Session**: the last story, its args, every other story's changed args, the globals, the open
+  tab, the sheet height and the tree's expanded state are saved with `nitro-mmkv`. They are restored
+  synchronously at launch, so the first render is already the restored story. Pass
+  `persist={false}` to turn this off.
+
+Controls follow web Storybook's Controls panel:
+
+- Every control type, with categories and subcategories, `include`/`exclude`, conditional `if` (on
+  args and globals), `mapping`, `labels`, `presetColors`, `min`/`max`/`step` and `maxLength`.
+- A "Set" button for undefined args, a reset button per changed arg, and "Reset controls".
+- Docgen descriptions, types and defaults.
+- Text and color commit with a short debounce.
+- Dates are epoch milliseconds.
+- `matchers` default to `color: /(background|color)$/i` and `date: /Date$/i`.
+- Object args have a tree editor and a raw JSON mode. The raw mode commits only valid JSON and
+  straightens smart quotes.
+- File controls use the system picker and return file URLs.
+
+The **Globals** tab shows a menu for each `globalTypes` entry with a `toolbar`, plus the device
+environment. The environment globals are applied natively around the story with `PreviewContainer`:
+
+| Global | Values |
+| --- | --- |
+| `colorScheme` | `'light'` or `'dark'` (unset follows the app) |
+| `layoutDirection` | `'ltr'` or `'rtl'` |
+| `contentSizeCategory` | `'xs'` to `'xxxl'`, then `'ax1'` to `'ax5'` (`'l'` is the system default) |
+| `locale` | a BCP 47 tag |
+| `viewport` | `{ value, isRotated }`, keys of `parameters.viewport.options` |
+| `backgrounds` | `{ value, grid }`, keys of `parameters.backgrounds.options` |
+
+`viewport` and `backgrounds` take the same parameters as the web addons. A story can pin any of
+them with `globals`, and the panel then shows that row as locked.
+
+The **Actions** tab logs `fn()` spies, `argTypes` actions and `parameters.actions.argTypesRegex`
+actions. These come from Storybook core's own annotations. Identical consecutive calls are folded
+into one row with a count.
+
+In dev builds, a render counter checks that editing an arg re-renders only that arg's row and the
+story. It logs `[storybook-nitroui] renders after N arg updates: ...` after each burst of edits.
+The first line after launch also counts the startup renders. `__STORYBOOK_NITROUI_RENDERS__()`
+returns the totals.
+
 ## Device API
 
 Everything below comes from `storybook-nitroui/device`.
 
-`<Storybook manager? controls? />` mounts the runtime. `manager` replaces the whole UI (default
-`DefaultManager`). `controls` is a `ControlRegistry` that maps a control type to a component.
+`<Storybook manager? controls? persist? />` mounts the runtime. `manager` replaces the whole UI
+(default `DefaultManager`). `controls` is a `ControlRegistry` that maps a control type to a
+component, merged over `nativeControls`. `persist` (default `true`) saves and restores the session.
 
 `getStorybook()` returns the singleton runtime:
 
@@ -218,7 +272,11 @@ Hooks:
 Components:
 
 - `StoryCanvas`: hosts the story root and the loading and error overlay.
-- `StoryList` (with `storyRows(index)`) and `ArgsPanel`.
+- `StoryTree` (`onSelect`, `highlightSelection`), `ArgsPanel`, `ActionsPanel`, `GlobalsPanel` and
+  `Inspector` (the three panels behind tabs).
+- `nativeControls`: the default control widgets, from `storybook-nitroui-controls`.
+- `setCanvasBottomInset(px)` and `setCanvasHorizontalInsets(left, right)`: tell the story how much
+  of the canvas your own chrome covers, so it stays clear of it.
 - `Control` and `TextControl`, plus `ControlsContext`, `ControlRegistry`, `ControlProps` and `controlType`.
 
 Channel events:
@@ -228,7 +286,7 @@ Channel events:
   `SET_GLOBALS` and `GLOBALS_UPDATED`.
 - The preview emits the standard events, such as `STORY_RENDERED`, `STORY_ERRORED` and `STORY_THREW_EXCEPTION`.
 
-Custom controls receive `{ name, argType, type, value, onChange }`:
+Custom controls receive `{ name, argType, type, value, onChange, parameters }`:
 
 ```tsx
 <Storybook controls={{ boolean: SwitchControl, color: ColorControl }} />
@@ -239,7 +297,7 @@ A custom manager can be assembled from the same pieces:
 ```tsx
 function MyManager() {
   const story = useCurrentStory()
-  return story ? <StoryCanvas /> : <StoryList onSelect={(id) => getStorybook().manager.selectStory(id)} />
+  return story ? <StoryCanvas /> : <StoryTree onSelect={(id) => getStorybook().manager.selectStory(id)} highlightSelection={false} />
 }
 registerApp(() => <Storybook manager={MyManager} />)
 ```
@@ -253,7 +311,9 @@ Each is marked with a `// TODO:` in the source.
 - There is no API to host a second React root inside a view. `renderRoot` gets a proxy controller whose `view` is the canvas view.
 - The console formatter `JSON.stringify`s whole objects, and Storybook objects run Hermes out of memory. Console output is bounded in `src/device/shims.ts`.
 - Hermes lacks `EventTarget`, `Event`, `CustomEvent`, `crypto.getRandomValues`, `structuredClone` and an object-valued `process.env`, which Storybook's preview code needs. These are shimmed in `src/device/shims.ts`.
-- iOS `TextInput` inserts smart quotes, so the object control normalises them before `JSON.parse`.
+- `TextInput` has no `smartQuotesType`, so raw JSON fields straighten quotes and dashes in `onBeforeTextChange`.
+- The story root lays itself out only on its own commits, not when the canvas view moves. The bottom sheet's height and the split view's floating columns are passed to the story through a store that its environment decorator reads.
+- NitroUI has no navigation bar items, header search or incoming URL API. Search and the tag filter sit above the tree, the inspector uses tabs instead of toolbar buttons, and there are no deep links.
 - There are no dynamic system colors yet (#895), so the theme picks colors from `useColorScheme`.
 - Storybook's `core/docgen` service is internal-only. It is read with `{ internal: true }`.
 - There is no native view snapshot API, so screenshots use `simctl`/`adb` and crop to the canvas frame. They do not work on physical devices and include anything drawn over the canvas, such as the manager sheet or the error toast.
