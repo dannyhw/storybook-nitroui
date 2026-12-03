@@ -1,0 +1,40 @@
+diff --git a/packages/storybook-nitroui/src/frameworkOptions.ts b/packages/storybook-nitroui/src/frameworkOptions.ts
+index d0ccc75..9d18618 100644
+--- a/packages/storybook-nitroui/src/frameworkOptions.ts
++++ b/packages/storybook-nitroui/src/frameworkOptions.ts
+@@ -43,6 +43,8 @@ export const ENV = {
+   host: 'STORYBOOK_NITROUI_HOST',
+   port: 'STORYBOOK_NITROUI_PORT',
+   story: 'STORYBOOK_NITROUI_STORY',
++  /** Set by `nitro-storybook ios|android`, which prints its own device instructions. */
++  launcher: 'STORYBOOK_NITROUI_LAUNCHER',
+ } as const
+ 
+ /** `main.ts` options with the environment overrides applied. */
+diff --git a/packages/storybook-nitroui/src/launch/run.ts b/packages/storybook-nitroui/src/launch/run.ts
+index 8cdbf4b..b576cb2 100644
+--- a/packages/storybook-nitroui/src/launch/run.ts
++++ b/packages/storybook-nitroui/src/launch/run.ts
+@@ -244,8 +244,10 @@ async function startStorybook(options: RunOptions, network: boolean, out: Output
+ 
+   const port = options.port ?? await freePort(6006, options.devicePort === undefined ? [] : [options.devicePort])
+   const listenHost = network || (options.host !== undefined && !isLoopback(options.host)) ? '0.0.0.0' : undefined
+-  const args = [bin, 'dev', '--ci', '--exact-port', '--port', String(port), '--config-dir', options.configDir, ...(listenHost === undefined ? [] : ['--host', listenHost]), ...options.storybookArgs]
+-  const env: Record<string, string | undefined> = { ...process.env, [ENV.host]: options.host, [ENV.port]: options.devicePort?.toString() }
++  // The version is pinned to this package's peer dependency, so Storybook's "new version available,
++  // run storybook upgrade" box only suggests an upgrade that breaks the pin.
++  const args = [bin, 'dev', '--ci', '--no-version-updates', '--exact-port', '--port', String(port), '--config-dir', options.configDir, ...(listenHost === undefined ? [] : ['--host', listenHost]), ...options.storybookArgs]
++  const env: Record<string, string | undefined> = { ...process.env, [ENV.host]: options.host, [ENV.port]: options.devicePort?.toString(), [ENV.launcher]: '1' }
+ 
+   let log: string | undefined
+   let stdio: ('ignore' | 'inherit' | number)[]
+diff --git a/packages/storybook-nitroui/src/server/dev-server.ts b/packages/storybook-nitroui/src/server/dev-server.ts
+index 05c727e..4a829f0 100644
+--- a/packages/storybook-nitroui/src/server/dev-server.ts
++++ b/packages/storybook-nitroui/src/server/dev-server.ts
+@@ -202,4 +202,4 @@ async function close() {
+ }
+ process.on('SIGTERM', close)
+ process.on('SIGINT', close)
+-console.log(`storybook-nitroui: device dev server on port ${options.port}. Run \`nitro-storybook ios\` or \`nitro-storybook android\`, or launch the app with -NitroUIDevServerURL http://${options.host === undefined || options.host === 'lan' ? 'localhost' : options.host}:${options.port}`)
++if (process.env.STORYBOOK_NITROUI_LAUNCHER !== '1') console.log(`storybook-nitroui: device dev server on port ${options.port}. Run \`nitro-storybook ios\` or \`nitro-storybook android\`, or launch the app with -NitroUIDevServerURL http://${options.host === undefined || options.host === 'lan' ? 'localhost' : options.host}:${options.port}`)

@@ -1,0 +1,150 @@
+diff --git a/packages/storybook-nitroui/src/device/NitroView.ts b/packages/storybook-nitroui/src/device/NitroView.ts
+index 2ff767d..815dcad 100644
+--- a/packages/storybook-nitroui/src/device/NitroView.ts
++++ b/packages/storybook-nitroui/src/device/NitroView.ts
+@@ -1,3 +1,4 @@
++import { DevBundles } from 'nitro-ui-dev'
+ import type { View } from 'storybook/internal/preview-api'
+ import { CanvasRoot } from '../renderer/CanvasRoot.tsx'
+ import { Store } from './Store.ts'
+@@ -7,7 +8,8 @@ export type CanvasStatus =
+   | { type: 'preparing' }
+   | { type: 'rendering' }
+   | { type: 'main' }
+-  | { type: 'error'; title: string; description?: string }
++  | { type: 'error'; title: string; description?: string; stack?: string }
++  | { type: 'noPreview' }
+ 
+ /**
+  * Core's preview `View` without a DOM. It hands out the one story canvas root and reports what the
+@@ -29,11 +31,21 @@ export class NitroView implements View<CanvasRoot> {
+ 
+   showErrorDisplay(error: { message?: string; stack?: string }) {
+     const [title, ...rest] = (error.message ?? 'Unknown error').split('\n')
+-    this.status.set({ type: 'error', title: title ?? 'Error', description: [rest.join('\n'), error.stack].filter(Boolean).join('\n\n') })
++    // An Error's stack starts with its message again; keep only the frames.
++    const frames = (error.stack ?? '').split('\n').filter((line) => /^\s*at /.test(line)).join('\n')
++    const status: CanvasStatus = { type: 'error', title: title ?? 'Error', description: rest.join('\n').trim() || undefined, stack: frames || undefined }
++    this.status.set(status)
++    // Frames point at hashed `nitro:///<sha>.js` bundles; the dev server maps them back to source, as
++    // NitroUI's own error sheet does.
++    if (frames !== '') {
++      void symbolicate(frames).then((stack) => {
++        if (stack !== undefined && this.status.get() === status) this.status.set({ ...status, stack })
++      })
++    }
+   }
+ 
+   showNoPreview() {
+-    this.status.set({ type: 'idle' })
++    this.status.set({ type: 'noPreview' })
+   }
+ 
+   showPreparingStory() {
+@@ -60,3 +72,21 @@ export class NitroView implements View<CanvasRoot> {
+     this.status.set({ type: 'main' })
+   }
+ }
++
++type SymbolicatedFrame = { name: string; file: string; line: number; column: number; internal: boolean }
++
++/** The app's frames from the dev server's `/symbolicate`, without React and node_modules frames. */
++async function symbolicate(stack: string): Promise<string | undefined> {
++  try {
++    const response = await fetch(`${DevBundles.getServerURL()}/symbolicate`, { method: 'POST', body: stack })
++    const { frames } = (await response.json()) as { frames?: SymbolicatedFrame[] }
++    if (frames === undefined || frames.length === 0) return undefined
++    const own = frames.filter((frame) => !frame.internal)
++    const shown = own.length > 0 ? own : frames.slice(0, 3)
++    const hidden = frames.length - shown.length
++    return shown.map((frame) => `at ${frame.name} (${frame.file}:${frame.line}:${frame.column})`).join('\n') +
++      (hidden > 0 ? `\n${hidden} framework frame${hidden === 1 ? '' : 's'} hidden` : '')
++  } catch {
++    return undefined
++  }
++}
+diff --git a/packages/storybook-nitroui/src/device/ui/StoryCanvas.tsx b/packages/storybook-nitroui/src/device/ui/StoryCanvas.tsx
+index 1441085..086027c 100644
+--- a/packages/storybook-nitroui/src/device/ui/StoryCanvas.tsx
++++ b/packages/storybook-nitroui/src/device/ui/StoryCanvas.tsx
+@@ -1,9 +1,10 @@
+ import { useCallback, type ComponentProps } from 'react'
+-import { Text, useRootContext, View, type ViewSpec } from 'nitro-ui-renderer'
+-import { useCanvasStatus } from '../hooks.ts'
++import { ScrollView, ScrollViewContent, Text, useRootContext, View, type ViewSpec } from 'nitro-ui-renderer'
++import { useCanvasStatus, useStoryIndex } from '../hooks.ts'
+ import { getStorybook } from '../runtime.ts'
+ import { useStore } from '../Store.ts'
+ import { canvasInsets } from './preview/canvasInsets.ts'
++import { EmptyMessage } from './primitives.tsx'
+ import { useTheme } from './theme.ts'
+ 
+ /**
+@@ -31,13 +32,37 @@ function CanvasOverlay() {
+   const status = useCanvasStatus()
+   const theme = useTheme()
+   const insets = useStore(canvasInsets, (value) => value)
++  const index = useStoryIndex()
++  const empty = !Object.values(index.entries).some((entry) => entry.type === 'story')
++  const frame = { position: 'absolute', left: insets.left, top: insets.top, right: insets.right, bottom: insets.bottom } as const
+   if (status.type === 'error') {
+     return (
+-      <View layout={{ position: 'absolute', left: insets.left, top: insets.top, right: insets.right, bottom: insets.bottom, padding: 20 }} style={{ background: theme.appContentBg }}>
+-        <View layout={{ padding: 16, gap: 8, borderWidth: 1 }} style={{ background: theme.dark ? 0x2a1610ff : 0xfff0ebff, borderColor: theme.dark ? 0xff693326 : 0xffc3adff, cornerRadius: theme.radius }}>
+-          <Text fontSize={14} fontWeight="bold" color={theme.negativeText}>{status.title}</Text>
+-          {status.description ? <Text fontSize={12} color={theme.textMutedColor}>{status.description}</Text> : null}
+-        </View>
++      <View layout={frame} style={{ background: theme.appContentBg }}>
++        {/* Long messages and stacks scroll instead of running past the card. */}
++        <ScrollView layout={{ flex: 1 }}>
++          <ScrollViewContent layout={{ padding: 20 }}>
++            <View layout={{ padding: 16, gap: 8, borderWidth: 1 }} style={{ background: theme.dark ? 0x2a1610ff : 0xfff0ebff, borderColor: theme.dark ? 0xff693326 : 0xffc3adff, cornerRadius: theme.radius }}>
++              <Text fontSize={14} fontWeight="bold" color={theme.negativeText}>{status.title}</Text>
++              {status.description ? <Text fontSize={12} color={theme.textColor}>{status.description}</Text> : null}
++              {status.stack ? <Text fontSize={11} color={theme.textMutedColor}>{status.stack}</Text> : null}
++            </View>
++          </ScrollViewContent>
++        </ScrollView>
++      </View>
++    )
++  }
++  // Web's "No Preview" page, for an empty index or no selected story.
++  if (empty || status.type === 'noPreview') {
++    return (
++      <View layout={{ ...frame, justifyContent: 'center' }} style={{ background: theme.appContentBg }}>
++        {empty ? (
++          <EmptyMessage
++            title="No stories yet"
++            description="Add a *.stories.tsx file that matches the `stories` globs in .storybook/main.ts. It shows up here as soon as you save it."
++          />
++        ) : (
++          <EmptyMessage title="No preview" description="Pick a story from the sidebar." />
++        )}
+       </View>
+     )
+   }
+diff --git a/packages/storybook-nitroui/src/device/ui/sidebar/StoryTree.tsx b/packages/storybook-nitroui/src/device/ui/sidebar/StoryTree.tsx
+index 36d59d4..e8a4067 100644
+--- a/packages/storybook-nitroui/src/device/ui/sidebar/StoryTree.tsx
++++ b/packages/storybook-nitroui/src/device/ui/sidebar/StoryTree.tsx
+@@ -62,10 +62,16 @@ export function StoryTree({ onSelect, highlightSelection = true, bottomPadding =
+   const openByDefault = entries.length <= 60
+   // Selection only changes which component is open by default; highlighting is done per row.
+   const selectedForTree = expanded.size === 0 && !openByDefault ? selected : undefined
+-  const rows = useMemo(
+-    () => (query.trim() === '' ? treeRows(tree, expanded, selectedForTree, openByDefault) : searchRows(entries, query)),
+-    [tree, expanded, selectedForTree, openByDefault, entries, query],
+-  )
++  const rows = useMemo((): TreeRow[] => {
++    // Like web's sidebar: say why the tree is empty instead of showing nothing.
++    if (entries.length === 0 && query.trim() === '') {
++      const message = tags.length > 0
++        ? 'No stories match the selected tags.'
++        : 'Your Storybook is empty. Check that the `stories` globs in .storybook/main.ts match your story files, and that those files export stories.'
++      return [{ type: 'empty', key: 'empty', data: message }]
++    }
++    return query.trim() === '' ? treeRows(tree, expanded, selectedForTree, openByDefault) : searchRows(entries, query)
++  }, [tree, expanded, selectedForTree, openByDefault, entries, query, tags])
+   const rowsRef = useRef(rows)
+   rowsRef.current = rows
+ 
