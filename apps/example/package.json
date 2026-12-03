@@ -9,8 +9,10 @@
     "android": "nitro-ui android",
     "typecheck": "tsc --noEmit",
     "storybook": "storybook dev --port 6006 --ci",
+    "storybook:ios": "nitro-storybook ios",
+    "storybook:android": "nitro-storybook android",
     "build-storybook": "storybook build",
-    "storybook:serve": "storybook-nitroui serve storybook-static",
+    "storybook:serve": "nitro-storybook serve storybook-static",
     "perf:generate": "bun scripts/generate-perf-stories.ts"
   },
   "dependencies": {

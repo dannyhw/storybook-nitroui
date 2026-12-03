@@ -1013,7 +1013,7 @@ bun run storybook:serve          # port 8083, same launch argument
 # performance check
 bun run perf:generate
 SB_PERF=1 SB_INITIAL_STORY=perf-group-00-tile-000--default bun run storybook</code></pre>
-<p>Useful environment variables in the example's <code>main.ts</code>: <code>SB_INITIAL_STORY</code>, <code>SB_EAGER=1</code>, <code>SB_PERF=1</code>, <code>SB_DEVICE_PORT</code> (a second Storybook beside another one). <code>BUN_BINARY</code> selects the Bun executable the builder spawns.</p>
+<p>Useful environment variables in the example's <code>main.ts</code>: <code>SB_INITIAL_STORY</code>, <code>SB_EAGER=1</code>, <code>SB_PERF=1</code>, <code>STORYBOOK_NITROUI_PORT</code> / <code>STORYBOOK_NITROUI_HOST</code> (device dev server port and host; <code>nitro-storybook</code> sets them). <code>BUN_BINARY</code> selects the Bun executable the builder spawns.</p>
 
 <footer>
   <p>Concise Markdown version: <a href="../ARCHITECTURE.md">docs/ARCHITECTURE.md</a>. Design rationale: <a href="../../research/00-summary.md">research/00-summary.md</a>. Build plan: <a href="../PLAN.md">docs/PLAN.md</a>. Startup numbers: <a href="../perf.md">docs/perf.md</a>.</p>

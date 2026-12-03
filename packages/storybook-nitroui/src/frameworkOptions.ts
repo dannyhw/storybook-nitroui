@@ -1,12 +1,27 @@
 import type { Options } from 'storybook/internal/types'
 
+/** The default port of the device dev server (`nitro-ui start` uses 8081). */
+export const DEFAULT_DEVICE_PORT = 8082
+
 /** `framework.options` in `.storybook/main.ts`. */
 export interface FrameworkOptions {
   /** The dev-only Storybook entry the server bundles instead of the app entry. Relative to the project root. */
   entry?: string
-  /** Port of the Bun dev server the NitroUI launcher connects to. Defaults to 8082 (`nitro-ui start` uses 8081). */
-  port?: number
-  /** Story opened at launch. Defaults to the story list. */
+  /**
+   * The dev server the app loads Storybook from. Everything is optional; `nitro-storybook ios|android`
+   * picks working values when these are unset, and its `--host` / `--device-port` flags override them.
+   */
+  devServer?: {
+    /**
+     * The address devices use to reach this computer. Unset: `localhost` for simulators and emulators
+     * (Android through `adb reverse`), this computer's network address for a phone on Wi-Fi. `'lan'`
+     * always uses the network address. Env: `STORYBOOK_NITROUI_HOST`.
+     */
+    host?: string
+    /** Port of the Bun dev server. Default 8082, or the next free port. Env: `STORYBOOK_NITROUI_PORT`. */
+    port?: number
+  }
+  /** Story opened at launch. Defaults to the story list. Env: `STORYBOOK_NITROUI_STORY`. */
   initialStoryId?: string
   /**
    * Load each story file only when it is selected (default). `false` imports every story file at
@@ -23,7 +38,25 @@ export interface StorybookConfig {
 
 export const frameworkOptions = async (existing: FrameworkOptions | undefined) => existing ?? {}
 
+/** Environment variables `nitro-storybook` sets on the `storybook dev` it starts; they win over `main.ts`. */
+export const ENV = {
+  host: 'STORYBOOK_NITROUI_HOST',
+  port: 'STORYBOOK_NITROUI_PORT',
+  story: 'STORYBOOK_NITROUI_STORY',
+} as const
+
+/** `main.ts` options with the environment overrides applied. */
 export async function getFrameworkOptions(options: Options): Promise<FrameworkOptions> {
   const framework = await options.presets.apply<{ name: string; options?: FrameworkOptions } | string>('framework')
-  return typeof framework === 'string' ? {} : framework?.options ?? {}
+  const configured = typeof framework === 'string' ? {} : framework?.options ?? {}
+  const env = process.env
+  const port = env[ENV.port] === undefined || env[ENV.port] === '' ? configured.devServer?.port : Number(env[ENV.port])
+  if (port !== undefined && !(Number.isInteger(port) && port > 0 && port < 65536)) {
+    throw new Error(`storybook-nitroui: the device dev server port must be 1-65535, not ${String(port)}`)
+  }
+  return {
+    ...configured,
+    devServer: { host: env[ENV.host] || configured.devServer?.host, port },
+    initialStoryId: env[ENV.story] || configured.initialStoryId,
+  }
 }

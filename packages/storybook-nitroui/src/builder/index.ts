@@ -7,7 +7,9 @@ import { getService } from 'storybook/internal/core-server'
 import type { StoryIndexGenerator } from 'storybook/internal/core-server'
 import { logger } from 'storybook/internal/node-logger'
 import type { Builder, Options, StoryIndex } from 'storybook/internal/types'
-import { getFrameworkOptions, type FrameworkOptions } from '../frameworkOptions.ts'
+import { DEFAULT_DEVICE_PORT, ENV, getFrameworkOptions, type FrameworkOptions } from '../frameworkOptions.ts'
+import { freePort, isPortFree } from '../launch/net.ts'
+import { removeServerState, writeServerState } from '../launch/state.ts'
 import {
   argTypesCode,
   componentIds,
@@ -24,6 +26,7 @@ import { startRemote, type RemoteSetup } from '../server/remote.ts'
 type NitroBuilder = Builder<Record<string, never>>
 
 let server: ChildProcess | undefined
+let cleanup: (() => void) | undefined
 
 const serverScript = fileURLToPath(import.meta.resolve('../server/dev-server.ts'))
 const buildScript = fileURLToPath(import.meta.resolve('../server/build.ts'))
@@ -63,9 +66,9 @@ async function loadDocgenArgTypes(index: StoryIndex, features: Options['features
 }
 
 /** Writes every virtual module for the current index. Returns the generated directory. */
-async function generate(options: Options, generator: StoryIndexGenerator, frameworkOptions: FrameworkOptions, remote?: RemoteSetup) {
+async function generate(options: Options, generator: StoryIndexGenerator, frameworkOptions: FrameworkOptions, remote?: RemoteSetup & { devServerPort: number }) {
   const root = projectRoot(options)
-  const directory = generatedDirectory(root, remote === undefined ? undefined : frameworkOptions.port)
+  const directory = generatedDirectory(root, remote?.devServerPort)
   const index = await generator.getIndex()
   const features = await options.presets.apply('features', {})
   await writeGenerated(directory, 'index', indexCode(index))
@@ -99,18 +102,21 @@ export const getConfig: NitroBuilder['getConfig'] = async () => ({})
 
 export const start: NitroBuilder['start'] = async ({ options, startTime, router, server: httpServer }) => {
   const frameworkOptions = await getFrameworkOptions(options)
+  const root = projectRoot(options)
+  const port = await devServerPort(frameworkOptions)
+  const host = frameworkOptions.devServer?.host
   const generator = await options.presets.apply<StoryIndexGenerator>('storyIndexGenerator')
   // The relay, the proxy iframe.html for the web manager, MCP and the device test API.
-  const remote = await startRemote({ router: router as never, server: httpServer, options, getIndex: () => generator.getIndex() })
-  const { directory } = await generate(options, generator, frameworkOptions, remote)
+  const remote = await startRemote({ router: router as never, server: httpServer, options, getIndex: () => generator.getIndex(), devServer: { port, host } })
+  const setup = { ...remote, devServerPort: port }
+  const { directory } = await generate(options, generator, frameworkOptions, setup)
   // Regenerate on story file changes; Rolldown watches the files and sends the device an update.
   let pending: Promise<unknown> = Promise.resolve()
   generator.onInvalidated(() => {
-    pending = pending.then(() => generate(options, generator, frameworkOptions, remote)).catch((error) => logger.error(error))
+    pending = pending.then(() => generate(options, generator, frameworkOptions, setup)).catch((error) => logger.error(error))
   })
 
-  const port = frameworkOptions.port ?? 8082
-  const args = [serverScript, ...(await serverArguments(options, frameworkOptions, directory)), '--port', String(port)]
+  const args = [serverScript, ...(await serverArguments(options, frameworkOptions, directory)), '--port', String(port), ...(host === undefined ? [] : ['--host', host])]
   // NitroUI's bundler and dev server need Bun; Storybook's CLI runs on Node.
   server = spawn(bunBinary(), args, { stdio: ['ignore', 'inherit', 'inherit'], env: process.env })
   server.on('exit', (code) => {
@@ -118,8 +124,32 @@ export const start: NitroBuilder['start'] = async ({ options, startTime, router,
     server = undefined
   })
 
+  // `nitro-storybook` finds and reuses this Storybook through this file.
+  const storybookPort = options.port ?? 6006
+  writeServerState({
+    root,
+    pid: process.pid,
+    devServerPid: server.pid,
+    storybookPort,
+    devServerPort: port,
+    host,
+    listenHost: options.host,
+    startedAt: new Date().toISOString(),
+  })
+  cleanup = () => removeServerState(root, storybookPort, process.pid)
+
   logger.info(`storybook-nitroui: NitroUI dev server on http://localhost:${port}`)
   return { bail, totalTime: process.hrtime(startTime) }
+}
+
+/** The configured port, which must be free, or the first free one from 8082. */
+async function devServerPort(frameworkOptions: FrameworkOptions) {
+  const configured = frameworkOptions.devServer?.port
+  if (configured === undefined) return await freePort(DEFAULT_DEVICE_PORT)
+  if (!(await isPortFree(configured))) {
+    throw new Error(`storybook-nitroui: port ${configured} for the device dev server is in use. Free it, or set another with devServer.port in main.ts, ${ENV.port}, or nitro-storybook --device-port.`)
+  }
+  return configured
 }
 
 export const build: NitroBuilder['build'] = async ({ options }) => {
@@ -139,6 +169,19 @@ export const build: NitroBuilder['build'] = async ({ options }) => {
 export const bail: NitroBuilder['bail'] = async () => {
   server?.kill()
   server = undefined
+  cleanup?.()
 }
 
-process.on('exit', () => server?.kill())
+process.on('exit', () => {
+  server?.kill()
+  cleanup?.()
+})
+// Node skips 'exit' when a signal ends the process, which would leave the Bun server running.
+for (const signal of ['SIGTERM', 'SIGINT', 'SIGHUP'] as const) {
+  process.on(signal, () => {
+    server?.kill()
+    cleanup?.()
+    // Exit unless Storybook also handles the signal (and exits itself).
+    if (process.listenerCount(signal) === 1) process.exit(128 + ({ SIGHUP: 1, SIGINT: 2, SIGTERM: 15 } as const)[signal])
+  })
+}

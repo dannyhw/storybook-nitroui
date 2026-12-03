@@ -1,40 +1,179 @@
 #!/usr/bin/env bun
 /**
- * `storybook-nitroui serve [dir]`: serves a `storybook build` output to the NitroUI launcher, so a
- * device can open the static Storybook with no Storybook, Node or bundler process.
+ * `nitro-storybook` (also installed as `storybook-nitroui`).
+ *
+ *   nitro-storybook ios|android   Storybook on a device, from one command
+ *   nitro-storybook devices       List simulators, emulators and phones
+ *   nitro-storybook status|stop   This project's running Storybook
+ *   nitro-storybook init          Add .storybook files and scripts to a NitroUI app
+ *   nitro-storybook test          Render stories on a device as tests
+ *   nitro-storybook serve [dir]   Serve a `storybook build` to devices
  */
-import { join, resolve } from 'node:path'
+import { resolve } from 'node:path'
 import { parseArgs } from 'node:util'
+import { CommandError } from './launch/exec.ts'
 
-if (process.argv[2] === 'test') {
-  const { main } = await import('./test-runner/cli.ts')
-  process.exit(await main(process.argv.slice(3)))
-}
+const USAGE = `Usage: nitro-storybook <command> [options]
 
-const { positionals, values } = parseArgs({
-  allowPositionals: true,
-  options: { port: { type: 'string', default: '8083' } },
-})
-const [command, directory = 'storybook-static'] = positionals
-if (command !== 'serve') {
-  console.log('Usage: storybook-nitroui serve [storybook-static] [--port 8083]\n       storybook-nitroui test --help')
-  process.exit(command === undefined ? 0 : 1)
-}
-const root = join(resolve(directory), 'nitroui')
-const noStore = { 'Cache-Control': 'no-store', 'Content-Type': 'application/javascript' }
-const server = Bun.serve({
-  port: Number(values.port),
-  async fetch(request) {
-    const url = new URL(request.url)
-    // The static bundle installs the NitroUI runtime itself, so the dev client is empty.
-    if (url.pathname === '/client.js') return new Response('// storybook-nitroui static bundle\n', { headers: noStore })
-    if (url.pathname === '/app.js') {
-      const platform = url.searchParams.get('platform')
-      const file = Bun.file(join(root, `storybook.${platform}.js`))
-      if (!(await file.exists())) return new Response(`No bundle for ${platform}`, { status: 404 })
-      return new Response(file, { headers: noStore })
+Commands
+  ios, android        Start Storybook, build and install the app if native code changed, and open it
+                      on a device. Reuses this project's running Storybook. Ctrl+C stops what it started.
+  devices             List simulators, emulators and phones (--platform ios|android)
+  status              Show this project's running Storybooks and their connected devices
+  stop                Stop this project's running Storybooks (--port to pick one)
+  init                Add .storybook/{main.ts,preview.tsx,index.tsx} and package scripts
+  test                Render stories on a device as tests (nitro-storybook test --help)
+  serve [dir]         Serve a \`storybook build\` output to devices (--port, default 8083)
+
+Options for ios and android (all optional)
+  --device <selector>   Device name, UDID, adb serial or AVD, or simulator|phone|emulator.
+                        Default: the device used last, a running simulator/emulator, a USB phone,
+                        else it boots one. See \`nitro-storybook devices\`.
+  --story <id>          Open this story, e.g. button--primary
+  --port <n>            Storybook (web) port. Default 6006, or the next free one
+  --device-port <n>     Device dev server port. Default devServer.port in main.ts, 8082, or the next free one
+  --host <host|lan>     Address devices use to reach this computer. Default devServer.host in main.ts,
+                        else localhost (simulators, emulators, USB Android) or the network address (iPhone)
+  --url <url>           Use the Storybook already running at this URL; start nothing
+  --new                 Start a new Storybook even if one is running for this project
+  --rebuild             Build and install the app even if native code is unchanged
+  --no-build            Skip building and installing; launch the installed app
+  --team <id>           Apple development team for building to an iPhone or iPad
+  --detach              Leave Storybook running in the background and exit once the device is ready
+                        (log in .nitro/storybook-nitroui/); stop it with \`nitro-storybook stop\`
+  --open                Also open the web Storybook in the browser
+  --verbose, -v         Show the native build output (default: .nitro/storybook-nitroui/build-*.log)
+  --timeout <s>         How long to wait for Storybook and the device (default 300)
+  --project <dir>       The NitroUI app directory (default: the current directory)
+  --config-dir <dir>    Storybook config directory (default: <project>/.storybook)
+  --json                Print one JSON event per line on stdout (device, storybook, built, installed,
+                        launched, connected, ready, error); logs go to stderr
+  -- <args>             Passed to \`storybook dev\`
+
+Examples
+  nitro-storybook ios
+  nitro-storybook android --device Pixel_9 --story button--primary
+  nitro-storybook ios --device phone --host lan --team ABCDE12345
+  nitro-storybook ios --detach --json      # for scripts and agents: returns once ready
+`
+
+const argv = process.argv.slice(2)
+const command = argv[0]
+
+async function main(): Promise<number> {
+  if (command === 'test') {
+    const { main: test } = await import('./test-runner/cli.ts')
+    return await test(argv.slice(1))
+  }
+  if (command === undefined || command === 'help' || command === '--help' || command === '-h') {
+    console.log(USAGE)
+    return 0
+  }
+
+  const separator = argv.indexOf('--')
+  const own = separator === -1 ? argv.slice(1) : argv.slice(1, separator)
+  const passthrough = separator === -1 ? [] : argv.slice(separator + 1)
+  const { values, positionals } = parseArgs({
+    args: own,
+    allowPositionals: true,
+    strict: true,
+    options: {
+      device: { type: 'string' },
+      story: { type: 'string' },
+      port: { type: 'string' },
+      'device-port': { type: 'string' },
+      host: { type: 'string' },
+      url: { type: 'string' },
+      new: { type: 'boolean', default: false },
+      rebuild: { type: 'boolean', default: false },
+      'no-build': { type: 'boolean', default: false },
+      team: { type: 'string' },
+      detach: { type: 'boolean', default: false },
+      open: { type: 'boolean', default: false },
+      timeout: { type: 'string' },
+      project: { type: 'string' },
+      'config-dir': { type: 'string' },
+      platform: { type: 'string' },
+      json: { type: 'boolean', default: false },
+      verbose: { type: 'boolean', short: 'v', default: false },
+      help: { type: 'boolean', short: 'h', default: false },
+    },
+  })
+  if (values.help) {
+    console.log(USAGE)
+    return 0
+  }
+  const { output, run, devicesCommand, statusCommand, stopCommand, projectRoot } = await import('./launch/run.ts')
+  const out = output(values.json)
+  const root = projectRoot(values.project)
+  const configDir = resolve(root, values['config-dir'] ?? '.storybook')
+  const number = (name: string, value: string | undefined) => {
+    if (value === undefined) return undefined
+    const parsed = Number(value)
+    if (!Number.isInteger(parsed) || parsed <= 0) throw new CommandError(`--${name} must be a positive whole number, not "${value}"`)
+    return parsed
+  }
+
+  try {
+    switch (command) {
+      case 'ios':
+      case 'android':
+        if (values['no-build'] && values.rebuild) throw new CommandError('Use either --rebuild or --no-build')
+        return await run({
+          platform: command,
+          root,
+          configDir,
+          device: values.device,
+          port: number('port', values.port),
+          devicePort: number('device-port', values['device-port']),
+          host: values.host,
+          url: values.url,
+          story: values.story,
+          rebuild: values.rebuild,
+          skipBuild: values['no-build'],
+          verbose: values.verbose,
+          team: values.team,
+          fresh: values.new,
+          detach: values.detach,
+          open: values.open,
+          timeoutMs: (number('timeout', values.timeout) ?? 300) * 1000,
+          storybookArgs: passthrough,
+        }, out)
+      case 'devices': {
+        const platform = values.platform
+        if (platform !== undefined && platform !== 'ios' && platform !== 'android') throw new CommandError('--platform must be ios or android')
+        return await devicesCommand(platform, out)
+      }
+      case 'status':
+        return await statusCommand(root, out)
+      case 'stop':
+        return await stopCommand(root, number('port', values.port), out)
+      case 'init': {
+        const { initCommand } = await import('./launch/init.ts')
+        return initCommand(root, configDir, out)
+      }
+      case 'serve': {
+        const { serveCommand } = await import('./launch/serve.ts')
+        serveCommand(positionals[0] ?? 'storybook-static', number('port', values.port) ?? 8083)
+        return await new Promise<number>(() => {})
+      }
+      default:
+        throw new CommandError(`Unknown command "${command}"`, 'Run nitro-storybook --help.')
     }
-    return new Response('Not found', { status: 404 })
-  },
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    const hint = error instanceof CommandError ? error.hint : undefined
+    out.event('error', { message, hint })
+    if (!values.json) {
+      console.error(`\x1b[31mnitro-storybook: ${message}\x1b[0m`)
+      if (hint !== undefined) console.error(`  ${hint}`)
+    }
+    return 1
+  }
+}
+
+main().then((code) => process.exit(code), (error: unknown) => {
+  // Bad arguments from parseArgs land here.
+  console.error(`nitro-storybook: ${error instanceof Error ? error.message : String(error)}\nRun nitro-storybook --help.`)
+  process.exit(2)
 })
-console.log(`storybook-nitroui: serving ${root}; launch the app with -NitroUIDevServerURL http://localhost:${server.port}`)

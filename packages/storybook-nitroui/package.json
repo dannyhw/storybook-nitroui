@@ -23,6 +23,7 @@
     "./package.json": "./package.json"
   },
   "bin": {
+    "nitro-storybook": "./src/cli.ts",
     "storybook-nitroui": "./src/cli.ts"
   },
   "scripts": {

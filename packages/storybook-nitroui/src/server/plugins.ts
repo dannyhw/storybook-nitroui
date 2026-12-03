@@ -70,6 +70,7 @@ export function serverArguments() {
       generated: { type: 'string' },
       'react-compiler': { type: 'string' },
       port: { type: 'string' },
+      host: { type: 'string' },
       output: { type: 'string' },
       platform: { type: 'string' },
     },
@@ -85,6 +86,7 @@ export function serverArguments() {
     generated,
     reactCompiler: values['react-compiler'] !== 'false',
     port: Number(values.port ?? 8082),
+    host: values.host,
     output: values.output,
     platform: values.platform,
   }

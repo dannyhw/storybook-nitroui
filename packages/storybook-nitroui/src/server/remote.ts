@@ -11,7 +11,6 @@ import { isValidHost } from 'storybook/internal/core-server'
 import { logger } from 'storybook/internal/node-logger'
 import type { Options, StoryIndex } from 'storybook/internal/types'
 import { registerToolset } from 'storybook/open-service'
-import { getFrameworkOptions } from '../frameworkOptions.ts'
 import { createMcpHandler } from '../mcp/server.ts'
 import { createNitroToolset } from '../mcp/toolset.ts'
 import { API_PATH, MCP_PATH } from '../remote/protocol.ts'
@@ -53,7 +52,7 @@ function route(handler: (request: Request, response: ServerResponse) => Promise<
 
 let started: RemoteSetup | undefined
 
-export async function startRemote({ router, server, options, getIndex }: { router: Router; server: Server; options: Options; getIndex: () => Promise<StoryIndex> }): Promise<RemoteSetup> {
+export async function startRemote({ router, server, options, getIndex, devServer }: { router: Router; server: Server; options: Options; getIndex: () => Promise<StoryIndex>; devServer: { port: number; host?: string } }): Promise<RemoteSetup> {
   if (started !== undefined) return started
   const relay = getRelay()
   const core = await options.presets.apply('core', {})
@@ -106,8 +105,8 @@ export async function startRemote({ router, server, options, getIndex }: { route
   }))
 
   // ---- HTTP API ----
-  const devServerPort = (await getFrameworkOptions(options)).port ?? 8082
-  router.get(`${API_PATH}/info`, guard((_request, response) => json(response, 200, { version, devServerPort, devices: relay.listDevices() })))
+  const info = { version, root, pid: process.pid, storybookPort: port, devServerPort: devServer.port, devServerHost: devServer.host, listenHost: options.host }
+  router.get(`${API_PATH}/info`, guard((_request, response) => json(response, 200, { ...info, devices: relay.listDevices() })))
   router.get(`${API_PATH}/devices`, guard((_request, response) => json(response, 200, { devices: relay.listDevices() })))
   router.get(`${API_PATH}/wait-for-device`, guard(route(async (request, response) => {
     const params = query(request)

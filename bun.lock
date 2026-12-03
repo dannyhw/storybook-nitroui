@@ -34,6 +34,7 @@
       "name": "storybook-nitroui",
       "version": "0.0.0",
       "bin": {
+        "nitro-storybook": "./src/cli.ts",
         "storybook-nitroui": "./src/cli.ts",
       },
       "dependencies": {

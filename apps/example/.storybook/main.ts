@@ -11,8 +11,9 @@ const config: StorybookConfig & { stories: string[] } = {
     name: 'storybook-nitroui',
     options: {
       initialStoryId: process.env.SB_INITIAL_STORY,
-      // SB_DEVICE_PORT runs a second Storybook beside another one (default 8082).
-      port: process.env.SB_DEVICE_PORT === undefined ? undefined : Number(process.env.SB_DEVICE_PORT),
+      // Optional: `nitro-storybook ios|android` picks free ports and the host for each device, and
+      // its --host / --device-port flags override this.
+      // devServer: { host: 'lan', port: 8082 },
       lazyStories: process.env.SB_EAGER !== '1',
     },
   },
