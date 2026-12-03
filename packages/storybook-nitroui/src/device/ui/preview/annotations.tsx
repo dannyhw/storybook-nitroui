@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { useColorScheme } from 'nitro-ui-renderer'
+import { useColorScheme, View } from 'nitro-ui-renderer'
 import { PreviewContainer } from 'storybook-nitroui-containers'
 import type { Globals, Parameters, StoryContext } from 'storybook/internal/types'
 import { useStore } from '../../Store.ts'
@@ -31,6 +31,20 @@ export const deviceAnnotations = {
   ],
 }
 
+type StoryLayout = 'centered' | 'fullscreen' | 'padded'
+
+/** Web Storybook's `layout` parameter: padding matches web's 1rem, and `padded` is the default. */
+const layouts = {
+  centered: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 16 },
+  padded: { flex: 1, padding: 16 },
+  fullscreen: { flex: 1 },
+} as const
+
+function storyLayout(parameters: Parameters): StoryLayout {
+  const layout: unknown = parameters.nitroui?.layout ?? parameters.layout
+  return layout === 'centered' || layout === 'fullscreen' ? layout : 'padded'
+}
+
 /**
  * Applies the environment globals natively around the story with `PreviewContainer`, and keeps the
  * story clear of the controls sheet. It reads the inset store itself, so moving the sheet re-renders
@@ -53,7 +67,7 @@ function EnvironmentFrame({ globals, parameters, children }: { globals: Globals;
       layout={{ position: 'absolute', left: insets.left, top: insets.top, right: insets.right, bottom: insets.bottom }}
       style={{ background: environment.background ?? (dark ? 0x000000ff : 0xffffffff) }}
     >
-      {children}
+      <View layout={layouts[storyLayout(parameters)]}>{children}</View>
     </PreviewContainer>
   )
 }

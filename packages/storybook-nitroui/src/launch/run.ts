@@ -244,7 +244,7 @@ async function startStorybook(options: RunOptions, network: boolean, out: Output
 
   const port = options.port ?? await freePort(6006, options.devicePort === undefined ? [] : [options.devicePort])
   const listenHost = network || (options.host !== undefined && !isLoopback(options.host)) ? '0.0.0.0' : undefined
-  const args = [bin, 'dev', '--ci', '--no-open', '--exact-port', '--port', String(port), '--config-dir', options.configDir, ...(listenHost === undefined ? [] : ['--host', listenHost]), ...options.storybookArgs]
+  const args = [bin, 'dev', '--ci', '--exact-port', '--port', String(port), '--config-dir', options.configDir, ...(listenHost === undefined ? [] : ['--host', listenHost]), ...options.storybookArgs]
   const env: Record<string, string | undefined> = { ...process.env, [ENV.host]: options.host, [ENV.port]: options.devicePort?.toString() }
 
   let log: string | undefined

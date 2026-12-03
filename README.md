@@ -61,15 +61,34 @@ In a NitroUI app:
 
 ```sh
 bun add storybook-nitroui-controls storybook-nitroui-containers nitro-mmkv
-bun add -d storybook@11.0.1 storybook-nitroui
+bun add -d storybook@11.0.1 storybook-nitroui \
+  typescript@npm:@typescript/typescript6@^6.0.2 @typescript/native@npm:typescript@7.0.2
 bunx nitro-storybook init     # adds .storybook/{main.ts,preview.tsx,index.tsx} and package scripts
+```
+
+Then add a story next to a component, for example `src/components/Button.stories.tsx`:
+
+```tsx
+import type { Meta, StoryObj } from 'storybook-nitroui'
+import { Button } from './Button'
+
+const meta = { component: Button, args: { label: 'Continue' } } satisfies Meta<typeof Button>
+export default meta
+export const Primary: StoryObj<typeof meta> = {}
+```
+
+and run it:
+
+```sh
 bun run storybook:ios         # or storybook:android
 ```
 
-`storybook-nitroui-controls`, `storybook-nitroui-containers` and `nitro-mmkv` have native code, so they must
-be direct dependencies of the app for NitroUI to link them; the first run rebuilds the app. Docgen also needs
-TypeScript 6 installed as `typescript` ([setup](packages/storybook-nitroui/README.md#setup)). Storybook stays
-out of release builds: only the dev-only `.storybook/index.tsx` entry imports it.
+- **Native code.** `storybook-nitroui-controls`, `storybook-nitroui-containers` and `nitro-mmkv` have native
+  code, so they must be direct dependencies of the app for NitroUI to link them. The first run rebuilds the
+  app, which can take several minutes on a cold Xcode cache.
+- **TypeScript 6.** Docgen needs TypeScript 6's compiler API. The alias installs it as `typescript` and keeps
+  TypeScript 7 as `@typescript/native` ([setup](packages/storybook-nitroui/README.md#setup)).
+- **Release builds.** Storybook stays out of them: only the dev-only `.storybook/index.tsx` entry imports it.
 
 See [packages/storybook-nitroui](packages/storybook-nitroui/README.md) for writing stories, framework
 options, the device API, MCP and the test runner.

@@ -285,6 +285,9 @@ environment. The environment globals are applied natively around the story with 
 `viewport` and `backgrounds` take the same parameters as the web addons. A story can pin any of
 them with `globals`, and the panel then shows that row as locked.
 
+The `layout` parameter places the story as on web: `'padded'` (default, 16 points around it),
+`'centered'` or `'fullscreen'`. `parameters.nitroui.layout` takes the same values and wins over it.
+
 The **Actions** tab logs `fn()` spies, `argTypes` actions and `parameters.actions.argTypesRegex`
 actions. These come from Storybook core's own annotations. Identical consecutive calls are folded
 into one row with a count.

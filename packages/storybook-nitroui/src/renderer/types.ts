@@ -20,7 +20,10 @@ export type StoryContext = StoryContextBase<NitroRenderer>
 export interface NitroParameters {
   /** NitroUI renderer configuration. */
   nitroui?: {
-    /** Fill the canvas instead of centring the story. */
+    /**
+     * Where the story sits, as web Storybook's `layout` parameter (which also works): `padded`
+     * (default) keeps 16 points around it, `centered` centres it, `fullscreen` fills the canvas.
+     */
     layout?: 'centered' | 'fullscreen' | 'padded'
   }
 }

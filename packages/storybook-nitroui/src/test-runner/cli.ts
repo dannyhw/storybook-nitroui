@@ -132,7 +132,7 @@ function printResult(result: StoryTestResult) {
 function startStorybook(base: URL) {
   const port = base.port === '' ? '6006' : base.port
   console.log(`Starting storybook dev on port ${port}`)
-  const child = spawn('bunx', ['storybook', 'dev', '--ci', '--no-open', '--port', port], { stdio: ['ignore', 'inherit', 'inherit'] })
+  const child = spawn('bunx', ['storybook', 'dev', '--ci', '--port', port], { stdio: ['ignore', 'inherit', 'inherit'] })
   return child
 }
 
