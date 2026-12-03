@@ -1,7 +1,7 @@
 # storybook-nitroui-controls
 
 Native controls for [NitroUI](https://nitro-ui.com) apps: switch, slider, stepper, segmented control,
-select menu, multi-select, radio and checkbox groups, date picker, color well and a file picker. Each component renders the platform
+select menu, multi-select, radio and checkbox groups, date picker, color well, a monospace code editor and a file picker. Each component renders the platform
 widget (UIKit on iOS, Material 3 on Android) as a Nitro view, and sizes itself.
 
 Storybook for NitroUI uses them in its controls panel, but they work in any NitroUI 0.3.0 app.
@@ -56,6 +56,9 @@ type Option = { label: string; value: string }
 <ColorWell value={string /* #rrggbb or #rrggbbaa */} supportsAlpha?={boolean}
            presets?={string[]} onValueChange={(v: string) => void} />
 
+<CodeEditor text={string} onTextChange={(v: string) => void} textColor?={number /* 0xRRGGBBAA */}
+            fontSize?={number} disabled? />
+
 pickFile(opts?: { types?: string[]; multiple?: boolean }):
   Promise<{ uri: string; name: string; mimeType?: string; size?: number }[]>
 ```
@@ -93,6 +96,9 @@ Details:
 - `ColorWell`: accepts `#rgb`, `#rgba`, `#rrggbb` and `#rrggbbaa`. The callback returns `#rrggbb` when
   the picked color is opaque and the current value has no alpha digits, otherwise `#rrggbbaa`. Without
   `supportsAlpha`, picked colors are made opaque. Preset swatches select a color on tap.
+- `CodeEditor`: a multiline editor for JSON and code, with autocorrection, suggestions and smart
+  punctuation off. It has no background or border, so draw the frame around it. `text` is applied while
+  the editor is not focused; `onTextChange` reports user edits only.
 - `pickFile`: resolves with an empty array when the user cancels.
 
 ## Sizing
@@ -115,6 +121,7 @@ Sizes:
 | Slider | the offered width (200 when unconstrained) | intrinsic |
 | MultiSelect, ColorWell | the offered width; chips and swatches wrap | grows with the rows |
 | RadioGroup, CheckboxGroup | the offered width | one row per option |
+| CodeEditor | the offered width | grows with the text; set `maxHeight` to cap it, and it scrolls inside |
 
 Like any NitroUI view, a control in a column with the default `alignItems: 'stretch'` is stretched to the
 column's width. Put it in a row, or set `alignSelf`, to keep the intrinsic width.
@@ -137,6 +144,7 @@ explicit `layout={{ width, height }}` until this package is updated.
 | CheckboxGroup | plain `UIButton` rows with an SF Symbol mark (`square`, `checkmark.square.fill` when checked); iOS has no checkbox | M3 `MaterialCheckBox`es |
 | DatePicker | `UIDatePicker`, compact style (calendar or time wheel in a popover) | tonal buttons with the date and time, opening `MaterialDatePicker` and `MaterialTimePicker` |
 | ColorWell | `UIColorWell` (system picker: grid, spectrum, sliders, hex, eyedropper, opacity) plus preset swatches | our own picker in a `MaterialAlertDialog` (saturation and brightness square, hue and alpha tracks, hex field, presets) plus preset swatches; Android has no system color picker |
+| CodeEditor | `UITextView` in Menlo | `EditText` in the `monospace` typeface |
 | pickFile | `PHPickerViewController` when every type is `image/*` or `video/*`, otherwise `UIDocumentPickerViewController`. Files are copied into the temporary directory and returned as `file://` URLs | Photo Picker for image or video types, otherwise the system document picker (`OpenDocument`). Returns `content://` URIs and takes a persistable read grant when the provider allows it |
 
 Other notes:
