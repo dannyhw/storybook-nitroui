@@ -3,7 +3,7 @@ import type { Preview } from 'storybook-nitroui'
 
 const preview: Preview = {
   parameters: {
-    nitroui: { layout: 'centered' },
+    layout: 'centered',
   },
   // A toolbar global, shown in the Globals panel like web Storybook's toolbar menus.
   globalTypes: {

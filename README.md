@@ -61,15 +61,22 @@ In a NitroUI app:
 
 ```sh
 bun add storybook-nitroui-controls storybook-nitroui-containers nitro-mmkv
-bun add -d storybook@11.0.1 storybook-nitroui
-bunx nitro-storybook init     # adds .storybook/{main.ts,preview.tsx,index.tsx} and package scripts
+bun add -d storybook@11.0.1 storybook-nitroui \
+  typescript@npm:@typescript/typescript6@^6.0.2 @typescript/native@npm:typescript@7.0.2
+bunx nitro-storybook init     # adds .storybook/, package scripts and an example story
 bun run storybook:ios         # or storybook:android
 ```
 
-`storybook-nitroui-controls`, `storybook-nitroui-containers` and `nitro-mmkv` have native code, so they must
-be direct dependencies of the app for NitroUI to link them; the first run rebuilds the app. Docgen also needs
-TypeScript 6 installed as `typescript` ([setup](packages/storybook-nitroui/README.md#setup)). Storybook stays
-out of release builds: only the dev-only `.storybook/index.tsx` entry imports it.
+`init` adds `.storybook/{main.ts,preview.tsx,index.tsx}` and the `storybook*` scripts. If the app has no
+stories yet, it also adds an example `Button` component with stories in `src/stories/`. Stories are
+`*.stories.tsx` files anywhere under `src/`.
+
+- **Native code.** `storybook-nitroui-controls`, `storybook-nitroui-containers` and `nitro-mmkv` have native
+  code, so they must be direct dependencies of the app for NitroUI to link them. The first run rebuilds the
+  app, which can take several minutes on a cold Xcode cache.
+- **TypeScript 6.** Docgen needs TypeScript 6's compiler API. The alias installs it as `typescript` and keeps
+  TypeScript 7 as `@typescript/native` ([setup](packages/storybook-nitroui/README.md#setup)).
+- **Release builds.** Storybook stays out of them: only the dev-only `.storybook/index.tsx` entry imports it.
 
 See [packages/storybook-nitroui](packages/storybook-nitroui/README.md) for writing stories, framework
 options, the device API, MCP and the test runner.

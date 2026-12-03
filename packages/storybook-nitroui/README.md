@@ -9,8 +9,8 @@ Pinned to `storybook@11.0.1` and NitroUI `0.3.0`.
 
 ## Setup
 
-`nitro-storybook init` writes the three `.storybook` files below and adds the package scripts. The
-packages:
+`nitro-storybook init` writes the three `.storybook` files below and adds the package scripts. In an app
+without stories, it also adds an example `Button` with stories in `src/stories/`. The packages:
 
 ```sh
 bun add storybook-nitroui-controls storybook-nitroui-containers nitro-mmkv
@@ -284,6 +284,11 @@ environment. The environment globals are applied natively around the story with 
 
 `viewport` and `backgrounds` take the same parameters as the web addons. A story can pin any of
 them with `globals`, and the panel then shows that row as locked.
+
+The `layout` parameter places the story as on web: `'padded'` (default, 16 points around it),
+`'centered'` or `'fullscreen'`. Previews written by `nitro-storybook init` 0.1.0 set
+`parameters.nitroui.layout` instead; it still works when `layout` is unset, but replace it with
+`layout` so stories can override it.
 
 The **Actions** tab logs `fn()` spies, `argTypes` actions and `parameters.actions.argTypesRegex`
 actions. These come from Storybook core's own annotations. Identical consecutive calls are folded

@@ -8,10 +8,13 @@ export class MemorySelectionStore implements SelectionStore {
   selection?: Selection
   selectionSpecifier: SelectionStore['selectionSpecifier']
 
-  /** `args` and `globals` are applied like web Storybook's URL args and globals. */
+  /**
+   * `args` and `globals` are applied like web Storybook's URL args and globals. Without a story, the
+   * first story in the index opens, as web Storybook does when the URL names none.
+   */
   constructor(initial?: { storyId: StoryId; args?: Args; globals?: Globals }) {
     this.selectionSpecifier = initial === undefined
-      ? null
+      ? { storySpecifier: '*', viewMode: 'story' }
       : { storySpecifier: initial.storyId, viewMode: 'story', args: initial.args, globals: initial.globals }
   }
 
