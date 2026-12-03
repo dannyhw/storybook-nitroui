@@ -1,5 +1,24 @@
 # storybook-nitroui
 
+## 0.2.0
+
+### Minor Changes
+
+- [#3](https://github.com/dannyhw/storybook-nitroui/pull/3) [`646fbeb`](https://github.com/dannyhw/storybook-nitroui/commit/646fbeb1caa2ce378bd2c604d78f1b4f04e4df3a) Thanks [@dannyhw](https://github.com/dannyhw)! - Radio and check controls use native widgets. `storybook-nitroui-controls` adds `RadioGroup` and `CheckboxGroup`: Material 3 radio buttons and checkboxes on Android, and rows with SF Symbol radio and checkbox marks on iOS, which has neither widget. The `radio` and `check` controls use them instead of the trailing-checkmark rows on iOS and text glyphs on Android. Apps need a native rebuild.
+
+### Patch Changes
+
+- [#2](https://github.com/dannyhw/storybook-nitroui/pull/2) [`5785517`](https://github.com/dannyhw/storybook-nitroui/commit/57855178b48c33a28bffa4c8b3538070cfd383ec) Thanks [@dannyhw](https://github.com/dannyhw)! - Fixes and additions for the first run:
+  
+  - When the app has no saved story, the device opens the first story instead of a blank canvas.
+  - Supports web Storybook's `layout` parameter (`padded` by default, `centered`, `fullscreen`). `nitro-storybook init` now writes `layout: 'centered'`. Previews from 0.1.0 set `parameters.nitroui.layout`, which still works when `layout` is unset; replace it with `layout` so stories can override it.
+  - `nitro-storybook init` adds an example `Button` component with stories when the app has none.
+  - `nitro-storybook init`'s install hint pins Storybook and includes the TypeScript 6 alias docgen needs.
+  - No longer passes `--no-open` to `storybook dev`; Storybook 11 removed the flag.
+- Updated dependencies [[`646fbeb`](https://github.com/dannyhw/storybook-nitroui/commit/646fbeb1caa2ce378bd2c604d78f1b4f04e4df3a)]:
+  - storybook-nitroui-controls@0.2.0
+  - storybook-nitroui-containers@0.2.0
+
 ## 0.1.0
 
 ### Minor Changes
