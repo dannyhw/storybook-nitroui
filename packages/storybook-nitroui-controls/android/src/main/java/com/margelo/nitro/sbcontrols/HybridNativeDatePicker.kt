@@ -28,6 +28,7 @@ private constructor(
   override val nativeState: ViewState,
 ) : HybridNativeDatePickerSpec(), NativeView, ViewOperations by nativeState {
   private var listener: Callback<(value: Double) -> Unit>? = null
+  private var iconIsClock: Boolean? = null
 
   override var value: Double = 0.0
     set(value) {
@@ -70,10 +71,11 @@ private constructor(
         DatePickerMode.DATETIME -> listOf(joined(medium, time), joined(short, time))
       }
     button.contentDescription = button.labels.first()
-    button.setIconResource(
-      if (mode == DatePickerMode.TIME) com.google.android.material.R.drawable.ic_clock_black_24dp
-      else com.google.android.material.R.drawable.material_ic_calendar_black_24dp,
-    )
+    val clock = mode == DatePickerMode.TIME
+    if (clock != iconIsClock) {
+      iconIsClock = clock
+      button.icon = PickerIcon(clock)
+    }
     button.requestLayout()
     nativeState.layoutNode.markDirty()
   }
