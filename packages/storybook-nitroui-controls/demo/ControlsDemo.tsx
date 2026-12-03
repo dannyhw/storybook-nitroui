@@ -4,6 +4,8 @@ import {
   ColorWell,
   DatePicker,
   MultiSelect,
+  RadioGroup,
+  CheckboxGroup,
   pickFile,
   SegmentedControl,
   SelectMenu,
@@ -64,6 +66,8 @@ export function ControlsDemo() {
   const [variant, setVariant] = useState<string | undefined>(undefined)
   const [menuToppings, setMenuToppings] = useState<string[]>(['cheese'])
   const [chipToppings, setChipToppings] = useState<string[]>(['tomato', 'basil'])
+  const [radioVariant, setRadioVariant] = useState<string | undefined>('primary')
+  const [checkedToppings, setCheckedToppings] = useState<string[]>(['cheese'])
   const [date, setDate] = useState(() => Date.UTC(2026, 11, 2, 9, 30))
   const [color, setColor] = useState('#007aff')
   const [alphaColor, setAlphaColor] = useState('#34c75980')
@@ -116,6 +120,12 @@ export function ControlsDemo() {
         </Row>
         <Row title="Multi-select (chips)" value={JSON.stringify(chipToppings)} stacked>
           <MultiSelect options={toppings} value={chipToppings} onValueChange={setChipToppings} presentation="chips" disabled={disabled} />
+        </Row>
+        <Row title="Radio group" value={radioVariant ?? 'undefined'} stacked>
+          <RadioGroup options={variants} value={radioVariant} onValueChange={setRadioVariant} disabled={disabled} />
+        </Row>
+        <Row title="Checkbox group" value={JSON.stringify(checkedToppings)} stacked>
+          <CheckboxGroup options={toppings} value={checkedToppings} onValueChange={setCheckedToppings} disabled={disabled} />
         </Row>
         <Row title="Date" value={new Date(date).toISOString()}>
           <DatePicker value={date} mode="date" onValueChange={setDate} disabled={disabled} />

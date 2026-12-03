@@ -26,7 +26,7 @@ native widgets and web Storybook's look.
   - On tablets, the layout is web's desktop one.
   - It uses web Storybook's icons, colors and light and dark themes.
 - **Native controls.** Each control type is a platform widget: switch, slider, stepper, segmented control,
-  menus, date picker, color well and file picker.
+  menus, radio buttons, checkboxes, date picker, color well and file picker.
 - **Fast.** Story files load only when selected. Editing an arg re-renders the story and its row, nothing
   else. With 500 story files, the first story appears about 2 s after the process starts
   ([docs/perf.md](docs/perf.md)).
@@ -118,7 +118,7 @@ Other commands:
 | Path | What |
 | --- | --- |
 | [`packages/storybook-nitroui`](packages/storybook-nitroui) | The framework, which includes: <ul><li>the preset, builder and renderer;</li><li>the device runtime and manager UI;</li><li>the relay, MCP, the test runner;</li><li>the `nitro-storybook` CLI.</li></ul> |
-| [`packages/storybook-nitroui-controls`](packages/storybook-nitroui-controls) | Native control views for iOS and Android: switch, slider, stepper, segmented control, menus, date, color and file |
+| [`packages/storybook-nitroui-controls`](packages/storybook-nitroui-controls) | Native control views for iOS and Android: switch, slider, stepper, segmented control, menus, radio buttons, checkboxes, date, color and file |
 | [`packages/storybook-nitroui-containers`](packages/storybook-nitroui-containers) | A native non-modal bottom sheet, the preview container that sets the device environment for the story, and a vector icon view |
 | [`apps/example`](apps/example) | A NitroUI app with stories for every control type |
 | [`docs`](docs) | [Architecture](docs/ARCHITECTURE.md) ([with diagrams](docs/architecture/index.html)), [performance](docs/perf.md) |

@@ -1,7 +1,7 @@
 {
   "name": "storybook-nitroui-controls",
   "version": "0.1.0",
-  "description": "Native control views (switch, slider, stepper, segmented, menus, date, color, file) for NitroUI apps.",
+  "description": "Native control views (switch, slider, stepper, segmented, menus, radio, checkbox, date, color, file) for NitroUI apps.",
   "type": "module",
   "license": "MIT",
   "author": "Daniel Williams",
