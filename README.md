@@ -13,7 +13,7 @@ native widgets and web Storybook's look.
 | ![Phone with the addons sheet open](docs/screenshots/ios-phone-addons.png) | ![Phone with the navigation sheet in dark mode](docs/screenshots/ios-phone-navigation-dark.png) | ![iPad in landscape](docs/screenshots/ios-ipad-landscape.png) |
 
 > **Status: experimental.** Pinned to `storybook@11.0.1` and NitroUI `0.3.0`, both of which move fast.
-> The packages are not on npm yet. Developed and tested on macOS with iOS simulators and Android emulators.
+> Developed and tested on macOS with iOS simulators and Android emulators.
 
 ## Features
 
@@ -57,18 +57,19 @@ code changed. The web Storybook is at the address the command prints (`--open` o
 
 ## Add it to a NitroUI app
 
-The packages are not on npm yet. Until they are, link them from a clone of this repo (for example with
-`bun link`). Then, in the app:
+In a NitroUI app:
 
 ```sh
+bun add storybook-nitroui-controls storybook-nitroui-containers nitro-mmkv
+bun add -d storybook@11.0.1 storybook-nitroui
 bunx nitro-storybook init     # adds .storybook/{main.ts,preview.tsx,index.tsx} and package scripts
 bun run storybook:ios         # or storybook:android
 ```
 
-`init` prints the packages to install: `storybook` and `storybook-nitroui` as dev dependencies, plus
-`storybook-nitroui-controls`, `storybook-nitroui-containers` and `nitro-mmkv`. Those three have native code,
-so they must be direct dependencies of the app for NitroUI to link them. Storybook stays out of release
-builds: only the dev-only `.storybook/index.tsx` entry imports it.
+`storybook-nitroui-controls`, `storybook-nitroui-containers` and `nitro-mmkv` have native code, so they must
+be direct dependencies of the app for NitroUI to link them; the first run rebuilds the app. Docgen also needs
+TypeScript 6 installed as `typescript` ([setup](packages/storybook-nitroui/README.md#setup)). Storybook stays
+out of release builds: only the dev-only `.storybook/index.tsx` entry imports it.
 
 See [packages/storybook-nitroui](packages/storybook-nitroui/README.md) for writing stories, framework
 options, the device API, MCP and the test runner.

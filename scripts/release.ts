@@ -8,6 +8,7 @@
  *
  *   bun run release             # publish
  *   bun run release --dry-run   # pack and show what would be published
+ *   bun run release --otp=123456  # pass a 2FA code instead of approving each publish in the browser
  *
  * Prints `New tag: <name>@<version>` for each published package, which changesets/action reads to create
  * GitHub releases.
@@ -17,13 +18,15 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 const dryRun = process.argv.includes('--dry-run')
+const otp = process.argv.find((arg) => arg.startsWith('--otp='))
 const root = join(import.meta.dir, '..')
 const inCI = process.env.GITHUB_ACTIONS === 'true'
 
 type Manifest = { name: string; version: string; private?: boolean }
 
 function run(command: string[], cwd = root, options: { allowFailure?: boolean; quiet?: boolean } = {}) {
-  const result = Bun.spawnSync(command, { cwd, stdout: options.quiet ? 'pipe' : 'inherit', stderr: options.quiet ? 'pipe' : 'inherit' })
+  // stdin stays attached so npm can wait for a browser 2FA approval or ask for a code.
+  const result = Bun.spawnSync(command, { cwd, stdin: options.quiet ? 'ignore' : 'inherit', stdout: options.quiet ? 'pipe' : 'inherit', stderr: options.quiet ? 'pipe' : 'inherit' })
   if (result.exitCode !== 0 && options.allowFailure !== true) {
     throw new Error(`${command.join(' ')} exited with ${result.exitCode}${options.quiet ? `\n${result.stderr.toString()}` : ''}`)
   }
@@ -33,6 +36,14 @@ function run(command: string[], cwd = root, options: { allowFailure?: boolean; q
 function isPublished(name: string, version: string) {
   const { ok, stdout } = run(['npm', 'view', `${name}@${version}`, 'version'], root, { allowFailure: true, quiet: true })
   return ok && stdout === version
+}
+
+async function publishedSoon(name: string, version: string) {
+  for (let attempt = 0; attempt < 12; attempt++) {
+    if (isPublished(name, version)) return true
+    await Bun.sleep(10_000)
+  }
+  return false
 }
 
 const packages = readdirSync(join(root, 'packages'))
@@ -65,7 +76,13 @@ try {
     const publish = ['npm', 'publish', join(outDir, tarball), '--access', 'public', '--tag', tag]
     if (inCI) publish.push('--provenance')
     if (dryRun) publish.push('--dry-run')
-    run(publish)
+    if (otp !== undefined) publish.push(otp)
+    if (!run(publish, root, { allowFailure: true }).ok) {
+      // The registry can take a minute to list a version that was just published (by this run or an
+      // earlier one). If it shows up, the version is out and there is nothing to retry.
+      if (dryRun || !(await publishedSoon(manifest.name, manifest.version))) throw new Error(`npm publish failed for ${spec}`)
+      console.log(`${spec} is already on npm`)
+    }
     if (dryRun) continue
 
     const gitTag = `${manifest.name}@${manifest.version}`
