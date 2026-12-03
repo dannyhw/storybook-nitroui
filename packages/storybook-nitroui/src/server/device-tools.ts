@@ -38,7 +38,7 @@ export async function screenshot(selector: DeviceSelector, options: { scope?: 'c
   const screen = await captureScreen(device)
   if (options.scope === 'screen') return { device, result, png: screen }
   if (result.frame === undefined || result.window === undefined || !result.canvasVisible) {
-    throw new Error('The story canvas is not on screen (the native UI may show the story list). Use scope "screen", or open the story on the device.')
+    throw new Error('The story canvas is not on screen (a sheet may cover it, or a custom manager hides it). Use scope "screen", or open the story on the device.')
   }
   return { device, result, png: cropToFrame(screen, result.frame, result.window) }
 }

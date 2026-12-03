@@ -1,7 +1,7 @@
 # 01 — Core Storybook: args, argTypes, controls, and what can run on device
 
-Source: `storybookjs/storybook` main at `d1e06df5ce` (2026-12-02), checked out at
-`../storybook`. Paths below are relative to that repo's `code/`.
+Source: [`storybookjs/storybook`](https://github.com/storybookjs/storybook) main at `d1e06df5ce` (2026-12-02).
+Paths below are relative to that repo's `code/`.
 `core/src/...` ships as the `storybook` package (`storybook/preview-api`, `storybook/internal/csf`,
 `storybook/manager-api`, `storybook/test`, …). The web Controls widgets live in
 `addons/docs/src/blocks/controls/` and `addons/docs/src/blocks/components/ArgsTable/`. The core

@@ -1,12 +1,11 @@
 # 03 — Integrating a new platform with Storybook core
 
 Sources:
-- Storybook `main` at `28348e96f3` (2026-12-02, version `11.1.0-alpha.0`), at
-  `../storybook`. Report 01 used `d1e06df5ce`, an earlier commit
+- [`storybookjs/storybook`](https://github.com/storybookjs/storybook) `main` at `28348e96f3` (2026-12-02, version
+  `11.1.0-alpha.0`). Report 01 used `d1e06df5ce`, an earlier commit
   from the same day. Paths below are relative to `code/`. `core/src/**` ships as the `storybook`
   package.
-- NitroUI at `0cfda909`, at `../margelo-nitro-ui` (cited as
-  `nitro:`).
+- [`margelo/nitro-ui`](https://github.com/margelo/nitro-ui) at `0cfda909` (cited as `nitro:`).
 
 Report 01 already covers args, argTypes, controls, channel events, the DOM-free parts of
 `preview-api`, and the `PreviewWithSelection` subclass recipe. This report does not repeat them.
@@ -351,12 +350,12 @@ Those features are cosmetic for us.
 - `Channel` accepts several transports (`new Channel({transports:[…]})`, as `createBrowserChannel`
   shows). Local listeners still fire, so native and web managers coexist. Conflicting
   `SET_CURRENT_STORY` from both sides resolves as last-writer-wins.
-- RN does a cruder version of this with a global WS toggle (rn-context report §1.4).
+- RN does a cruder version of this with a global WS toggle ([React Native Storybook report](rn-context/react-native-storybook.md) §1.4).
 
 Rules:
 - Keep the native manager a pure consumer of core events, so it never diverges from the web one.
 - Serialise with telejson only on the WS leg.
-- Throttle arg updates on the WS leg (RN's missing debounce, rn-context report).
+- Throttle arg updates on the WS leg (RN's missing debounce, [React Native Storybook report](rn-context/react-native-storybook.md)).
 - Pick one status-store leader per session: the server when connected, the device otherwise.
   Switching leaders mid-session is unsupported by `UniversalStore`, which errors on two leaders
   (`universal-store/index.ts:610-620`). So decide at startup.

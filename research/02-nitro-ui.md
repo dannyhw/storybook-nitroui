@@ -1,6 +1,6 @@
 # 02 · NitroUI deep dive (for storybook-nitroui)
 
-Source: `margelo-nitro-ui` checkout at `main` = `v0.3.0` (`0cfda909`, 2026-12-02). Paths below are relative to that checkout unless absolute. The nitro-ui.com docs are built from `docs/content/docs/**` in the same repo (`docs/package.json` name `nitro-ui-docs`), so the repo docs and the website match. **[guess]** marks inference I did not confirm in code or on a device.
+Source: [`margelo/nitro-ui`](https://github.com/margelo/nitro-ui) `main` = `v0.3.0` (`0cfda909`, 2026-12-02). Paths below are relative to that repo unless absolute. The nitro-ui.com docs are built from `docs/content/docs/**` in the same repo (`docs/package.json` name `nitro-ui-docs`), so the repo docs and the website match. **[guess]** marks inference I did not confirm in code or on a device.
 
 ---
 

@@ -7,3 +7,5 @@ DerivedData/
 .gradle/
 *.xcuserstate
 storybook-static/
+.nitro/
+*.tsbuildinfo

@@ -1,60 +1,147 @@
 # storybook-nitroui
 
-A Storybook for apps built with [NitroUI](https://nitro-ui.com) (`margelo/nitro-ui`): React rendering
-real UIKit/Android views, not React Native.
+A [Storybook](https://storybook.js.org) framework for apps built with [NitroUI](https://nitro-ui.com)
+([`margelo/nitro-ui`](https://github.com/margelo/nitro-ui)), the React renderer that draws real UIKit and
+Android views from Hermes. It is not React Native, and this is not React Native Storybook.
 
-- Goal: the best on-device Storybook — native feel, fast out of the box — reusing Storybook core
-  (`storybook` preview-api, CSF, args/controls semantics) as much as possible.
-- Designed from first principles. `@storybook/react-native` and `react-native-nitro-ui` are context only.
+Stories are ordinary CSF files. Storybook's own server indexes them and works out their argTypes from
+TypeScript. Your NitroUI app then shows the story list, the story and the controls on the device, with
+native widgets and web Storybook's look.
 
-Reference checkouts (sibling folders):
-- `../margelo-nitro-ui` — the target framework
-- `../storybook` — core to reuse
-- `../react-native-storybook`, `../nitro-ui` (react-native-nitro-ui) — inspiration/context only
+| Phone | Phone, dark | Tablet |
+| --- | --- | --- |
+| ![Phone with the addons sheet open](docs/screenshots/ios-phone-addons.png) | ![Phone with the navigation sheet in dark mode](docs/screenshots/ios-phone-navigation-dark.png) | ![iPad in landscape](docs/screenshots/ios-ipad-landscape.png) |
 
-## Getting started
+> **Status: experimental.** Pinned to `storybook@11.0.1` and NitroUI `0.3.0`, both of which move fast.
+> The packages are not on npm yet. Developed and tested on macOS with iOS simulators and Android emulators.
 
-In a NitroUI app:
+## Features
+
+- **Storybook core, not a copy.** CSF, args, argTypes, globals, decorators, loaders, tags and Controls
+  semantics come from the `storybook` package running on the device, DOM-free. Indexing, docgen and
+  component manifests run in `storybook dev` as for any framework.
+- **Native UI, web look.**
+  - On phones, the story fills the screen, with non-modal bottom sheets for navigation and addons. The
+    story stays visible behind them.
+  - On tablets, the layout is web's desktop one.
+  - It uses web Storybook's icons, colors and light and dark themes.
+- **Native controls.** Each control type is a platform widget: switch, slider, stepper, segmented control,
+  menus, date picker, color well and file picker.
+- **Fast.** Story files load only when selected. Editing an arg re-renders the story and its row, nothing
+  else. With 500 story files, the first story appears about 2 s after the process starts
+  ([docs/perf.md](docs/perf.md)).
+- **Device environment.** Light or dark mode, layout direction, text size, locale, viewport and background
+  are applied natively around the story.
+- **Web Storybook and agents can drive the device.** The browser Storybook controls the app through a
+  relay. An MCP endpoint and an HTTP API can select stories, set args, read actions and take screenshots.
+- **Stories as tests.** `nitro-storybook test` renders stories on a simulator or emulator, with screenshot
+  comparison and JUnit output.
+- **One command.** `nitro-storybook ios` starts Storybook, builds the app when needed, opens it on a device
+  and connects them.
+
+## Try it
+
+You need macOS with [Bun](https://bun.sh), Node.js 22 or newer, and Xcode with an iOS Simulator runtime or
+the Android SDK with an emulator, as for any [NitroUI app](https://nitro-ui.com/docs/installation).
 
 ```sh
-bunx nitro-storybook init     # .storybook/{main.ts,preview.tsx,index.tsx} + package scripts
+git clone https://github.com/dannyhw/storybook-nitroui.git
+cd storybook-nitroui
+bun install
+cd apps/example
+bun run storybook:ios        # or: bun run storybook:android
+```
+
+The first run builds the example app, which takes a minute or two. Later runs skip the build unless native
+code changed. The web Storybook is at the address the command prints (`--open` opens it). Ctrl+C stops it.
+
+## Add it to a NitroUI app
+
+The packages are not on npm yet. Until they are, link them from a clone of this repo (for example with
+`bun link`). Then, in the app:
+
+```sh
+bunx nitro-storybook init     # adds .storybook/{main.ts,preview.tsx,index.tsx} and package scripts
 bun run storybook:ios         # or storybook:android
 ```
 
+`init` prints the packages to install: `storybook` and `storybook-nitroui` as dev dependencies, plus
+`storybook-nitroui-controls`, `storybook-nitroui-containers` and `nitro-mmkv`. Those three have native code,
+so they must be direct dependencies of the app for NitroUI to link them. Storybook stays out of release
+builds: only the dev-only `.storybook/index.tsx` entry imports it.
+
+See [packages/storybook-nitroui](packages/storybook-nitroui/README.md) for writing stories, framework
+options, the device API, MCP and the test runner.
+
+## The `nitro-storybook` command
+
 `nitro-storybook ios|android` does everything in one go:
-1. Picks a device: the one used last, a running simulator or emulator, a USB phone, or boots one.
-2. Starts `storybook dev`, or reuses this project's running one.
-3. Builds and installs the app, only when native code changed.
-4. Forwards the ports on Android (`adb reverse`).
-5. Opens the app on Storybook and waits until the device has connected.
 
-The web Storybook is at the printed URL. Ctrl+C stops what the command started. Running
-`nitro-storybook android` while the iOS one runs reuses the same Storybook.
+1. **Picks a device.** That is the one used last, a running simulator or emulator, or a USB phone. If none
+   is running, it boots one.
+2. **Starts Storybook.** It runs `storybook dev`, or reuses this project's running one.
+3. **Builds the app if needed.** It builds and installs only when native code changed.
+4. **Forwards ports on Android** with `adb reverse`, and restores them if the emulator reconnects.
+5. **Opens Storybook on the device.** It launches the app pointed at Storybook and waits until the device
+   connects.
 
-Nothing needs configuring; everything can be overridden. Run `nitro-storybook --help` for the full list.
+Running `nitro-storybook android` while `nitro-storybook ios` runs reuses the same Storybook. Ctrl+C stops
+what the command started.
+
+Nothing needs configuring; everything can be overridden (`nitro-storybook --help` lists it all):
 
 | Flag | What it does |
 |---|---|
 | `--device <name, id or kind>` | Choose the device. `nitro-storybook devices` lists them |
-| `--story <id>` | Open a story |
+| `--story <id>` | Open a story. A unique part of an id is enough |
 | `--port`, `--device-port` | Storybook (web) and device dev server ports. Default: 6006 and 8082, or the next free ones |
 | `--host <host or lan>` | The address devices use to reach this computer. Default: `localhost`, or the network address for an iPhone |
 | `--rebuild`, `--no-build` | Always build, or never build |
-| `--team <id>` | Signing team for an iPhone or iPad |
+| `--team <id>` | Apple signing team for a physical iPhone or iPad |
 | `--url <url>`, `--new` | Use a given Storybook, or start a new one |
 | `--detach` | Return once the device is ready and leave Storybook running. `nitro-storybook stop` stops it |
 | `--json` | One JSON event per line on stdout, for scripts and agents |
+| `--verbose` | Show the native build output. By default it goes to `.nitro/storybook-nitroui/build-*.log` |
 | `-- <args>` | Passed on to `storybook dev` |
 
-`main.ts` can set defaults instead: `framework.options.devServer: { host, port }`. The
-`STORYBOOK_NITROUI_HOST`, `STORYBOOK_NITROUI_PORT` and `STORYBOOK_NITROUI_STORY` environment variables do the same.
+`main.ts` can set defaults instead with `framework.options.devServer: { host, port }`. So can the
+`STORYBOOK_NITROUI_HOST`, `STORYBOOK_NITROUI_PORT` and `STORYBOOK_NITROUI_STORY` environment variables.
 
 Other commands:
-- `nitro-storybook status` / `stop`: this project's running Storybooks.
+- `nitro-storybook status` and `stop`: this project's running Storybooks.
 - `nitro-storybook test`: stories as on-device tests.
-- `nitro-storybook serve`: a static `storybook build`.
+- `nitro-storybook serve`: a static `storybook build`, served to devices.
 
-## Research
-- `research/00-summary.md` — findings and proposed design (start here)
-- `research/01-core-storybook.md` … `04-ux-perf-prior-art.md` — detailed reports
-- `research/rn-context/` — earlier React Native–focused reports (context only)
+## Repository
+
+| Path | What |
+| --- | --- |
+| [`packages/storybook-nitroui`](packages/storybook-nitroui) | The framework, which includes: <ul><li>the preset, builder and renderer;</li><li>the device runtime and manager UI;</li><li>the relay, MCP, the test runner;</li><li>the `nitro-storybook` CLI.</li></ul> |
+| [`packages/storybook-nitroui-controls`](packages/storybook-nitroui-controls) | Native control views for iOS and Android: switch, slider, stepper, segmented control, menus, date, color and file |
+| [`packages/storybook-nitroui-containers`](packages/storybook-nitroui-containers) | A native non-modal bottom sheet, the preview container that sets the device environment for the story, and a vector icon view |
+| [`apps/example`](apps/example) | A NitroUI app with stories for every control type |
+| [`docs`](docs) | [Architecture](docs/ARCHITECTURE.md) ([with diagrams](docs/architecture/index.html)), [performance](docs/perf.md) |
+| [`research`](research) | Design-phase notes on Storybook core, NitroUI and prior art |
+
+## Limitations
+
+- **No play functions or interaction tests.** NitroUI has no API yet to query views or simulate input.
+- **Device environment only reaches native widgets.** NitroUI's own `Text` and `View` don't follow the
+  per-story light or dark mode, layout direction or text size. Stories read `usePreviewEnvironment()`
+  instead.
+- **Screenshots only on simulators and emulators.** They use `simctl` and `adb`, so the mirror canvas, MCP
+  screenshots and screenshot tests don't work on physical devices.
+- **No deep links into a story.**
+- **Native code in release apps.** The native packages are linked into release builds, although no Storybook
+  JavaScript is.
+
+Several of these wait on NitroUI features. Each workaround is marked with a `// TODO:` in the source and
+listed in the [framework README](packages/storybook-nitroui/README.md#nitroui-workarounds).
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## License
+
+[MIT](LICENSE)

@@ -1,8 +1,8 @@
 /**
- * `storybook-nitroui test`: renders stories on a simulator or emulator through a running
+ * `nitro-storybook test`: renders stories on a simulator or emulator through a running
  * `storybook dev` and exits non-zero when one fails. Results also show in the web sidebar.
  *
- *   storybook-nitroui test [--url http://localhost:6006] [--stories id,title*] [--tags test]
+ *   nitro-storybook test [--url http://localhost:6006] [--stories id,title*] [--tags test]
  *     [--device <id|key|label|ios|android>] [--screenshots] [--update] [--junit report.xml]
  *     [--start] [--launch ios|android --bundle-id <id> [--udid <udid|booted>] [--serial <adb serial>]]
  */
@@ -11,11 +11,12 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { API_PATH } from '../remote/protocol.ts'
+import { runningServers } from '../launch/state.ts'
 import type { StoryTestResult, TestRunSummary } from './run.ts'
 
-const USAGE = `Usage: storybook-nitroui test [options]
+const USAGE = `Usage: nitro-storybook test [options]
 
-  --url <url>            Storybook dev server (default http://localhost:6006)
+  --url <url>            Storybook dev server (default: this project's running one, else http://localhost:6006)
   --stories <list>       Story ids, id prefixes, titles or globs, comma separated (default: stories tagged "test")
   --tags <list>          Only stories with these tags
   --device <selector>    Device id, key (ios:<udid>), label or platform (default: most recent)
@@ -37,7 +38,7 @@ export async function main(argv: string[]) {
     args: argv,
     allowPositionals: false,
     options: {
-      url: { type: 'string', default: 'http://localhost:6006' },
+      url: { type: 'string' },
       stories: { type: 'string', multiple: true },
       tags: { type: 'string', multiple: true },
       device: { type: 'string' },
@@ -60,7 +61,8 @@ export async function main(argv: string[]) {
     return 0
   }
   const list = (items: string[] | undefined) => items?.flatMap((item) => item.split(',')).map((item) => item.trim()).filter(Boolean)
-  const base = new URL(values.url)
+  const running = runningServers(process.cwd())[0]
+  const base = new URL(values.url ?? (running === undefined ? 'http://localhost:6006' : `http://localhost:${running.storybookPort}`))
   const api = (path: string) => new URL(`${API_PATH}${path}`, base).href
   const wait = Number(values.wait)
   let storybook: ChildProcess | undefined
@@ -113,7 +115,7 @@ export async function main(argv: string[]) {
     }
     return summary.failed > 0 || summary.results.length === 0 ? 1 : 0
   } catch (error) {
-    console.error(`storybook-nitroui test: ${error instanceof Error ? error.message : String(error)}`)
+    console.error(`nitro-storybook test: ${error instanceof Error ? error.message : String(error)}`)
     return 2
   } finally {
     storybook?.kill('SIGTERM')

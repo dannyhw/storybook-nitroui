@@ -26,7 +26,7 @@ const record = v.record(v.string(), v.unknown())
 function describeRender(result: RenderResult, label: string) {
   const lines = [`Story \`${result.storyId}\` on ${label}: **${result.status}** in ${result.durationMs} ms.`]
   for (const error of result.errors) lines.push(`- ${error.message}`)
-  if (!result.canvasVisible) lines.push('The canvas is not on screen on the device (the native UI may show the story list).')
+  if (!result.canvasVisible) lines.push('The canvas is not on screen on the device (a sheet may cover it, or a custom manager hides it).')
   return lines.join('\n')
 }
 

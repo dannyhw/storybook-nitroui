@@ -21,7 +21,7 @@ export interface FrameworkOptions {
     /** Port of the Bun dev server. Default 8082, or the next free port. Env: `STORYBOOK_NITROUI_PORT`. */
     port?: number
   }
-  /** Story opened at launch. Defaults to the story list. Env: `STORYBOOK_NITROUI_STORY`. */
+  /** Story opened at launch. Defaults to the last story opened. Env: `STORYBOOK_NITROUI_STORY`. */
   initialStoryId?: string
   /**
    * Load each story file only when it is selected (default). `false` imports every story file at
@@ -49,7 +49,8 @@ export const ENV = {
 export async function getFrameworkOptions(options: Options): Promise<FrameworkOptions> {
   const framework = await options.presets.apply<{ name: string; options?: FrameworkOptions } | string>('framework')
   const configured = typeof framework === 'string' ? {} : framework?.options ?? {}
-  const env = process.env
+  // Through unknown: NitroUI apps type `process.env` for their bundle, not for Node.
+  const env = process.env as unknown as Record<string, string | undefined>
   const port = env[ENV.port] === undefined || env[ENV.port] === '' ? configured.devServer?.port : Number(env[ENV.port])
   if (port !== undefined && !(Number.isInteger(port) && port > 0 && port < 65536)) {
     throw new Error(`storybook-nitroui: the device dev server port must be 1-65535, not ${String(port)}`)

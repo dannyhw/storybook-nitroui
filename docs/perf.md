@@ -30,7 +30,7 @@ SB_PERF=1 SB_EAGER=1 SB_INITIAL_STORY=perf-group-00-tile-000--default bun run st
 | Lazy, 500 files (dev server) | 2095 to 2342 ms | 622 to 771 ms | 335 to 448 ms | 1 of 503 |
 | Eager, 500 files (dev server) | 2449 to 2564 ms | 839 to 954 ms | 499 to 566 ms | 500 of 503 |
 | Baseline, 3 example files (dev server) | 1893 to 2410 ms | 489 to 753 ms | n/a | n/a |
-| Static build, 500 files (`storybook-nitroui serve`) | 1822 to 2044 ms | 351 to 442 ms | 279 to 354 ms | 1 of 503 |
+| Static build, 500 files (`nitro-storybook serve`) | 1822 to 2044 ms | 351 to 442 ms | 279 to 354 ms | 1 of 503 |
 
 Bundles and node side:
 

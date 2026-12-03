@@ -1,6 +1,6 @@
 /**
  * Static flow: bundles the Storybook entry for each platform into one script per platform, the
- * same shape the NitroUI launcher loads from a dev server. `storybook-nitroui serve` serves them
+ * same shape the NitroUI launcher loads from a dev server. `nitro-storybook serve` serves them
  * without Node, Storybook or a bundler running.
  */
 import { mkdir, writeFile } from 'node:fs/promises'

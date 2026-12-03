@@ -3,8 +3,8 @@ import type { Meta, StoryObj } from 'storybook-nitroui'
 import { Badge } from './Badge'
 
 /**
- * Deliberately failing stories that show what `storybook-nitroui test` reports. They are tagged
- * `!test` so a default run stays green; run them with `storybook-nitroui test --tags failing-demo`.
+ * Deliberately failing stories that show what `nitro-storybook test` reports. They are tagged
+ * `!test` so a default run stays green; run them with `nitro-storybook test --tags failing-demo`.
  */
 const meta = {
   title: 'Examples/Test runner',

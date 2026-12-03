@@ -249,7 +249,7 @@ export class DeviceRemote {
       const storyId = this.currentStoryId()
       if (storyId !== undefined) void this.settle(storyId, 'errored')
     })
-    // Without an id it only means nothing is selected yet (the story list is showing).
+    // Without an id it only means nothing is selected yet (no story has been opened).
     channel.on(STORY_MISSING, (storyId?: string) => {
       if (storyId !== undefined) void this.settle(storyId, 'missing')
     })

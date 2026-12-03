@@ -1,8 +1,19 @@
 {
   "name": "storybook-nitroui-monorepo",
   "private": true,
-  "workspaces": ["packages/*", "apps/*"],
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "typecheck": "bun run --filter '*' typecheck"
+  },
   "devDependencies": {
     "typescript": "7.0.2"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/dannyhw/storybook-nitroui.git"
   }
 }

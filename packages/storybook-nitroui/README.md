@@ -9,10 +9,17 @@ Pinned to `storybook@11.0.1` and NitroUI `0.3.0`.
 
 ## Setup
 
+`nitro-storybook init` writes the three `.storybook` files below and adds the package scripts. The
+packages:
+
 ```sh
+bun add storybook-nitroui-controls storybook-nitroui-containers nitro-mmkv
 bun add -d storybook@11.0.1 storybook-nitroui \
   typescript@npm:@typescript/typescript6@^6.0.2 @typescript/native@npm:typescript@7.0.2
 ```
+
+The first three contain native views, so they must be direct dependencies of the app for `nitro-ui prepare`
+to link them. Rebuild the app after adding them.
 
 TypeScript 7 has no compiler API, and docgen needs one. The alias installs TypeScript 6 as `typescript`
 for docgen and keeps TypeScript 7 available as `@typescript/native`.
@@ -55,17 +62,22 @@ export const Primary: StoryObj<typeof meta> = { args: { variant: 'primary' } }
 ## Running
 
 ```sh
-bun run storybook          # storybook dev --port 6006 --ci
+bunx nitro-storybook ios       # or android
 ```
 
-This starts Storybook on 6006 and the NitroUI dev server on 8082 (`nitro-ui start` keeps 8081). Launch the
-installed Debug app against it:
+This picks a device, starts `storybook dev` (or reuses this project's running one), builds and installs the
+app when native code changed, forwards ports on Android, and opens the app on Storybook. The
+[root README](../../README.md#the-nitro-storybook-command) lists the flags; `nitro-storybook --help` has
+them all, and `--json` prints machine-readable events.
 
-- iOS simulator: launch argument `-NitroUIDevServerURL http://localhost:8082`
-  (for example `xcrun simctl launch <udid> com.example.example -NitroUIDevServerURL http://localhost:8082`).
-- Android: `adb reverse tcp:8082 tcp:8082`, then start the activity with
-  `--es NitroUIDevServerURL http://localhost:8082`.
-- On macOS the server also advertises itself over Bonjour (`_nitroui._tcp`) as "<project> Storybook".
+Without the launcher, `storybook dev` starts Storybook on 6006 and the device dev server on 8082 (or the
+next free port; `nitro-ui start` keeps 8081). Launch the installed Debug app against it:
+
+- iOS simulator: launch argument `-NitroUIDevServerURL http://localhost:8082`.
+- Android: `adb reverse tcp:8082 tcp:8082` and `adb reverse tcp:6006 tcp:6006`, then start the activity
+  with `--es NitroUIDevServerURL http://localhost:8082`.
+- On macOS the server also advertises itself over Bonjour (`_nitroui._tcp`) as "<project> Storybook", so it
+  shows in the NitroUI dev launcher's server list.
 
 Adding, renaming or deleting a story file regenerates the index and hot-updates the device. Editing a
 story or component goes through React Refresh, and editing `preview.tsx` swaps the project annotations.
@@ -73,8 +85,8 @@ story or component goes through React Refresh, and editing `preview.tsx` swaps t
 Static flow:
 
 ```sh
-bun run build-storybook                        # storybook build: index.json, docgen, nitroui/storybook.{ios,android}.js
-storybook-nitroui serve storybook-static       # serves the prebuilt bundle on 8083, same launch arguments
+bun run build-storybook                      # storybook build: index.json, docgen, nitroui/storybook.{ios,android}.js
+nitro-storybook serve storybook-static       # serves the prebuilt bundle on 8083; launch the app against it
 ```
 
 The static bundle is minified, has no HMR runtime and needs no Storybook server.
@@ -84,8 +96,9 @@ The static bundle is minified, has no HMR runtime and needs no Storybook server.
 | Option | Default | |
 | --- | --- | --- |
 | `entry` | `.storybook/index.tsx` | Dev-only entry the server bundles. |
-| `port` | `8082` | Bun dev server port. |
-| `initialStoryId` | none | Story opened at launch, over the story list. |
+| `devServer.host` | `localhost`, or the network address for an iPhone | Address devices use to reach the device dev server. `'lan'` always uses the network address. Env: `STORYBOOK_NITROUI_HOST`. |
+| `devServer.port` | `8082`, or the next free port | Bun dev server port. Env: `STORYBOOK_NITROUI_PORT`. |
+| `initialStoryId` | the last story | Story opened at launch. Env: `STORYBOOK_NITROUI_STORY`. |
 | `lazyStories` | `true` | Evaluate a story file only when it is selected. `false` imports all of them at startup. |
 | `reactCompiler` | from `app.json` | Run the React Compiler on app code. |
 
@@ -118,7 +131,7 @@ browser Storybook. The device stays the source of truth:
   it serialises nothing.
 - **Reconnects.** Both the app and the proxy reconnect with backoff. On reconnect, the proxy re-sends the
   manager's story and the app re-sends its state.
-- **Android.** Also forward the Storybook port: `adb reverse tcp:6006 tcp:6006`.
+- **Android.** The Storybook port needs forwarding too; `nitro-storybook android` forwards both.
 
 ## Rendered signal and screenshots
 
@@ -143,11 +156,8 @@ HTTP API (no browser Origin needed):
 
 ## MCP
 
-`storybook dev` serves an MCP endpoint at `http://localhost:6006/storybook-nitroui/mcp` (streamable HTTP):
-
-```sh
-claude mcp add --transport http storybook-nitroui http://localhost:6006/storybook-nitroui/mcp
-```
+`storybook dev` serves an MCP endpoint at `http://localhost:6006/storybook-nitroui/mcp`. Add it to your MCP
+client as a streamable HTTP server.
 
 Tools:
 
@@ -171,18 +181,20 @@ tool list, so the device tools live on their own endpoint.
 
 ## Stories as tests
 
-`storybook-nitroui test` renders each story on a simulator or emulator through a running `storybook dev`. A story
+`nitro-storybook test` renders each story on a simulator or emulator through a running `storybook dev`. A story
 fails on a render error, an exception or an uncaught error, or when its screenshot differs from the baseline.
 Results stream to the terminal and show in the web sidebar and the Testing widget. The widget's **Run** button
 starts the same run.
 
 ```sh
-storybook-nitroui test --url http://localhost:6006                  # stories tagged `test` (the default tag)
-storybook-nitroui test --stories 'components-button*' --tags beta   # filter by id/title glob and tags
-storybook-nitroui test --screenshots                                 # compare with .storybook/screenshots/<platform>/<id>.png
-storybook-nitroui test --update                                      # write the baselines
-# CI: start Storybook, launch the app on a simulator, write JUnit, exit 1 on failure
-storybook-nitroui test --start --launch ios --udid booted --bundle-id com.example.example --junit reports/stories.xml
+nitro-storybook test                                               # stories tagged `test` (the default tag)
+nitro-storybook test --stories 'components-button*' --tags beta   # filter by id/title glob and tags
+nitro-storybook test --screenshots                                 # compare with .storybook/screenshots/<platform>/<id>.png
+nitro-storybook test --update                                      # write the baselines
+# CI: start Storybook and the app, run the tests with a JUnit report, then stop
+nitro-storybook ios --detach
+nitro-storybook test --junit reports/stories.xml
+nitro-storybook stop
 ```
 
 - **Baselines.** A mismatch writes `__failures__/<id>.png` and `<id>.diff.png` next to the baseline. The

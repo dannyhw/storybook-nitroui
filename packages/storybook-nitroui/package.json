@@ -4,6 +4,24 @@
   "description": "Storybook framework for NitroUI apps: on-device preview and manager, Node-side indexing and docgen.",
   "type": "module",
   "license": "MIT",
+  "author": "Daniel Williams",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/dannyhw/storybook-nitroui.git",
+    "directory": "packages/storybook-nitroui"
+  },
+  "homepage": "https://github.com/dannyhw/storybook-nitroui#readme",
+  "bugs": {
+    "url": "https://github.com/dannyhw/storybook-nitroui/issues"
+  },
+  "keywords": [
+    "storybook",
+    "storybook-framework",
+    "nitro-ui",
+    "nitroui",
+    "ios",
+    "android"
+  ],
   "exports": {
     ".": {
       "types": "./src/index.ts",
@@ -26,6 +44,11 @@
     "nitro-storybook": "./src/cli.ts",
     "storybook-nitroui": "./src/cli.ts"
   },
+  "files": [
+    "src",
+    "scripts",
+    "README.md"
+  ],
   "scripts": {
     "typecheck": "tsc --noEmit"
   },

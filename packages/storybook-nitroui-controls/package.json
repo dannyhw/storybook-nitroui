@@ -4,6 +4,24 @@
   "description": "Native control views (switch, slider, stepper, segmented, menus, date, color, file) for NitroUI apps.",
   "type": "module",
   "license": "MIT",
+  "author": "Daniel Williams",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/dannyhw/storybook-nitroui.git",
+    "directory": "packages/storybook-nitroui-controls"
+  },
+  "homepage": "https://github.com/dannyhw/storybook-nitroui#readme",
+  "bugs": {
+    "url": "https://github.com/dannyhw/storybook-nitroui/issues"
+  },
+  "keywords": [
+    "nitro-ui",
+    "nitroui",
+    "native",
+    "controls",
+    "ios",
+    "android"
+  ],
   "exports": {
     ".": "./src/index.ts",
     "./demo": "./demo/ControlsDemo.tsx",

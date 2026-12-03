@@ -205,25 +205,26 @@ footer { margin-top: 56px; padding-top: 16px; border-top: 1px solid var(--border
   <label for="toc-toggle" class="toc-label">Contents</label>
   <ol class="toc-list">
     <li><a href="#big-picture">1. The big picture</a></li>
-    <li><a href="#dev-flow">2. <code>storybook dev</code>, start to first story</a></li>
+    <li><a href="#launcher">2. The launcher: <code>nitro-storybook</code></a></li>
+    <li><a href="#dev-flow">3. <code>storybook dev</code>, start to first story</a></li>
     <li class="sub"><a href="#preset">Preset and options</a></li>
     <li class="sub"><a href="#index">Index and docgen</a></li>
     <li class="sub"><a href="#builder">Builder and Bun server</a></li>
     <li class="sub"><a href="#virtual">Virtual modules</a></li>
     <li class="sub"><a href="#launch">Launch and boot</a></li>
     <li class="sub"><a href="#render">Lazy load and render</a></li>
-    <li><a href="#arg-edit">3. An arg edit's journey</a></li>
-    <li><a href="#ui-layer">4. The on-device UI layer</a></li>
-    <li><a href="#globals">5. Globals and environment</a></li>
-    <li><a href="#native">6. Native modules</a></li>
-    <li><a href="#remote">7. The web remote</a></li>
-    <li><a href="#mcp">8. MCP, rendered signal, screenshots</a></li>
-    <li><a href="#tests">9. Test runner</a></li>
-    <li><a href="#production">10. Production</a></li>
-    <li><a href="#perf">11. Performance</a></li>
-    <li><a href="#gaps">12. Workarounds and gaps</a></li>
-    <li><a href="#observations">13. Review notes</a></li>
-    <li><a href="#run">14. How to run it</a></li>
+    <li><a href="#arg-edit">4. An arg edit's journey</a></li>
+    <li><a href="#ui-layer">5. The on-device UI layer</a></li>
+    <li><a href="#globals">6. Globals and environment</a></li>
+    <li><a href="#native">7. Native modules</a></li>
+    <li><a href="#remote">8. The web remote</a></li>
+    <li><a href="#mcp">9. MCP, rendered signal, screenshots</a></li>
+    <li><a href="#tests">10. Test runner</a></li>
+    <li><a href="#production">11. Production</a></li>
+    <li><a href="#perf">12. Performance</a></li>
+    <li><a href="#gaps">13. Workarounds</a></li>
+    <li><a href="#limitations">14. Known issues and limitations</a></li>
+    <li><a href="#run">15. How to run it</a></li>
   </ol>
 </nav>
 
@@ -231,7 +232,7 @@ footer { margin-top: 56px; padding-top: 16px; border-top: 1px solid var(--border
 <header class="hero">
   <h1>How storybook-nitroui works</h1>
   <p>storybook-nitroui is a Storybook framework for apps built with NitroUI (<code>margelo/nitro-ui</code>): React that renders real UIKit and Android views from a single Hermes VM, not React Native. Stories are plain CSF. Storybook's Node side indexes them and computes argTypes; a Bun and Rolldown server bundles a dev-only entry; the app renders the story list, the canvas and the controls natively on the device.</p>
-  <p class="meta">Written from the code at commit <code>5909e38</code> on 2026-12-02. Pinned to <code>storybook@11.0.1</code> and NitroUI <code>0.3.0</code>. Paths are relative to the repository root; <code>core/</code> means <code>packages/storybook-nitroui/src/</code>.</p>
+  <p class="meta">Pinned to <code>storybook@11.0.1</code> and NitroUI <code>0.3.0</code>. Paths are relative to the repository root; <code>core/</code> means <code>packages/storybook-nitroui/src/</code>.</p>
   <ul class="chips" aria-label="Colour key used in the diagrams">
     <li class="c-node">Node: <code>storybook dev</code></li>
     <li class="c-bun">Bun: device bundle server</li>
@@ -243,7 +244,7 @@ footer { margin-top: 56px; padding-top: 16px; border-top: 1px solid var(--border
 
 <!-- ============================================================ 1 -->
 <h2 id="big-picture"><span class="num">1</span>The big picture</h2>
-<p>Three processes and one device cooperate. Storybook's own CLI runs on Node and keeps doing what it does for any React project: it reads <code>.storybook/main.ts</code>, indexes CSF files with <code>StoryIndexGenerator</code> and runs React docgen through the <code>core/docgen</code> service. The framework's <em>builder</em> replaces Vite or Webpack: instead of bundling an <code>iframe.html</code>, it writes a few generated modules to disk and spawns a Bun process that speaks NitroUI's dev launcher protocol. The NitroUI app, launched against that server, evaluates one bundle in Hermes and runs Storybook core's DOM-free preview in-process, next to a native manager UI.</p>
+<p>Three processes and one device cooperate. Storybook's own CLI runs on Node and keeps doing what it does for any React project: it reads <code>.storybook/main.ts</code>, indexes CSF files with <code>StoryIndexGenerator</code> and runs React docgen through the <code>core/docgen</code> service. The framework's <em>builder</em> replaces Vite or Webpack: instead of bundling an <code>iframe.html</code>, it writes a few generated modules to disk and spawns a Bun process that speaks NitroUI's dev launcher protocol. The NitroUI app, launched against that server, evaluates one bundle in Hermes and runs Storybook core's DOM-free preview in-process, next to a native manager UI. The <code>nitro-storybook</code> launcher (section 2) usually starts all of this with one command, but each piece also runs on its own.</p>
 
 <figure class="diagram" id="fig-architecture">
 <p class="scroll-hint">Scroll the diagram sideways on narrow screens.</p>
@@ -294,7 +295,7 @@ footer { margin-top: 56px; padding-top: 16px; border-top: 1px solid var(--border
   <rect class="box-agent" x="400" y="456" width="210" height="164" rx="10"/>
   <text class="t-title" x="414" y="478">Agents and CI</text>
   <rect class="inner" x="414" y="490" width="182" height="40" rx="6"/><text class="t-label" x="424" y="514">MCP client</text>
-  <rect class="inner" x="414" y="560" width="182" height="44" rx="6"/><text class="t-label" x="424" y="580">storybook-nitroui test</text><text class="t-small" x="424" y="596">HTTP API, NDJSON</text>
+  <rect class="inner" x="414" y="560" width="182" height="44" rx="6"/><text class="t-label" x="424" y="580">nitro-storybook test</text><text class="t-small" x="424" y="596">HTTP API, NDJSON</text>
 
   <!-- Device -->
   <rect class="frame" x="644" y="8" width="348" height="624" rx="12"/>
@@ -311,8 +312,8 @@ footer { margin-top: 56px; padding-top: 16px; border-top: 1px solid var(--border
   <rect class="inner" x="670" y="364" width="296" height="40" rx="6"/><text class="t-label" x="680" y="382">DeviceRemote</text><text class="t-small" x="680" y="398">remote/device.ts, RemoteTransport</text>
   <rect class="box-device" x="656" y="432" width="324" height="96" rx="10"/>
   <text class="t-title" x="670" y="454">Manager root: registerApp(Storybook)</text>
-  <text class="t-small" x="670" y="476">DefaultManager: split view, StoryTree,</text>
-  <text class="t-small" x="670" y="492">StoryCanvas, Inspector, ArgsPanel</text>
+  <text class="t-small" x="670" y="476">DefaultManager: PhoneLayout or DesktopLayout,</text>
+  <text class="t-small" x="670" y="492">Sidebar, StoryCanvas, Inspector, ArgsPanel</text>
   <text class="t-small" x="670" y="512">native controls and sheet (Nitro views)</text>
   <rect class="box-device" x="656" y="540" width="324" height="80" rx="10"/>
   <text class="t-title" x="670" y="562">Story root: CanvasRoot</text>
@@ -343,8 +344,8 @@ footer { margin-top: 56px; padding-top: 16px; border-top: 1px solid var(--border
 </svg>
 <figcaption>Node, Bun and the device. The story root and the manager root are two React roots in the same Hermes VM; they talk through the in-process channel, never over a socket.</figcaption>
 <ul class="legend">
-  <li><span class="b">1</span><span>HTTP <code>/client.js</code>, <code>/app.js?platform=</code> and websocket <code>/hmr</code> on port 8082 (NitroUI's launcher protocol).</span></li>
-  <li><span class="b">2</span><span><code>spawn bun dev-server.ts --root --entry --app-entry --generated --react-compiler --port</code>.</span></li>
+  <li><span class="b">1</span><span>HTTP <code>/client.js</code>, <code>/app.js?platform=</code> and websocket <code>/hmr</code> on port 8082 by default (NitroUI's launcher protocol).</span></li>
+  <li><span class="b">2</span><span><code>spawn bun dev-server.ts --root --entry --app-entry --generated --react-compiler --port [--host]</code>.</span></li>
   <li><span class="b">3</span><span><code>writeGenerated()</code> rewrites a module only when its text changed.</span></li>
   <li><span class="b">4</span><span>Rolldown watches the generated files; a rewrite becomes an HMR patch on the device.</span></li>
   <li><span class="b">5</span><span>Relay websocket, <code>?role=device&amp;token=</code>. Idle until something attaches.</span></li>
@@ -357,17 +358,44 @@ footer { margin-top: 56px; padding-top: 16px; border-top: 1px solid var(--border
 <div class="table-wrap"><table>
 <thead><tr><th>Where</th><th>What runs</th><th>Key files</th></tr></thead>
 <tbody>
+<tr><td>Bun (<code>nitro-storybook</code>, optional)</td><td>The launcher: picks a device, starts or reuses <code>storybook dev</code>, builds and installs the app when native code changed, launches it against the dev server and waits for it to connect. Also <code>devices</code>, <code>status</code>, <code>stop</code>, <code>init</code>, <code>test</code> and <code>serve</code>.</td><td><code>core/cli.ts</code>, <code>core/launch/*</code></td></tr>
 <tr><td>Node (<code>storybook dev</code>, port 6006)</td><td>Storybook CLI and presets, CSF indexing, docgen, the builder, the relay, the proxy <code>iframe.html</code>, the HTTP API, MCP, the device test runner and Storybook's status and test-provider stores.</td><td><code>core/preset.ts</code>, <code>core/renderer-preset.ts</code>, <code>core/builder/*</code>, <code>core/server/remote.ts</code>, <code>core/server/relay.ts</code>, <code>core/mcp/*</code>, <code>core/test-runner/run.ts</code></td></tr>
-<tr><td>Bun (port 8082)</td><td>A Rolldown dev engine per platform, bundling <code>.storybook/index.tsx</code> into one ESM script with React Refresh, plus asset and symbolication routes. Bonjour advert on macOS.</td><td><code>core/server/dev-server.ts</code>, <code>core/server/plugins.ts</code></td></tr>
+<tr><td>Bun (port 8082, or the next free one)</td><td>A Rolldown dev engine per platform, bundling <code>.storybook/index.tsx</code> into one ESM script with React Refresh, plus asset and symbolication routes. Bonjour advert on macOS.</td><td><code>core/server/dev-server.ts</code>, <code>core/server/plugins.ts</code></td></tr>
 <tr><td>Device (Hermes)</td><td>The dev launcher loads <code>client.js</code> then <code>app.js</code>. The bundle holds Storybook core's preview API, the story index, docgen argTypes, project annotations, the manager UI and every story file (each evaluated lazily).</td><td><code>core/device/*</code>, <code>core/renderer/*</code>, <code>core/remote/device.ts</code></td></tr>
-<tr><td>Native views</td><td>Nitro view modules linked into the app: native controls, a non-modal sheet and the preview container.</td><td><code>packages/storybook-nitroui-controls</code>, <code>packages/storybook-nitroui-containers</code></td></tr>
-<tr><td>Browser (optional)</td><td>Stock Storybook manager. Its preview iframe is a 150-line proxy page that forwards the channel to the device.</td><td><code>core/server/proxy-iframe.ts</code>, <code>core/manager/manager.tsx</code></td></tr>
+<tr><td>Native views</td><td>Nitro view modules linked into the app: native controls, a non-modal sheet, a vector icon and the preview container.</td><td><code>packages/storybook-nitroui-controls</code>, <code>packages/storybook-nitroui-containers</code></td></tr>
+<tr><td>Browser (optional)</td><td>Stock Storybook manager. Its preview iframe is a small proxy page that forwards the channel to the device.</td><td><code>core/server/proxy-iframe.ts</code>, <code>core/manager/manager.tsx</code></td></tr>
 </tbody></table></div>
 
 <p>The design rule throughout is <strong>reuse core, replace only the DOM</strong>. Indexing, docgen, CSF, <code>composeConfigs</code>, <code>PreviewWithSelection</code>, the args and globals stores, actions, <code>fn()</code> spies, <code>includeConditionalArg</code> and the status stores are Storybook's own code. The framework adds a renderer that targets NitroUI roots, a builder that targets Bun, a native manager and native widgets.</p>
 
 <!-- ============================================================ 2 -->
-<h2 id="dev-flow"><span class="num">2</span><code>storybook dev</code>, start to first story rendered</h2>
+<h2 id="launcher"><span class="num">2</span>The launcher: <code>nitro-storybook</code></h2>
+<p><code>nitro-storybook</code> is the bin of the <code>storybook-nitroui</code> package (<code>core/cli.ts</code>); <code>storybook-nitroui</code> is the same CLI under its old name. <code>nitro-storybook ios</code> or <code>nitro-storybook android</code> (<code>core/launch/run.ts</code>) goes from nothing to Storybook on a device:</p>
+<ol class="steps">
+  <li><strong>Pick a device</strong> (<code>launch/devices.ts</code>): <code>--device</code> (a name, UDID, adb serial or AVD, or <code>simulator</code>, <code>phone</code>, <code>emulator</code>), else the device used last, a running simulator or emulator, a USB phone, else it boots one. Simulators come from <code>simctl</code>, iPhones and iPads from <code>devicectl</code>, Android devices from <code>adb</code> and <code>emulator</code>.</li>
+  <li><strong>Start or reuse Storybook.</strong> The builder writes <code>.nitro/storybook-nitroui/server-&lt;port&gt;.json</code> for every running <code>storybook dev</code>; the launcher reuses this project's one if <code>/storybook-nitroui/api/info</code> answers (<code>--url</code> names one, <code>--new</code> skips reuse). Otherwise it starts <code>storybook dev --ci --no-open --exact-port</code> on 6006 or the next free port, passing <code>--host</code> and <code>--device-port</code> as <code>STORYBOOK_NITROUI_HOST</code> and <code>STORYBOOK_NITROUI_PORT</code>. For a phone on Wi-Fi, Storybook listens on <code>0.0.0.0</code>.</li>
+  <li><strong>Build and install only when needed</strong> (<code>launch/app.ts</code>, in parallel with step 2). A fingerprint covers the lockfile, <code>app.json</code>, <code>package.json</code> and the native sources of the app and its local or linked native packages. Simulators and Android build with <code>nitro-ui ios|android --build-only</code>; physical iPhones and iPads with <code>xcodebuild</code> (signing team from Xcode or <code>--team</code>). Installs use <code>simctl</code>, <code>devicectl</code> or <code>adb install</code>. <code>--rebuild</code> and <code>--no-build</code> override the check.</li>
+  <li><strong>Forward ports on Android.</strong> With a loopback host it runs <code>adb reverse</code> for the device dev server port and the Storybook port, checks them every 5 s and restores them when an emulator reconnects.</li>
+  <li><strong>Launch the app</strong> with <code>-NitroUIDevServerURL http://&lt;host&gt;:&lt;port&gt;/device/&lt;id&gt;</code> (<code>simctl launch</code>, <code>devicectl device process launch</code> or <code>am start --es</code>). The host is <code>localhost</code> for simulators, emulators and USB Android, and this computer's network address for a physical iPhone or <code>--host lan</code>.</li>
+  <li><strong>Wait for the device</strong> to connect to the relay (<code>/api/devices</code>), then open <code>--story</code> through <code>/api/render</code>.</li>
+</ol>
+<div class="table-wrap"><table>
+<thead><tr><th>Flag</th><th>Effect</th></tr></thead>
+<tbody>
+<tr><td><code>--device</code>, <code>--story</code></td><td>Choose the device; open a story (a unique part of an id is enough).</td></tr>
+<tr><td><code>--port</code>, <code>--device-port</code>, <code>--host</code></td><td>Storybook port, device dev server port, and the address devices use to reach this computer (<code>lan</code> for the network address).</td></tr>
+<tr><td><code>--url</code>, <code>--new</code></td><td>Use the Storybook at this URL and start nothing; or start a new one even if one runs.</td></tr>
+<tr><td><code>--rebuild</code>, <code>--no-build</code>, <code>--team</code></td><td>Always build; never build; Apple development team for physical devices.</td></tr>
+<tr><td><code>--detach</code>, <code>--open</code></td><td>Exit once the device is ready and leave Storybook running (log in <code>.nitro/storybook-nitroui/</code>); also open the web Storybook.</td></tr>
+<tr><td><code>--verbose</code>, <code>--timeout</code></td><td>Stream the native build output (default: <code>.nitro/storybook-nitroui/build-*.log</code>); how long to wait, default 300 s.</td></tr>
+<tr><td><code>--project</code>, <code>--config-dir</code></td><td>The app directory and the Storybook config directory.</td></tr>
+<tr><td><code>--json</code></td><td>One JSON event per line on stdout: <code>device</code>, <code>storybook</code>, <code>built</code>, <code>installed</code>, <code>launched</code>, <code>connected</code>, <code>ready</code>, <code>error</code>. Logs go to stderr.</td></tr>
+<tr><td><code>-- &lt;args&gt;</code></td><td>Passed to <code>storybook dev</code>.</td></tr>
+</tbody></table></div>
+<p>Ctrl+C stops what the command started; a reused Storybook keeps running. Other commands: <code>devices</code> (lists simulators, emulators and phones), <code>status</code> and <code>stop</code> (this project's running Storybooks), <code>init</code> (adds <code>.storybook/{main.ts,preview.tsx,index.tsx}</code> and package scripts), <code>test</code> (section 10) and <code>serve</code> (section 11). The launcher remembers the last device and the builds in <code>.nitro/storybook-nitroui/</code>.</p>
+
+<!-- ============================================================ 3 -->
+<h2 id="dev-flow"><span class="num">3</span><code>storybook dev</code>, start to first story rendered</h2>
 
 <figure class="diagram" id="fig-startup">
 <p class="scroll-hint">Scroll the diagram sideways on narrow screens.</p>
@@ -460,11 +488,13 @@ footer { margin-top: 56px; padding-top: 16px; border-top: 1px solid var(--border
 <thead><tr><th>Option</th><th>Default</th><th>Effect</th></tr></thead>
 <tbody>
 <tr><td><code>entry</code></td><td><code>.storybook/index.tsx</code></td><td>The dev-only entry Bun bundles instead of the app's <code>src/index.tsx</code>.</td></tr>
-<tr><td><code>port</code></td><td><code>8082</code></td><td>Bun server port (NitroUI's own <code>nitro-ui start</code> keeps 8081). A non-default port also gets its own generated folder, <code>.nitro/storybook-&lt;port&gt;</code>.</td></tr>
+<tr><td><code>devServer.port</code></td><td>8082, or the next free port</td><td>Bun server port (NitroUI's own <code>nitro-ui start</code> keeps 8081). A configured port must be free. A port other than 8082 also gets its own generated folder, <code>.nitro/storybook-&lt;port&gt;</code>.</td></tr>
+<tr><td><code>devServer.host</code></td><td>chosen per device</td><td>The address devices use to reach this computer. Unset: <code>localhost</code> for simulators and emulators, the network address for a phone on Wi-Fi. <code>'lan'</code> always uses the network address.</td></tr>
 <tr><td><code>initialStoryId</code></td><td>none</td><td>Opened at launch; wins over the restored session.</td></tr>
 <tr><td><code>lazyStories</code></td><td><code>true</code></td><td><code>false</code> generates static imports, only to measure what laziness saves.</td></tr>
 <tr><td><code>reactCompiler</code></td><td><code>app.json</code></td><td>Adds NitroUI's <code>reactCompiler()</code> Rolldown plugin.</td></tr>
 </tbody></table></div>
+<p><code>STORYBOOK_NITROUI_HOST</code>, <code>STORYBOOK_NITROUI_PORT</code> and <code>STORYBOOK_NITROUI_STORY</code> override <code>devServer.host</code>, <code>devServer.port</code> and <code>initialStoryId</code>; the launcher sets them from its flags.</p>
 
 <h3 id="index">StoryIndexGenerator, index.json and the docgen server</h3>
 <p>The builder gets core's generator with <code>options.presets.apply('storyIndexGenerator')</code> and calls <code>generator.getIndex()</code>. This is the same <code>index.json</code> the web manager loads; the device never parses CSF. <code>generator.onInvalidated()</code> fires when story files are added, renamed or deleted, and the builder regenerates through a serial promise chain.</p>
@@ -477,9 +507,11 @@ if (payload?.argTypes !== undefined) result[id] = payload.argTypes</code></pre>
 <h3 id="builder">The builder and NitroUI's Bun/Rolldown server</h3>
 <p>Storybook's CLI is Node; NitroUI's bundler and dev server need Bun. <code>builder/index.ts</code> exports the <code>Builder</code> contract (<code>getConfig</code>, <code>start</code>, <code>build</code>, <code>bail</code>):</p>
 <ol class="steps">
-  <li><code>start()</code> calls <code>startRemote()</code> first (relay, proxy page, API, MCP, test provider), so the relay token is known before codegen.</li>
+  <li><code>start()</code> picks the device dev server port: a configured one must be free, else it fails with a hint; unset, it takes the first free port from 8082.</li>
+  <li>It calls <code>startRemote()</code> (relay, proxy page, API, MCP, test provider) with that port and host, so the relay token is known before codegen.</li>
   <li><code>generate()</code> writes the five generated modules.</li>
-  <li>It spawns <code>bun core/server/dev-server.ts</code> (override the binary with <code>BUN_BINARY</code>) with the root, entry, app entry (from <code>app.json</code>, for asset resolution), generated directory, React Compiler flag and port. <code>bail()</code> and process exit kill it.</li>
+  <li>It spawns <code>bun core/server/dev-server.ts</code> (override the binary with <code>BUN_BINARY</code>) with the root, entry, app entry (from <code>app.json</code>, for asset resolution), generated directory, React Compiler flag, port and host.</li>
+  <li>It writes <code>.nitro/storybook-nitroui/server-&lt;Storybook port&gt;.json</code> (root, Storybook and Bun pids, both ports, device host, listen host), which the launcher uses to find and reuse it. <code>bail()</code>, process exit and SIGINT, SIGTERM or SIGHUP kill the Bun server and remove the file.</li>
 </ol>
 <p><code>dev-server.ts</code> re-implements <code>nitro-ui-bundler/src/dev.ts</code> because NitroUI's server has no plugin or route hook. Per platform it lazily creates a <code>rolldown/experimental</code> <code>dev()</code> engine with these plugins:</p>
 <pre><code>storybookVirtualModules(generated)   // virtual:storybook-nitroui/x -&gt; .nitro/storybook/x.js
@@ -505,10 +537,10 @@ refreshPlugin                         // copied from nitro-ui-bundler: not expor
 <p>Each self-accepting module ends with <code>if (import.meta.hot) import.meta.hot.accept((next) =&gt; globalThis.__STORYBOOK_NITROUI_HOT__?.(name, next))</code>. Editing a story or component file goes through React Refresh (<code>refreshPlugin</code>); editing <code>preview.tsx</code> swaps the project annotations without a reload.</p>
 
 <h3 id="launch">App launch and runtime boot</h3>
-<p>The app is an ordinary NitroUI Debug build. Its dev launcher (<code>nitro-ui-dev</code>, <code>Launcher.swift</code> and <code>Launcher.kt</code>) reads a server URL at launch and skips the server list:</p>
-<pre><code>xcrun simctl launch &lt;udid&gt; com.example.example -NitroUIDevServerURL http://localhost:8082
+<p>The app is an ordinary NitroUI Debug build. Its dev launcher (<code>nitro-ui-dev</code>, <code>Launcher.swift</code> and <code>Launcher.kt</code>) reads a server URL at launch and skips the server list. <code>nitro-storybook</code> passes it (section 2); without the launcher, the same arguments by hand:</p>
+<pre><code>xcrun simctl launch &lt;udid&gt; com.example.example -NitroUIDevServerURL http://localhost:8082/device/&lt;udid&gt;
 adb reverse tcp:8082 tcp:8082 &amp;&amp; adb reverse tcp:6006 tcp:6006
-adb shell am start -n &lt;activity&gt; --es NitroUIDevServerURL http://localhost:8082</code></pre>
+adb shell am start -n &lt;activity&gt; --es NitroUIDevServerURL http://localhost:8082/device/&lt;serial&gt;</code></pre>
 <p><code>DevBundleLoader</code> downloads <code>client.js</code> and <code>app.js</code> and evaluates them in one Hermes runtime. The entry <code>.storybook/index.tsx</code> is two lines: <code>registerApp(Storybook)</code>. Boot then goes:</p>
 <ol class="steps">
   <li><strong>Shims</strong> (<code>device/shims.ts</code>, imported first by <code>device/index.ts</code> and <code>runtime.ts</code>). Hermes in NitroUI lacks things Storybook's preview code touches: an object-valued <code>process.env</code> (NitroUI sets a string), <code>structuredClone</code> (plain-data clone; class instances pass by reference), <code>crypto.getRandomValues</code> and <code>randomUUID</code> (for nanoid), <code>Event</code>, <code>CustomEvent</code> and <code>EventTarget</code> (the <code>storybook/test</code> chai plugin creates one at import). It also bounds console formatting, because NitroUI's formatter <code>JSON.stringify</code>s whole objects and Storybook contexts ran Hermes out of memory.</li>
@@ -517,7 +549,7 @@ adb shell am start -n &lt;activity&gt; --es NitroUIDevServerURL http://localhost
   <li><strong><code>PreviewNitro</code></strong> (<code>device/PreviewNitro.ts</code>) is a subclass of core's <code>PreviewWithSelection&lt;NitroRenderer&gt;</code>, built with the importFn, project annotations, the memory selection store and a <code>NitroView</code>. Its overrides are small: <code>getStoryIndexFromServer()</code> returns the bundled index (it is a method because <code>initialize()</code> runs from the constructor), <code>setStoryIndex()</code> for HMR, <code>renderSelection()</code> serialised through a promise queue because core's is not re-entrant, and <code>teardownRender</code> that drops the render instead of reloading a page that does not exist.</li>
   <li><strong><code>NitroView</code></strong> implements core's preview <code>View</code> without a DOM. <code>prepareForStory()</code> returns the single <code>CanvasRoot</code>; <code>showMain</code>, <code>showPreparingStory</code>, <code>showErrorDisplay</code> and friends set a <code>Store&lt;CanvasStatus&gt;</code> (<code>idle | preparing | rendering | main | error</code>) that the manager's canvas overlay reads. Docs mode reports "Docs are not supported on device".</li>
 </ol>
-<p>The channel is in-process and synchronous (core's <code>Channel</code> with <code>async: false</code>): an emit calls every handler immediately and passes objects by reference. Nothing is serialised unless a remote attaches (section 7).</p>
+<p>The channel is in-process and synchronous (core's <code>Channel</code> with <code>async: false</code>): an emit calls every handler immediately and passes objects by reference. Nothing is serialised unless a remote attaches (section 8).</p>
 
 <h3 id="render">Lazy loading and renderToCanvas</h3>
 <p>Hermes cannot parse <code>import()</code>, and NitroUI's dev protocol is one script. The importer map therefore uses <code>require()</code>. Rolldown wraps a module reached only through <code>require()</code> in a lazy <code>__esmMin</code> initializer, so every story file is <em>in</em> the bundle, but its top level runs only when <code>importFn(path)</code> calls the loader. <code>createImportFn()</code> records each path in <code>loadedStoryFiles</code>; the first <code>STORY_RENDERED</code> logs how many ran.</p>
@@ -536,11 +568,11 @@ return async () =&gt; { await canvasElement.unmount() }</code></pre>
   <li><code>StoryCanvas</code> renders an absolutely positioned <code>View</code> and passes it, with the manager's own controller from <code>useRootContext()</code>, to <code>CanvasRoot.attach(view, controller)</code>.</li>
   <li><code>attach()</code> calls <code>renderRoot(&lt;CanvasHost root={this} /&gt;, canvasController(controller, view))</code>. <code>canvasController</code> is a <code>Proxy</code> of the real controller whose <code>view</code> property returns the canvas view, so safe areas and size-change listeners still work.</li>
   <li><code>CanvasHost</code> hands its <code>setState</code> to the root (<code>connect()</code>); later renders call that setter, optionally in a transition. <code>Committed</code> runs the render's <code>done</code> callback in a layout effect after the commit, which resolves the promise core is awaiting, which leads core to emit <code>STORY_RENDERED</code>.</li>
-  <li>Renders issued while no canvas is attached (a phone showing the story list) are queued and replayed on attach; re-attaching to a new view moves the current element and empties the old root.</li>
+  <li>Renders issued while no canvas is attached (before the manager mounts <code>StoryCanvas</code>, or with a custom manager that hides it) are queued and replayed on attach; re-attaching to a new view moves the current element and empties the old root.</li>
 </ul>
 
-<!-- ============================================================ 3 -->
-<h2 id="arg-edit"><span class="num">3</span>An arg edit's journey</h2>
+<!-- ============================================================ 4 -->
+<h2 id="arg-edit"><span class="num">4</span>An arg edit's journey</h2>
 <p>Toggling a boolean control is the path the design optimises hardest. Everything up to the story commit happens in one JS thread, through the in-process channel, with no serialisation.</p>
 
 <figure class="diagram" id="fig-argedit">
@@ -609,14 +641,14 @@ return async () =&gt; { await canvasElement.unmount() }</code></pre>
 <p class="scroll-hint">Scroll the diagram sideways on narrow screens.</p>
 <svg viewBox="0 0 1000 330" role="img" aria-labelledby="rt-title rt-desc">
   <title id="rt-title">Two React roots</title>
-  <desc id="rt-desc">The manager root contains DefaultManager, the story screen, the story canvas host view, the inspector, the args panel and arg rows. Only the edited arg row re-renders. The story root contains CanvasHost, Committed, ErrorBoundary, the environment frame, decorators and the story, all of which re-render.</desc>
+  <desc id="rt-desc">The manager root contains DefaultManager, the phone or desktop layout, the story canvas host view, the inspector, the args panel and arg rows. Only the edited arg row re-renders. The story root contains CanvasHost, Committed, ErrorBoundary, the environment frame, decorators and the story, all of which re-render.</desc>
   <defs>
     <marker id="a4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="marker" d="M0,0 L10,5 L0,10 z"/></marker>
   </defs>
   <rect class="frame" x="10" y="10" width="480" height="310" rx="12"/>
   <text class="t-title" x="24" y="34">Manager root (registerApp)</text>
   <rect class="box-device" x="30" y="50" width="220" height="32" rx="6"/><text class="t-label" x="42" y="71">DefaultManager</text>
-  <rect class="box-device" x="60" y="92" width="220" height="32" rx="6"/><text class="t-label" x="72" y="113">StoryScreen (constant route id)</text>
+  <rect class="box-device" x="60" y="92" width="220" height="32" rx="6"/><text class="t-label" x="72" y="113">PhoneLayout or DesktopLayout</text>
   <rect class="box-device" x="90" y="134" width="270" height="32" rx="6"/><text class="t-label" x="102" y="155">StoryCanvas: host View, status overlay</text>
   <rect class="box-device" x="60" y="176" width="220" height="32" rx="6"/><text class="t-label" x="72" y="197">Inspector (tabs)</text>
   <rect class="box-device" x="90" y="218" width="270" height="32" rx="6"/><text class="t-label" x="102" y="239">ArgsPanel: visible row keys only</text>
@@ -640,26 +672,30 @@ return async () =&gt; { await canvasElement.unmount() }</code></pre>
 <ul>
   <li><strong>Separate roots.</strong> The story's React tree is not a child of the manager's tree, so a story re-render cannot propagate upwards, and the manager never passes args down as props.</li>
   <li><strong>Narrow subscriptions.</strong> <code>ArgsPanel</code> subscribes to <code>visibleRowKey()</code> (the names of visible rows joined with <code>\u0000</code>, which only changes when a conditional <code>if</code> flips) and to a <code>modified</code> boolean, never to values. Each <code>ArgRow</code> is <code>memo</code>ised and selects <code>state.stories[storyId]?.args[name]</code> and its initial value. <code>StoryCanvas</code> subscribes only to the canvas status.</li>
-  <li><strong>Stable routes.</strong> The story screen has a constant <code>getId</code>, so switching stories never remounts the canvas.</li>
+  <li><strong>Stable canvas.</strong> Both layouts render one <code>StoryCanvas</code>, full screen under the chrome, so switching stories or opening a sheet never remounts it.</li>
   <li><strong>Local echo.</strong> Text and colour controls keep keystrokes local and commit through <code>useDebouncedCommit</code> (120 ms for text). The range control shows the dragged value immediately and commits per step.</li>
   <li><strong>Measured.</strong> In dev builds, <code>useRenderCount(name)</code> counts chrome renders and <code>logRenderCountDelta()</code> logs <code>[storybook-nitroui] renders after N arg updates: ArgRow:verified +1</code> about 600 ms after a burst. <code>__STORYBOOK_NITROUI_RENDERS__()</code> returns the totals.</li>
 </ul>
 
-<!-- ============================================================ 4 -->
-<h2 id="ui-layer"><span class="num">4</span>The on-device UI layer</h2>
-<div class="callout warn">
-  <p><strong>In flux.</strong> The phone UI is being redesigned around native bottom sheets over a full-screen preview, with web Storybook styling and icons (work in progress in <code>core/device/ui/</code> and the containers package: <code>BottomSheet</code> gains <code>mediumFraction</code>, <code>panelColor</code> and <code>dismissOnDimTap</code>, and a <code>VectorIcon</code> view appears). This section describes the architecture, which the redesign keeps: roots, stores, hooks, the control registry and native views. Screen layout details will change.</p>
-</div>
+<!-- ============================================================ 5 -->
+<h2 id="ui-layer"><span class="num">5</span>The on-device UI layer</h2>
 <h3>Root component and replaceable manager</h3>
-<p><code>&lt;Storybook manager? controls? persist? /&gt;</code> (<code>device/ui/Storybook.tsx</code>) runs the one-time start, merges the <code>controls</code> prop over <code>nativeControls</code> into <code>ControlsContext</code>, and renders <code>manager</code> (default <code>DefaultManager</code>). A custom manager can be assembled from exported pieces: <code>StoryCanvas</code>, <code>StoryTree</code>, <code>ArgsPanel</code>, <code>ActionsPanel</code>, <code>GlobalsPanel</code>, <code>Inspector</code> and the hooks.</p>
-<p>At this commit <code>DefaultManager</code> uses <code>nitro-ui-navigation</code>'s split navigator: on tablets (iPad, Android 600 dp and up) the tree is the sidebar, the canvas the detail column and the <code>Inspector</code> the trailing column; on phones the split collapses to a stack (tree, then story) with the inspector inside the non-modal <code>BottomSheet</code>. A story selected from outside the native UI (web, MCP, tests) calls <code>navigation.showDetail('Story')</code> so the canvas attaches and renders.</p>
+<p><code>&lt;Storybook manager? controls? persist? /&gt;</code> (<code>device/ui/Storybook.tsx</code>) runs the one-time start, merges the <code>controls</code> prop over <code>nativeControls</code> into <code>ControlsContext</code>, and renders <code>manager</code> (default <code>DefaultManager</code>). A custom manager can be assembled from exported pieces: <code>StoryCanvas</code>, <code>Sidebar</code>, <code>StoryTree</code>, <code>PhoneLayout</code>, <code>DesktopLayout</code>, <code>ArgsPanel</code>, <code>ActionsPanel</code>, <code>GlobalsPanel</code>, <code>Inspector</code> (also exported as <code>AddonPanel</code>), <code>Icon</code>, <code>useTheme()</code> and the hooks.</p>
+<h3>Default manager</h3>
+<p><code>DefaultManager</code> (<code>device/ui/DefaultManager.tsx</code>) looks like web Storybook's manager, drawn with NitroUI views and native widgets. It uses web's light and dark theme tokens (<code>ui/theme.ts</code>, picked from <code>useColorScheme</code>) and the SVG paths of <code>@storybook/icons</code>, drawn natively by <code>VectorIcon</code>. It picks a layout by root width:</p>
+<ul>
+  <li><strong><code>PhoneLayout</code></strong> (narrower than 600 pt or dp): the story fills the screen and stays mounted. Web's mobile bottom bar holds the menu icon and the story name (both open the navigation sheet), fullscreen and the addons button. The navigation sheet shows web's sidebar (logo, search, tag filter, tree); the addons sheet shows the addon panel (Controls, Actions, Globals). Both are non-modal <code>BottomSheet</code>s with medium and large detents: at the medium detent the story stays visible and interactive above the sheet, and moves up by the height the sheet covers. Picking a story at the large detent lowers the sheet so the story shows. Fullscreen hides the bar.</li>
+  <li><strong><code>DesktopLayout</code></strong> (600 and up: tablets and landscape phones): web's desktop layout, with the sidebar on the left (260 pt), a toolbar above the story (name, fullscreen, panel toggle) and the addon panel at the bottom or on the right. The right panel is 400 pt wide; when it and a 360 pt canvas do not fit beside the sidebar (an 11-inch iPad in portrait), it shows at the bottom until there is room, and the saved position is kept.</li>
+</ul>
+<p>In both layouts the canvas view fills the screen under the chrome, and the chrome reports what it covers on each edge with <code>setCanvasInsets()</code>. The story root reads the insets in its environment frame (section 6), so a moving sheet re-renders neither the chrome nor the story.</p>
+<p><strong>Keyboard.</strong> NitroUI's <code>TextInput</code> has no return-key event, return key type or <code>keyboardDismissMode</code>. The sheets in <code>storybook-nitroui-containers</code> dismiss the keyboard natively for their own inputs: a tap or a drag anywhere else, Return in a single-line field, and dragging, collapsing or closing the sheet. While the keyboard is up, the addon panel's tab bar and the sidebar header show a "Done" button that calls <code>Keyboard.dismiss()</code>.</p>
 <h3>Stores</h3>
 <div class="table-wrap"><table>
 <thead><tr><th>Store</th><th>Holds</th><th>Fed by</th></tr></thead>
 <tbody>
 <tr><td><code>ManagerStore</code> (<code>device/ManagerStore.ts</code>)</td><td><code>{ index, storyId, stories[id]: { args, initialArgs, argTypes, parameters }, globals, globalTypes }</code></td><td><code>STORY_PREPARED</code>, <code>STORY_ARGS_UPDATED</code>, <code>CURRENT_STORY_WAS_SET</code>, <code>STORY_SPECIFIED</code>, <code>SET_GLOBALS</code>, <code>GLOBALS_UPDATED</code>; commands emit <code>SET_CURRENT_STORY</code>, <code>UPDATE_STORY_ARGS</code>, <code>RESET_STORY_ARGS</code>, <code>UPDATE_GLOBALS</code></td></tr>
 <tr><td><code>NitroView.status</code></td><td>Canvas state: idle, preparing, rendering, main, error</td><td>Core's preview calling the <code>View</code> methods</td></tr>
-<tr><td><code>canvasInsets</code> (<code>ui/preview/canvasInsets.ts</code>)</td><td>How much of the canvas the chrome covers (sheet height, floating split columns)</td><td><code>setCanvasBottomInset()</code>, <code>setCanvasHorizontalInsets()</code></td></tr>
+<tr><td><code>canvasInsets</code> (<code>ui/preview/canvasInsets.ts</code>)</td><td>How much of the canvas the chrome covers on each edge: status bar, bottom bar and sheets on phones; sidebar, toolbar and panel on tablets</td><td><code>setCanvasInsets()</code> (and <code>setCanvasBottomInset()</code>, <code>setCanvasHorizontalInsets()</code>)</td></tr>
 <tr><td><code>actionsStore</code></td><td>Action rows, identical consecutive calls folded with a count, limit 50</td><td><code>storybook/actions</code> <code>EVENT_ID</code> and <code>CLEAR_ID</code></td></tr>
 <tr><td><code>storyGlobalsStore</code> (<code>GlobalsPanel.tsx</code>)</td><td>Globals the story pins, shown locked</td><td><code>GLOBALS_UPDATED</code></td></tr>
 <tr><td><code>modifiedStories</code> (<code>session.ts</code>)</td><td>Stories with saved arg edits, for the tree's marker</td><td>Session saves</td></tr>
@@ -686,10 +722,10 @@ return async () =&gt; { await canvasElement.unmount() }</code></pre>
 <tr><td><code>multi-select</code>, <code>inline-check</code></td><td><code>MultiSelectControl</code>, <code>InlineCheckControl</code></td><td><code>MultiSelect</code> as menu / chips</td></tr>
 </tbody></table></div>
 <h3>Session</h3>
-<p><code>ui/session.ts</code> persists with <code>nitro-mmkv</code> (synchronous, so restoration happens before the first render): <code>lastStoryId</code>, <code>args:&lt;storyId&gt;</code> as a delta from initial args (with an <code>{ $sbnui: 'undefined' }</code> sentinel for removed keys), <code>globals</code> as a delta from initial globals, and <code>ui:*</code> keys for tab, sheet detent, tags and tree expansion. The startup story's args go through the selection specifier like web URL args; other stories get theirs replayed as an <code>UPDATE_STORY_ARGS</code> on their first <code>STORY_PREPARED</code>, filtered to known argTypes.</p>
+<p><code>ui/session.ts</code> persists with <code>nitro-mmkv</code> (synchronous, so restoration happens before the first render): <code>lastStoryId</code>, <code>args:&lt;storyId&gt;</code> as a delta from initial args (with an <code>{ $sbnui: 'undefined' }</code> sentinel for removed keys), <code>globals</code> as a delta from initial globals, and <code>ui:*</code> keys for the open tab, the open sheet and its detent, fullscreen, the desktop sidebar, panel and panel position, tags and tree expansion. The startup story's args go through the selection specifier like web URL args; other stories get theirs replayed as an <code>UPDATE_STORY_ARGS</code> on their first <code>STORY_PREPARED</code>, filtered to known argTypes.</p>
 
-<!-- ============================================================ 5 -->
-<h2 id="globals"><span class="num">5</span>Globals and the environment</h2>
+<!-- ============================================================ 6 -->
+<h2 id="globals"><span class="num">6</span>Globals and the environment</h2>
 <p>Globals use core unchanged: <code>UPDATE_GLOBALS</code> updates the <code>GlobalsStore</code>, re-renders the current story and emits <code>GLOBALS_UPDATED</code> with <code>userGlobals</code>, <code>storyGlobals</code>, <code>globals</code> and <code>initialGlobals</code>. The device adds built-in environment globals in <code>deviceAnnotations</code> (<code>ui/preview/annotations.tsx</code>), composed <em>before</em> the project's annotations so the project overrides every value:</p>
 <pre><code>export const deviceAnnotations = {
   parameters: { controls: { matchers: { color: /(background|color)$/i, date: /Date$/i } } },
@@ -713,8 +749,8 @@ return async () =&gt; { await canvasElement.unmount() }</code></pre>
 <p><strong>What NitroUI honours.</strong> UIKit controls that use dynamic system colours (including every widget in <code>storybook-nitroui-controls</code>) follow the colour scheme on iOS. NitroUI's own <code>Text</code> and <code>View</code> colours are fixed RGBA values, <code>Text</code> has fixed point sizes, and NitroUI layout always computes frames left to right, so they ignore scheme, Dynamic Type and RTL (upstream issues #895, #893, #945, #879). <code>useColorScheme()</code> reads the process-wide appearance. On Android a view's <code>Context</code> is fixed at creation with the activity context, so night mode, font scale and locale reach only native views that opt in through <code>PreviewEnvironment.configurationContext(view)</code>. Story code adapts through <code>usePreviewEnvironment()</code>, which returns the resolved <code>colorScheme</code>, <code>layoutDirection</code>, <code>contentSizeCategory</code>, <code>fontScale</code> and <code>locale</code>.</p>
 <p>A story can pin globals with CSF <code>globals</code> (the example's <code>ProfileCard</code> <code>DarkRTL</code> story pins dark, RTL and <code>ar-EG</code>); the Globals panel then shows those rows locked. Project <code>globalTypes</code> with a <code>toolbar</code> (the example's <code>density</code>) render as segmented controls or menus in the same panel.</p>
 
-<!-- ============================================================ 6 -->
-<h2 id="native"><span class="num">6</span>Native modules: controls and containers</h2>
+<!-- ============================================================ 7 -->
+<h2 id="native"><span class="num">7</span>Native modules: controls and containers</h2>
 <p>Both packages are NitroUI native module packages: a <code>nitro.json</code> (<code>environment: "bare"</code>, C++ namespace <code>sbcontrols</code> or <code>sbcontainers</code>), Nitro view specs in <code>src/specs/*.nitro.ts</code>, Swift in <code>ios/</code>, Kotlin in <code>android/src/main/java/com/margelo/nitro/&lt;ns&gt;/</code>, a <code>Package.swift</code> that owns the SwiftPM targets, and React components on top. <code>nitrogen</code> (run by <code>nitro-ui prepare</code> or <code>bun run specs</code>) generates <code>nitrogen/generated/</code>: C++ bridges, Swift and Kotlin spec base classes and the JS shims imported through the <code>#nitro/*</code> import map.</p>
 <h3>From spec to React component</h3>
 <pre><code>// src/specs/NativeSwitch.nitro.ts
@@ -743,13 +779,14 @@ const SwitchHost = registerView('StorybookSwitch', () =&gt; new NativeSwitch(), 
 </ul>
 <h3>Containers</h3>
 <ul>
-  <li><strong><code>NativePreviewContainer</code></strong>: <code>colorScheme</code>, <code>layoutDirection</code>, <code>contentSizeCategory</code> (iOS), <code>fontScale</code> (Android) and <code>locale</code>, applied as in section 5.</li>
-  <li><strong><code>NativeBottomSheet</code></strong>: a non-modal sheet that fills its parent and passes touches outside the panel through. iOS uses an embedded <code>BottomSheetView</code> (spring animations, rubber banding, velocity projection, keyboard tracking, <code>hitTest</code> pass-through, dimming only at the large detent). Android uses a Material 3 standard sheet (<code>CoordinatorLayout</code> and <code>BottomSheetBehavior</code>, no scrim). It reports <code>onCoveredHeightChange</code> (fed to <code>setCanvasBottomInset</code>) and <code>onContentSizeChange</code>, which the React wrapper uses to size the children. NitroUI's own sheets are modal navigation routes, and a presented <code>UISheetPresentationController</code> would take the window's single presentation slot from stories, hence the embedded view.</li>
+  <li><strong><code>NativePreviewContainer</code></strong>: <code>colorScheme</code>, <code>layoutDirection</code>, <code>contentSizeCategory</code> (iOS), <code>fontScale</code> (Android) and <code>locale</code>, applied as in section 6.</li>
+  <li><strong><code>NativeBottomSheet</code></strong>: a non-modal sheet that fills its parent and passes touches outside the panel through. iOS uses an embedded <code>BottomSheetView</code> (spring animations, rubber banding, velocity projection, keyboard tracking, <code>hitTest</code> pass-through, dimming only at the large detent). Android uses a Material 3 standard sheet (<code>CoordinatorLayout</code> and <code>BottomSheetBehavior</code>, no scrim). Props include <code>detents</code>, <code>mediumFraction</code>, <code>panelColor</code> and <code>dismissOnDimTap</code>. It lifts above the keyboard when one of its inputs has focus (on Android it removes Material's IME callback and switches the window to <code>adjustResize</code> meanwhile) and dismisses the keyboard natively (iOS: window-level tap and pan recognizers that never cancel other touches, <code>KeyboardDismissGestures.swift</code>; Android: the sheet layout watches touches in <code>dispatchTouchEvent</code>). It reports <code>onCoveredHeightChange</code> (keyboard included, fed to the canvas bottom inset) and <code>onContentSizeChange</code>, which the React wrapper uses to size the children. The wrapper mounts the sheet closed and opens it after its first layout. NitroUI's own sheets are modal navigation routes, and a presented <code>UISheetPresentationController</code> would take the window's single presentation slot from stories, hence the embedded view.</li>
+  <li><strong><code>NativeVectorIcon</code></strong>: draws SVG path data with <code>CAShapeLayer</code> on iOS and <code>Path</code> on Android. Paths are normalised to absolute M, L, C and Z commands in JavaScript; each path can carry its own colour, fill rule and clip.</li>
 </ul>
 <p>Install rule: NitroUI links only native modules that are direct <code>dependencies</code> of the app, so the example lists both packages under <code>dependencies</code>, then runs <code>nitro-ui prepare</code>.</p>
 
-<!-- ============================================================ 7 -->
-<h2 id="remote"><span class="num">7</span>The web remote</h2>
+<!-- ============================================================ 8 -->
+<h2 id="remote"><span class="num">8</span>The web remote</h2>
 <p>The web Storybook at <code>http://localhost:6006</code> keeps its stock manager. Its preview is not a rendered story but a proxy page, served by a route that <code>startRemote()</code> registers on Storybook's own router (<code>router.get('/iframe.html')</code>). The page bridges the manager's <code>postMessage</code> channel to a websocket on the relay; the relay forwards frames to the device unparsed.</p>
 
 <figure class="diagram" id="fig-relay">
@@ -806,7 +843,7 @@ const SwitchHost = registerView('StorybookSwitch', () =&gt; new NativeSwitch(), 
   <rect class="box-agent" x="750" y="330" width="230" height="140" rx="10"/>
   <text class="t-title" x="764" y="354">Agents and CI</text>
   <text class="t-label" x="764" y="380">MCP tools</text>
-  <text class="t-label" x="764" y="402">storybook-nitroui test</text>
+  <text class="t-label" x="764" y="402">nitro-storybook test</text>
   <text class="t-label" x="764" y="424">Testing widget "Run"</text>
   <text class="t-small" x="764" y="450">no Origin header needed</text>
 
@@ -843,7 +880,7 @@ const SwitchHost = registerView('StorybookSwitch', () =&gt; new NativeSwitch(), 
 <p><code>DeviceRemote</code> (<code>core/remote/device.ts</code>) opens a <code>nitro-networking</code> <code>WebSocket</code> to <code>ws://&lt;host of the dev server URL&gt;:&lt;Storybook port&gt;/storybook-nitroui/relay?role=device&amp;token=</code>, with port and token taken from the generated <code>config</code>. It pushes a <code>RemoteTransport</code> into the channel's private <code>transports</code> array. <code>send(event)</code> returns immediately unless <code>attached</code>, so with no remote the in-process channel pays one boolean check per event. Incoming channel frames are parsed with telejson and delivered through <code>channel.receive</code>, which fires local listeners without echoing back.</p>
 <h3>Sync both ways</h3>
 <ul>
-  <li><strong>Web to device.</strong> The proxy forwards everything from <code>window.parent</code>. A web <code>setCurrentStory</code> becomes <code>SET_CURRENT_STORY</code> on device; <code>DeviceRemote</code> remembers it as <code>remoteSelection</code>. Web Controls emit <code>UPDATE_STORY_ARGS</code>, which takes the section 3 path on device.</li>
+  <li><strong>Web to device.</strong> The proxy forwards everything from <code>window.parent</code>. A web <code>setCurrentStory</code> becomes <code>SET_CURRENT_STORY</code> on device; <code>DeviceRemote</code> remembers it as <code>remoteSelection</code>. Web Controls emit <code>UPDATE_STORY_ARGS</code>, which takes the section 4 path on device. The manager first loads its preview as <code>iframe.html?id=*</code>; the device resolves <code>'*'</code> as web's preview does, keeping its current story or picking the first one, and answers with <code>STORY_SPECIFIED</code> so the manager navigates to it.</li>
   <li><strong>Device to web.</strong> Every core event the device emits (<code>STORY_PREPARED</code>, <code>STORY_ARGS_UPDATED</code>, <code>GLOBALS_UPDATED</code>, <code>STORY_RENDERED</code>, actions) is forwarded while attached. When a story is picked natively, <code>CURRENT_STORY_WAS_SET</code> differs from <code>remoteSelection</code> and the device sends <code>SELECT_STORY</code> to the remote only, so the web manager navigates.</li>
   <li><strong>Binding and snapshot.</strong> When a proxy binds, the relay sends <code>attach</code> and <code>snapshot</code>. <code>sendSnapshot()</code> replays, to the remote only, <code>SET_GLOBALS</code>, <code>STORY_PREPARED</code> (from <code>storyStore.getStoryContext()</code>), <code>GLOBALS_UPDATED</code>, <code>CURRENT_STORY_WAS_SET</code>, <code>STORY_SPECIFIED</code> and, if the last render succeeded, <code>STORY_RENDERED</code>. The proxy then sends the manager's own story (<code>managerStory</code>) as <code>setCurrentStory</code> and flushes its outbox: the manager's selection wins, as in web Storybook.</li>
 </ul>
@@ -851,12 +888,12 @@ const SwitchHost = registerView('StorybookSwitch', () =&gt; new NativeSwitch(), 
 <ul>
   <li>Devices are named by the server URL path: <code>-NitroUIDevServerURL http://localhost:8082/device/&lt;UDID or adb serial&gt;</code>; the Bun server strips the prefix, the device's <code>key</code> becomes <code>&lt;platform&gt;:&lt;label&gt;</code>. An unnamed device's label is <code>&lt;platform&gt;-&lt;id&gt;</code>, with a random id kept in the app's MMKV storage (<code>remote/installId.ts</code>), so it is unique per simulator and stable across reloads. The proxy shows a device picker when two or more are connected and remembers the key in <code>localStorage</code>; <code>rebindProxies()</code> moves a proxy back to its preferred device when that device reconnects.</li>
   <li>The device retries with exponential backoff from 1 s to 10 s; the proxy from 500 ms to 5 s. A device reconnect gets a new <code>id</code> but keeps its <code>key</code>.</li>
-  <li><strong>Mirror canvas</strong> (proxy checkbox): on each <code>rendered</code>, if a mirroring proxy is bound and the canvas is visible, the relay captures and crops a screenshot and sends a versioned <code>/api/mirror/&lt;id&gt;.png</code> URL. Simulators and emulators only.</li>
+  <li><strong>Mirror canvas</strong> (proxy checkbox): on each <code>rendered</code>, if a mirroring proxy is bound and the canvas is visible, the relay captures and crops a screenshot and sends a versioned <code>/api/mirror/&lt;id&gt;.png</code> URL. Not on physical iPhones or iPads (section 9).</li>
   <li>Security: the token is random per <code>storybook dev</code> and embedded in the generated <code>config</code> and the proxy page. Upgrades and API routes from browsers must pass Storybook's <code>isValidHost</code> check on <code>Origin</code>, against DNS rebinding.</li>
 </ul>
 
-<!-- ============================================================ 8 -->
-<h2 id="mcp"><span class="num">8</span>MCP tools, the story-rendered signal and screenshots</h2>
+<!-- ============================================================ 9 -->
+<h2 id="mcp"><span class="num">9</span>MCP tools, the story-rendered signal and screenshots</h2>
 <h3>The rendered signal</h3>
 <p><code>STORY_RENDERED</code> fires after React commits, before NitroUI's native layout pass. Agents and tests need "the pixels are there", so <code>DeviceRemote.settle()</code> waits two <code>requestAnimationFrame</code>s, then emits <code>storybook-nitroui/story-rendered-natively</code> on the channel and sends <code>rendered</code> to the relay:</p>
 <pre><code>type RenderResult = {
@@ -866,7 +903,7 @@ const SwitchHost = registerView('StorybookSwitch', () =&gt; new NativeSwitch(), 
   durationMs: number
   frame?: Frame          // canvas rect in window points, from getFrameInWindow()
   window?: { width: number; height: number }
-  canvasVisible: boolean // false when the native UI shows the story list
+  canvasVisible: boolean // false when the canvas view is not attached
 }</code></pre>
 <p>Errors of one render share one result (<code>pendingSettle</code>) and are de-duplicated by message. During a render RPC, <code>captureUncaughtErrors()</code> wraps <code>setTimeout</code>, <code>setInterval</code> and <code>requestAnimationFrame</code> and enables Hermes' promise rejection tracker, so a throw after mount fails the story. The wrappers record and rethrow, so NitroUI's <code>GlobalErrorHandler</code> still reports the error, and the originals are restored when the RPC ends. Hermes cannot remove a rejection tracker, so it stays installed but records only during an RPC.</p>
 <h3>RPCs</h3>
@@ -882,13 +919,15 @@ const SwitchHost = registerView('StorybookSwitch', () =&gt; new NativeSwitch(), 
 <tr><td><code>nitroui-get-state</code></td><td>The <code>state</code> RPC.</td></tr>
 <tr><td><code>nitroui-screenshot</code></td><td>Render, capture, crop; saves under <code>.nitro/storybook/screenshots</code> and returns the PNG.</td></tr>
 <tr><td><code>nitroui-get-actions</code></td><td>Logged <code>fn()</code> and action calls since a sequence number.</td></tr>
-<tr><td><code>nitroui-run-tests</code></td><td>Section 9's run, with optional screenshot baselines.</td></tr>
+<tr><td><code>nitroui-run-tests</code></td><td>Section 10's run, with optional screenshot baselines.</td></tr>
 </tbody></table></div>
 <h3>Screenshots</h3>
-<p><code>core/server/screenshot.ts</code> captures the whole screen with <code>xcrun simctl io &lt;udid&gt; screenshot</code> or <code>adb -s &lt;serial&gt; exec-out screencap -p</code>, then <code>cropToFrame(png, frame, window)</code> computes the scale from the PNG width and crops with <code>pngjs</code>. The simulator is found from a UDID label, else from <code>ps</code> output matching the app's <code>-NitroUIDevServerURL</code>, else the only booted one. Physical devices are not supported, and anything drawn over the canvas (the sheet, an error toast) is included.</p>
+<p><code>core/server/screenshot.ts</code> captures the whole screen with <code>xcrun simctl io &lt;udid&gt; screenshot</code> or <code>adb -s &lt;serial&gt; exec-out screencap -p</code>, then <code>cropToFrame(png, frame, window)</code> computes the scale from the PNG width and crops with <code>pngjs</code>. The simulator is found from a UDID label, else from <code>ps</code> output matching the app's <code>-NitroUIDevServerURL</code>, else the only booted one. Android phones on <code>adb</code> work; physical iPhones and iPads are not supported. Anything drawn over the canvas (a sheet, an error toast) is included.</p>
+<h3>HTTP API</h3>
+<p><code>startRemote()</code> also serves <code>/storybook-nitroui/api/*</code> for the CLIs and scripts (no browser <code>Origin</code> needed): <code>info</code> (<code>version</code>, <code>root</code>, <code>pid</code>, <code>storybookPort</code>, <code>devServerPort</code>, <code>devServerHost</code>, <code>listenHost</code> and the connected devices), <code>devices</code>, <code>wait-for-device</code>, <code>render</code>, <code>screenshot</code>, <code>actions</code>, <code>test</code> (NDJSON) and <code>mirror/&lt;id&gt;.png</code>.</p>
 
-<!-- ============================================================ 9 -->
-<h2 id="tests"><span class="num">9</span>The test runner and Storybook's status stores</h2>
+<!-- ============================================================ 10 -->
+<h2 id="tests"><span class="num">10</span>The test runner and Storybook's status stores</h2>
 <p>Stories run as render smoke tests on a simulator or emulator, inside the <code>storybook dev</code> process, so results land in core's stores:</p>
 <ul>
   <li><code>runDeviceTests(getIndex, options, onResult)</code> (<code>core/test-runner/run.ts</code>) allows one run at a time and wraps the run in <code>experimental_getTestProviderStore('storybook-nitroui/device-tests').runWithState()</code>, so the Testing widget shows running, done or crashed.</li>
@@ -896,23 +935,23 @@ const SwitchHost = registerView('StorybookSwitch', () =&gt; new NativeSwitch(), 
   <li>The status store <code>storybook-nitroui/device-test</code> first gets every story as <code>status-value:pending</code>; each result becomes <code>success</code> or <code>error</code> with the messages as description. The sidebar shows them like any test status.</li>
   <li>Each story is a <code>render</code> RPC with <code>{ resetArgs: true, remount: true }</code>. It passes when status is <code>rendered</code> with no errors. With screenshots on, the cropped canvas is compared to <code>.storybook/screenshots/&lt;platform&gt;/&lt;id&gt;.png</code> with <code>pixelmatch</code> (threshold 0.1, at most 0.1% of pixels); a mismatch writes <code>__failures__/&lt;id&gt;.png</code> and <code>&lt;id&gt;.diff.png</code>.</li>
 </ul>
-<p>Three entry points share it: the CLI <code>storybook-nitroui test</code> (<code>core/test-runner/cli.ts</code>) waits for <code>/api/info</code> and <code>/api/wait-for-device</code>, POSTs <code>/api/test</code> and streams NDJSON results, writes JUnit and exits 1 on failure (2 on setup errors); <code>--start</code> spawns <code>storybook dev</code> and <code>--launch ios|android</code> launches the app with a <code>/device/&lt;id&gt;</code> URL (and both <code>adb reverse</code>s). The MCP tool calls it directly. The web widget's Run button (<code>core/manager/manager.tsx</code>, <code>internal_fullTestProviderStore.runAll()</code>) reaches <code>registerTestProvider()</code>'s <code>onRunAll</code>. Play functions are not run: NitroUI has no way to query views or simulate input.</p>
-
-<!-- ============================================================ 10 -->
-<h2 id="production"><span class="num">10</span>Production: <code>storybook build</code>, static serve and release builds</h2>
-<p><code>storybook build</code> calls the builder's <code>build()</code>: <code>generate()</code> without a remote (so <code>config.remote</code> is absent), then <code>bun core/server/build.ts --output storybook-static/nitroui</code>. For each platform it runs a Rolldown <code>build()</code> with the virtual modules, <code>inlinePlatform</code>, <code>nativeAssets</code>, <code>optimizeNitroReexports</code> and the optional React Compiler, defines <code>__DEV__ = false</code>, <code>NODE_ENV = "production"</code> and <code>import.meta.hot = undefined</code>, and writes a minified IIFE: <code>storybook.ios.js</code> and <code>storybook.android.js</code>. There is no refresh plugin and no <code>clientRuntime</code> stub, so the bundle installs NitroUI's runtime itself.</p>
-<p><code>storybook-nitroui serve [storybook-static] [--port 8083]</code> (<code>core/cli.ts</code>) is a ten-line <code>Bun.serve</code>: <code>/client.js</code> returns an empty script and <code>/app.js?platform=</code> returns the prebuilt file. Launch the Debug app against it with the same <code>-NitroUIDevServerURL</code>. No Node, Storybook or bundler runs; the remote, MCP and tests are unavailable because there is no relay; dev-only render counting is compiled out.</p>
-<p><strong>Keeping Storybook out of release builds.</strong> Nothing in the app's own entry (<code>src/index.tsx</code>) imports Storybook. The Storybook server bundles <code>.storybook/index.tsx</code> in its place, so <code>nitro-ui bundle</code>, Release builds and the app's normal dev bundle never contain Storybook's JS. <code>storybook</code> and <code>storybook-nitroui</code> stay in <code>devDependencies</code>, and <code>storybook-nitroui/device</code> must not be imported from <code>src/</code>. The native view packages are different: NitroUI links only direct <code>dependencies</code>, so their Swift and Kotlin (and <code>nitro-mmkv</code>) are compiled into the app binary even though no release JS references them (see review notes).</p>
+<p>Three entry points share it: the CLI <code>nitro-storybook test</code> (<code>core/test-runner/cli.ts</code>; default <code>--url</code> is this project's running Storybook, else <code>http://localhost:6006</code>) waits for <code>/api/info</code> and <code>/api/wait-for-device</code>, POSTs <code>/api/test</code> and streams NDJSON results, writes JUnit and exits 1 on failure (2 on setup errors); <code>--start</code> spawns <code>storybook dev</code> and <code>--launch ios|android</code> launches the app with a <code>/device/&lt;id&gt;</code> URL (and both <code>adb reverse</code>s). The MCP tool calls it directly. The web widget's Run button (<code>core/manager/manager.tsx</code>, <code>internal_fullTestProviderStore.runAll()</code>) reaches <code>registerTestProvider()</code>'s <code>onRunAll</code>. Play functions are not run: NitroUI has no way to query views or simulate input.</p>
 
 <!-- ============================================================ 11 -->
-<h2 id="perf"><span class="num">11</span>Performance design and measured numbers</h2>
+<h2 id="production"><span class="num">11</span>Production: <code>storybook build</code>, static serve and release builds</h2>
+<p><code>storybook build</code> calls the builder's <code>build()</code>: <code>generate()</code> without a remote (so <code>config.remote</code> is absent), then <code>bun core/server/build.ts --output storybook-static/nitroui</code>. For each platform it runs a Rolldown <code>build()</code> with the virtual modules, <code>inlinePlatform</code>, <code>nativeAssets</code>, <code>optimizeNitroReexports</code> and the optional React Compiler, defines <code>__DEV__ = false</code>, <code>NODE_ENV = "production"</code> and <code>import.meta.hot = undefined</code>, and writes a minified IIFE: <code>storybook.ios.js</code> and <code>storybook.android.js</code>. There is no refresh plugin and no <code>clientRuntime</code> stub, so the bundle installs NitroUI's runtime itself.</p>
+<p><code>nitro-storybook serve [storybook-static] [--port 8083]</code> (<code>core/launch/serve.ts</code>) is a small <code>Bun.serve</code>: <code>/client.js</code> returns an empty script and <code>/app.js?platform=</code> returns the prebuilt file, with or without a <code>/device/&lt;label&gt;</code> prefix. Launch the Debug app against it with the same <code>-NitroUIDevServerURL</code>. No Node, Storybook or bundler runs; the remote, MCP and tests are unavailable because there is no relay; dev-only render counting is compiled out.</p>
+<p><strong>Keeping Storybook out of release builds.</strong> Nothing in the app's own entry (<code>src/index.tsx</code>) imports Storybook. The Storybook server bundles <code>.storybook/index.tsx</code> in its place, so <code>nitro-ui bundle</code>, Release builds and the app's normal dev bundle never contain Storybook's JS. <code>storybook</code> and <code>storybook-nitroui</code> stay in <code>devDependencies</code>, and <code>storybook-nitroui/device</code> must not be imported from <code>src/</code>. The native view packages are different: NitroUI links only direct <code>dependencies</code>, so their Swift and Kotlin (and <code>nitro-mmkv</code>) are compiled into the app binary even though no release JS references them (section 14).</p>
+
+<!-- ============================================================ 12 -->
+<h2 id="perf"><span class="num">12</span>Performance design and measured numbers</h2>
 <h3>Design choices</h3>
 <ul>
   <li><strong>No CSF on device.</strong> The index is built in Node and bundled as a <code>JSON.parse</code> string literal.</li>
   <li><strong>Lazy story files in one bundle.</strong> <code>require()</code> loaders become lazy <code>__esmMin</code> initializers, so only the selected file evaluates, while NitroUI keeps its single-file dev protocol.</li>
   <li><strong>No docgen on device.</strong> argTypes arrive as JSON from the Node docgen service.</li>
   <li><strong>In-process channel.</strong> Events pass by reference; the remote transport serialises nothing until attached.</li>
-  <li><strong>Two roots, narrow selectors, transitions.</strong> An arg edit re-renders the story root and one row (section 3).</li>
+  <li><strong>Two roots, narrow selectors, transitions.</strong> An arg edit re-renders the story root and one row (section 4).</li>
   <li><strong>Synchronous session restore.</strong> MMKV reads happen before the first render, so launch goes straight to the restored story; writes are coalesced.</li>
   <li><strong>Quiet regeneration.</strong> <code>writeGenerated()</code> skips unchanged files, so unrelated Storybook invalidations do not cause device HMR.</li>
 </ul>
@@ -924,7 +963,7 @@ const SwitchHost = registerView('StorybookSwitch', () =&gt; new NativeSwitch(), 
 <tr><td>Lazy, 500 files (dev server)</td><td>2095 to 2342 ms</td><td>622 to 771 ms</td><td>335 to 448 ms</td><td>1 of 503</td></tr>
 <tr><td>Eager, 500 files (dev server)</td><td>2449 to 2564 ms</td><td>839 to 954 ms</td><td>499 to 566 ms</td><td>500 of 503</td></tr>
 <tr><td>Baseline, 3 example files (dev server)</td><td>1893 to 2410 ms</td><td>489 to 753 ms</td><td>n/a</td><td>n/a</td></tr>
-<tr><td>Static build, 500 files (<code>storybook-nitroui serve</code>)</td><td>1822 to 2044 ms</td><td>351 to 442 ms</td><td>279 to 354 ms</td><td>1 of 503</td></tr>
+<tr><td>Static build, 500 files (<code>nitro-storybook serve</code>)</td><td>1822 to 2044 ms</td><td>351 to 442 ms</td><td>279 to 354 ms</td><td>1 of 503</td></tr>
 </tbody></table></div>
 <ul>
   <li>Bundles: 4.36 MB dev lazy (fetched in 0.12 s over localhost), 4.18 MB dev eager, 2.78 MB for 3 example files, 1.83 MB static minified (built in about 194 ms per platform; <code>storybook build</code> 5 s in total).</li>
@@ -933,9 +972,9 @@ const SwitchHost = registerView('StorybookSwitch', () =&gt; new NativeSwitch(), 
   <li>Android (Android 15 emulator) works end to end but startup was not measured.</li>
 </ul>
 
-<!-- ============================================================ 12 -->
-<h2 id="gaps"><span class="num">12</span>Workarounds for NitroUI gaps, and what is not possible yet</h2>
-<h3>Workarounds in the code</h3>
+<!-- ============================================================ 13 -->
+<h2 id="gaps"><span class="num">13</span>Workarounds for NitroUI gaps</h2>
+<p>Each is marked with a <code>TODO:</code> in the source.</p>
 <div class="table-wrap"><table>
 <thead><tr><th>Gap</th><th>Workaround</th><th>Where</th></tr></thead>
 <tbody>
@@ -950,7 +989,10 @@ const SwitchHost = registerView('StorybookSwitch', () =&gt; new NativeSwitch(), 
 <tr><td>No dynamic system colours (#895)</td><td>Chrome picks colours per scheme from <code>useColorScheme</code>; stories use <code>usePreviewEnvironment()</code></td><td><code>ui/theme.ts</code>, containers <code>PreviewEnvironment.ts</code></td></tr>
 <tr><td>Android view <code>Context</code> fixed at creation</td><td>Override <code>Configuration</code> kept on the container; native views opt in</td><td><code>PreviewEnvironment.kt</code></td></tr>
 <tr><td><code>TextInput</code> has no <code>smartQuotesType</code></td><td>Straighten quotes and dashes in <code>onBeforeTextChange</code> and when parsing JSON</td><td><code>ui/controls/Field.tsx</code>, <code>ui/controls.tsx</code></td></tr>
-<tr><td>No navigation bar items, header search or incoming URL API</td><td>Search and tag filter above the tree, tabs instead of toolbar buttons, no deep links</td><td><code>ui/sidebar/StoryTree.tsx</code>, <code>ui/Inspector.tsx</code></td></tr>
+<tr><td><code>TextInput</code> has no return-key event, return key type or <code>keyboardDismissMode</code></td><td>The sheets dismiss the keyboard natively for their own inputs; a "Done" button calls <code>Keyboard.dismiss()</code></td><td>containers <code>KeyboardDismissGestures.swift</code>, <code>BottomSheetLayout.kt</code>; <code>ui/primitives.tsx</code></td></tr>
+<tr><td>A sheet open in its first update lays its children out before it has a size</td><td><code>BottomSheet</code> mounts closed and opens after its first layout</td><td>containers <code>BottomSheet.tsx</code></td></tr>
+<tr><td>On iOS, <code>List</code> places rows of mixed heights a few points off</td><td>Every tree row has the same fixed height</td><td><code>ui/sidebar/StoryTree.tsx</code></td></tr>
+<tr><td><code>TextInput</code> has no font or colour props; <code>Text</code> has no letter spacing</td><td>The search field and text controls keep the system text style; section headers use thin spaces</td><td><code>ui/sidebar/StoryTree.tsx</code>, <code>ui/primitives.tsx</code></td></tr>
 <tr><td>No native snapshot API; host views cannot be passed to another module</td><td><code>simctl</code>/<code>adb</code> capture cropped to the reported frame</td><td><code>server/screenshot.ts</code></td></tr>
 <tr><td>Storybook: <code>core/docgen</code> is internal; <code>Channel</code> transports and preview internals are private</td><td><code>getService(..., { internal: true })</code>; push into <code>channel.transports</code>; read <code>storyStoreValue</code> and <code>currentRender</code></td><td><code>builder/index.ts</code>, <code>remote/device.ts</code></td></tr>
 <tr><td><code>@storybook/addon-mcp</code> serves a fixed tool list</td><td>Separate MCP endpoint</td><td><code>mcp/server.ts</code></td></tr>
@@ -958,65 +1000,52 @@ const SwitchHost = registerView('StorybookSwitch', () =&gt; new NativeSwitch(), 
 <tr><td>Web addon preview annotations touch <code>window</code></td><td>Filtered out of the device bundle</td><td><code>builder/codegen.ts</code> <code>previewAnnotationPaths()</code></td></tr>
 <tr><td>TypeScript 7 has no compiler API</td><td>Install TypeScript 6 as <code>typescript</code> for docgen</td><td>README setup</td></tr>
 </tbody></table></div>
-<h3>Not possible yet</h3>
-<ul>
-  <li><strong>Play functions and interaction tests</strong>: no way to query views or simulate input, and no accessibility props or test IDs (nitro-ui#838). <code>features.interactions</code> is off.</li>
-  <li><strong>Docs pages on device</strong>: <code>NitroView.prepareForDocs()</code> shows an error; docs remain available through the web UI and MCP <code>docs</code> tools.</li>
-  <li><strong>Per-subtree colour scheme, Dynamic Type and RTL for NitroUI's own views</strong> (#895, #893, #945, #879); locale has no per-view mechanism on either platform.</li>
-  <li><strong>Screenshots on physical devices</strong>, or without chrome drawn over the canvas.</li>
-  <li><strong>Deep links to a story</strong>, a dev-menu "Open Storybook" item, and a search field in the navigation header.</li>
-  <li><strong>DOM tools</strong>: measure, outline and highlight have no equivalent.</li>
-</ul>
-
-<!-- ============================================================ 13 -->
-<h2 id="observations"><span class="num">13</span>Review notes</h2>
-<p>Things noticed while reading the code that look surprising or worth a second look. Items marked <em>Fixed</em> were confirmed on an iPhone 17 simulator and fixed; the others were not verified on a device.</p>
-<ul>
-  <li><strong>Unused parameter.</strong> <code>parameters.nitroui.layout</code> (<code>'centered' | 'fullscreen' | 'padded'</code>) is declared in <code>renderer/types.ts</code> and set in <code>apps/example/.storybook/preview.tsx</code>, but nothing reads it; the example centres stories with its own decorator.</li>
-  <li><strong>Native code in release binaries.</strong> <code>research/00-summary.md</code> plans native modules as devDependencies that are not autolinked, but both package READMEs require direct <code>dependencies</code>, so the controls and containers (and <code>nitro-mmkv</code>) are linked into Release apps. The JS stays out; the native code and its binary size do not.</li>
-  <li><strong>Fixed: snap-back of native controls.</strong> Core emits <code>STORY_ARGS_UPDATED</code> only after the story re-render resolves, and <code>useNativeControl</code>'s layout effect wrote the still-old <code>value</code> back after each change (seen on device: turning <code>verified</code> off wrote <code>true</code> back before the round trip landed). The hook now keeps the user's value until the owner's value matches it, and still reverts a change the owner does not accept within 1 s (section 6).</li>
-  <li><strong>Fixed: timer wrappers stayed installed.</strong> <code>captureUncaughtErrors()</code> replaced <code>setTimeout</code>, <code>setInterval</code> and <code>requestAnimationFrame</code> for the rest of the session after the first render RPC, and timer errors were only logged instead of reaching NitroUI's <code>GlobalErrorHandler</code> (seen on device). The wrappers now live only for the RPC and rethrow (section 8).</li>
-  <li><strong>Fixed: device label default.</strong> <code>deviceInfo()</code> fell back to the platform name, so two unnamed simulators shared the key <code>ios:ios</code> (seen on device), and the <code>DeviceInfo.label</code> doc wrongly said it fell back to the screen size. Unnamed devices are now <code>&lt;platform&gt;-&lt;id&gt;</code> with an id kept in MMKV, and the doc says so.</li>
-  <li><strong>Worked around: "1 Warning" toast.</strong> The persistent dev toast over the manager was NitroUI's <code>List</code> warning <code>[List] Binding row type "root" at index 0 took 8.4 ms</code>. The story tree's rows bind in 0.6 to 2.2 ms; only the list's cold first bind (6 to 7.5 ms idle, 8.4 to 11.6 ms during launch) crosses NitroUI's 8.3 ms threshold, and NitroUI then never warns for that row type again. That one warning is now logged as info (section 12).</li>
-  <li><strong>Web "Run" never uses screenshots.</strong> <code>registerTestProvider(getIndex, () =&gt; ({ screenshots: undefined }))</code> in <code>server/remote.ts</code>; baselines are compared only from the CLI or MCP.</li>
-  <li><strong>argTypes HMR is partial.</strong> <code>ManagerStore.replaceGenerated({ docgenArgTypes })</code> affects only stories prepared afterwards; the open story keeps its old merged argTypes until it is prepared again.</li>
-  <li><strong>Static web output.</strong> <code>build()</code> writes only device bundles. The proxy <code>iframe.html</code> exists only as a dev route, so a static web Storybook has no working preview (by design, but undocumented).</li>
-  <li><strong>Minor.</strong> <code>Relay.waitForDevice()</code> leaves its listener registered after a timeout; the comment in <code>DeviceRemote.connect()</code> about failing quietly in a static build is moot because <code>startRemote()</code> returns early when <code>config.remote</code> is absent.</li>
-</ul>
 
 <!-- ============================================================ 14 -->
-<h2 id="run"><span class="num">14</span>How to run it</h2>
+<h2 id="limitations"><span class="num">14</span>Known issues and limitations</h2>
+<ul>
+  <li><strong>No play functions or interaction tests.</strong> NitroUI has no way to query views or simulate input, and no accessibility props or test IDs (nitro-ui#838). <code>features.interactions</code> is off, and tests are render smoke tests.</li>
+  <li><strong>No docs pages on device.</strong> <code>NitroView.prepareForDocs()</code> shows an error; docs stay available through the web UI and the MCP <code>docs</code> tools.</li>
+  <li><strong>NitroUI's own views ignore the per-story environment.</strong> <code>Text</code> and <code>View</code> colours are fixed, <code>Text</code> sizes are fixed and layout is always left to right, so they do not follow a per-subtree colour scheme, Dynamic Type or RTL (#895, #893, #945, #879). Stories adapt with <code>usePreviewEnvironment()</code>. Locale has no per-view mechanism on either platform.</li>
+  <li><strong>Screenshots need host tooling.</strong> MCP screenshots, screenshot tests and the mirror canvas work on simulators, emulators and Android devices on <code>adb</code>, not on physical iPhones or iPads. Anything drawn over the canvas is included.</li>
+  <li><strong>No deep links</strong> to a story: NitroUI has no incoming URL API.</li>
+  <li><strong><code>parameters.nitroui.layout</code> is not read.</strong> It is typed in <code>renderer/types.ts</code> and set by <code>nitro-storybook init</code> and the example's <code>preview.tsx</code>, but nothing applies it; the example centres stories with its own decorator.</li>
+  <li><strong>Native code in Release binaries.</strong> NitroUI links only direct <code>dependencies</code>, so the controls and containers packages (and <code>nitro-mmkv</code>) are compiled into Release apps. The JS stays out; the native code and its binary size do not.</li>
+  <li><strong>The web Run button never compares screenshots.</strong> <code>server/remote.ts</code> registers the test provider with <code>screenshots: undefined</code>; baselines are compared only from the CLI or MCP.</li>
+  <li><strong>argTypes HMR is partial.</strong> <code>ManagerStore.replaceGenerated({ docgenArgTypes })</code> affects only stories prepared afterwards; the open story keeps its merged argTypes until it is prepared again.</li>
+  <li><strong>No static web preview.</strong> <code>storybook build</code> writes only device bundles. The proxy <code>iframe.html</code> exists only as a dev route, so a static web Storybook has no working preview.</li>
+  <li><strong>No DOM tools.</strong> Measure, outline and highlight have no equivalent.</li>
+</ul>
+
+<!-- ============================================================ 15 -->
+<h2 id="run"><span class="num">15</span>How to run it</h2>
 <pre><code># once, at the repository root
-bun install                      # runs nitro-ui prepare in apps/example (links the native views)
+bun install                      # also runs nitro-ui prepare in apps/example (links the native views)
+
+# Storybook on a device: starts storybook dev, builds the app if native code changed, launches it
 cd apps/example
-bun run ios                      # build and install the Debug app once (or: bun run android)
+bun run storybook:ios            # or: bun run storybook:android, or: bunx nitro-storybook ios
 
-# dev: Storybook on 6006, device bundle server on 8082
-bun run storybook                # storybook dev --port 6006 --ci
-xcrun simctl launch booted com.example.example -NitroUIDevServerURL http://localhost:8082/device/&lt;UDID&gt;
-# Android
-adb reverse tcp:8082 tcp:8082 &amp;&amp; adb reverse tcp:6006 tcp:6006
-adb shell am start -n &lt;package/activity&gt; --es NitroUIDevServerURL http://localhost:8082/device/&lt;serial&gt;
-
-# web remote and MCP
+# web remote
 open http://localhost:6006
-claude mcp add --transport http storybook-nitroui http://localhost:6006/storybook-nitroui/mcp
 
-# stories as tests
-bunx storybook-nitroui test --url http://localhost:6006
-bunx storybook-nitroui test --start --launch ios --bundle-id com.example.example --junit reports/stories.xml
+# stories as tests, against the running Storybook
+bunx nitro-storybook test
+bunx nitro-storybook test --screenshots --junit reports/stories.xml
 
 # static
 bun run build-storybook          # storybook-static/nitroui/storybook.{ios,android}.js
-bun run storybook:serve          # port 8083, same launch argument
+bun run storybook:serve          # nitro-storybook serve storybook-static, port 8083
 
 # performance check
 bun run perf:generate
-SB_PERF=1 SB_INITIAL_STORY=perf-group-00-tile-000--default bun run storybook</code></pre>
-<p>Useful environment variables in the example's <code>main.ts</code>: <code>SB_INITIAL_STORY</code>, <code>SB_EAGER=1</code>, <code>SB_PERF=1</code>, <code>STORYBOOK_NITROUI_PORT</code> / <code>STORYBOOK_NITROUI_HOST</code> (device dev server port and host; <code>nitro-storybook</code> sets them). <code>BUN_BINARY</code> selects the Bun executable the builder spawns.</p>
+SB_PERF=1 SB_INITIAL_STORY=perf-group-00-tile-000--default bun run storybook   # see docs/perf.md</code></pre>
+<p><strong>MCP.</strong> Add <code>http://localhost:6006/storybook-nitroui/mcp</code> to your MCP client as a streamable HTTP server.</p>
+<p><strong>Without the launcher.</strong> Build and install the Debug app once (<code>bun run ios</code> or <code>bun run android</code>), run <code>bun run storybook</code>, then launch the app with <code>-NitroUIDevServerURL http://localhost:8082/device/&lt;UDID or serial&gt;</code> as in section 3 (Android: <code>adb reverse</code> for 8082 and 6006 first). For CI, <code>nitro-storybook test --start --launch ios --bundle-id com.example.example --junit reports/stories.xml</code> starts Storybook and launches an installed app by itself.</p>
+<p>Useful environment variables in the example's <code>main.ts</code>: <code>SB_INITIAL_STORY</code>, <code>SB_EAGER=1</code>, <code>SB_PERF=1</code>. <code>STORYBOOK_NITROUI_PORT</code>, <code>STORYBOOK_NITROUI_HOST</code> and <code>STORYBOOK_NITROUI_STORY</code> override the framework options (<code>nitro-storybook</code> sets them). <code>BUN_BINARY</code> selects the Bun executable the builder spawns.</p>
 
 <footer>
-  <p>Concise Markdown version: <a href="../ARCHITECTURE.md">docs/ARCHITECTURE.md</a>. Design rationale: <a href="../../research/00-summary.md">research/00-summary.md</a>. Build plan: <a href="../PLAN.md">docs/PLAN.md</a>. Startup numbers: <a href="../perf.md">docs/perf.md</a>.</p>
+  <p>Concise Markdown version: <a href="../ARCHITECTURE.md">docs/ARCHITECTURE.md</a>. Design rationale: <a href="../../research/00-summary.md">research/00-summary.md</a>. Startup numbers: <a href="../perf.md">docs/perf.md</a>.</p>
 </footer>
 </main>
 </div>

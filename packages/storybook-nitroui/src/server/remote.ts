@@ -1,6 +1,6 @@
 /**
  * Remote features of `storybook dev`: the device relay, the proxy `iframe.html` for the web manager,
- * the HTTP API the `storybook-nitroui test` CLI uses, the MCP endpoint, and the test provider.
+ * the HTTP API the `nitro-storybook test` CLI uses, the MCP endpoint, and the test provider.
  */
 import type { IncomingMessage, Server, ServerResponse } from 'node:http'
 import { readFileSync } from 'node:fs'

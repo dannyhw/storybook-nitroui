@@ -1,0 +1,54 @@
+# Contributing
+
+Issues and pull requests are welcome. The project is experimental and follows NitroUI and Storybook closely,
+so expect breaking changes.
+
+## Setup
+
+You need macOS with [Bun](https://bun.sh), Node.js 22 or newer, and Xcode with an iOS Simulator runtime or
+the Android SDK with an emulator.
+
+```sh
+bun install                    # also runs `nitro-ui prepare` in the example app
+cd apps/example
+bun run storybook:ios          # or storybook:android
+```
+
+## Repository layout
+
+- `packages/storybook-nitroui`: the framework. Its parts:
+  - Node: `preset.ts`, `builder/` and `server/`.
+  - Device: `device/`, `renderer/` and `remote/`.
+  - The CLI: `cli.ts`, `launch/` and `test-runner/`.
+
+  [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains how they fit together.
+- `packages/storybook-nitroui-controls` and `packages/storybook-nitroui-containers`: Nitro native views.
+  - Specs are in `src/specs/*.nitro.ts`; after changing one, run `bun run specs` in the package to
+    regenerate `nitrogen/generated`.
+  - Swift is in `ios/`, Kotlin in `android/`.
+  - Each package has a small example app in `example/`.
+- `apps/example`: the NitroUI app the framework is developed against.
+
+## Checks
+
+```sh
+bun run typecheck                                  # every package
+cd apps/example
+bunx nitro-storybook ios --detach                  # Storybook on a simulator, returns when ready
+bunx nitro-storybook test                          # stories tagged `test`, rendered on the device
+bunx nitro-storybook test --screenshots            # also compare with .storybook/screenshots
+bunx nitro-storybook stop
+```
+
+Native changes need a rebuild. `nitro-storybook` rebuilds by itself when native sources change;
+`--rebuild` forces one.
+
+## Pull requests
+
+- Keep changes focused, and use [Conventional Commits](https://www.conventionalcommits.org) for messages,
+  for example `fix(storybook-nitroui): ...` or `feat(controls): ...`.
+- For UI changes, describe what you checked on iOS and Android (phone and tablet), and include screenshots.
+- Prefer Storybook core behaviour over new behaviour: if web Storybook does something, the device should
+  do the same.
+- When working around a missing NitroUI API, mark it with a `// TODO:` and list it under "NitroUI
+  workarounds" in [packages/storybook-nitroui/README.md](packages/storybook-nitroui/README.md).

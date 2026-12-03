@@ -13,7 +13,7 @@
 export const RELAY_PATH = '/storybook-nitroui/relay'
 /** Path of the MCP endpoint on the Storybook dev server. */
 export const MCP_PATH = '/storybook-nitroui/mcp'
-/** HTTP API used by the `storybook-nitroui test` CLI. */
+/** HTTP API used by the `nitro-storybook test` CLI. */
 export const API_PATH = '/storybook-nitroui/api'
 
 export const CHANNEL_KEY = 'storybook-channel'
@@ -47,7 +47,7 @@ export type RenderResult = {
   frame?: Frame
   /** Window size in points; with a screenshot's pixel size it gives the display scale. */
   window?: { width: number; height: number }
-  /** False when the canvas view is not attached (for example the native UI shows the story list). */
+  /** False when the canvas view is not attached (for example a custom manager is not showing it). */
   canvasVisible: boolean
 }
 

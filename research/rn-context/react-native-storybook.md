@@ -1,6 +1,6 @@
 # 02 — The existing React Native Storybook (storybookjs/react-native)
 
-Source studied: `../react-native-storybook` at `ca6bf01170` (2026-11-24). All packages are `11.0.0-next.2` and build on `storybook@^11.0.0-beta.3`. In this report, `RN/` means `packages/react-native/`, `UI/` means `packages/react-native-ui/`, `LITE/` means `packages/react-native-ui-lite/`, `COMMON/` means `packages/react-native-ui-common/` and `CTRL/` means `packages/ondevice-controls/`. Core Storybook paths point to `node_modules/storybook/dist/...`. Anything I inferred without running the code is marked **(guess)**.
+Source studied: [`storybookjs/react-native`](https://github.com/storybookjs/react-native) at `ca6bf01170` (2026-11-24). All packages are `11.0.0-next.2` and build on `storybook@^11.0.0-beta.3`. In this report, `RN/` means `packages/react-native/`, `UI/` means `packages/react-native-ui/`, `LITE/` means `packages/react-native-ui-lite/`, `COMMON/` means `packages/react-native-ui-common/` and `CTRL/` means `packages/ondevice-controls/`. Core Storybook paths point to `node_modules/storybook/dist/...`. Anything I inferred without running the code is marked **(guess)**.
 
 The real code is small: about 3.5k lines without the mock data. The core is `RN/src/Start.tsx` (236 lines) and `RN/src/View.tsx` (604 lines).
 
