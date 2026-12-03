@@ -130,7 +130,8 @@ render counter (`useRenderCount`, `__STORYBOOK_NITROUI_RENDERS__()`) checks this
 
 `deviceAnnotations` (`ui/preview/annotations.tsx`) adds default matchers, built-in `initialGlobals`
 (`colorScheme`, `layoutDirection`, `contentSizeCategory`, `locale`, `backgrounds`, `viewport`) and an
-outermost decorator, `EnvironmentFrame`, which renders a `PreviewContainer` at the current `canvasInsets`.
+outermost decorator, `EnvironmentFrame`, which renders a `PreviewContainer` at the current `canvasInsets`
+and places the story inside it by web's `layout` parameter (`padded` by default, `centered`, `fullscreen`).
 `PreviewContainer` overrides natively: iOS `overrideUserInterfaceStyle`, `semanticContentAttribute` and
 `traitOverrides` (iOS 17+); Android an override `Configuration` (night mode, font scale, locale) and
 `View.layoutDirection`. UIKit controls follow these; NitroUI's own `Text`/`View` colours, font sizes and
@@ -211,7 +212,6 @@ services, a separate MCP endpoint, the story tree's cold first `List` bind warni
 - Screenshots (MCP, tests, mirror) need a simulator, an emulator or an Android device on `adb`; physical
   iPhones and iPads are not supported. Anything drawn over the canvas is included.
 - No deep links to a story: NitroUI has no incoming URL API.
-- `parameters.nitroui.layout` is typed and set by `init`, but nothing reads it yet.
 - The native packages (and `nitro-mmkv`) are linked into Release binaries, because NitroUI links only direct
   `dependencies`. The JS stays out.
 - The web Testing widget's Run button never compares screenshots; baselines are compared from the CLI or MCP.

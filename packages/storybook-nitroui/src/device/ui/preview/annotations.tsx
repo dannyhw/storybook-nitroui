@@ -41,7 +41,9 @@ const layouts = {
 } as const
 
 function storyLayout(parameters: Parameters): StoryLayout {
-  const layout: unknown = parameters.nitroui?.layout ?? parameters.layout
+  // `nitroui.layout` is the deprecated spelling that `nitro-storybook init` 0.1.0 wrote; the standard
+  // parameter wins, so a story's `layout` overrides a project-level `nitroui.layout`.
+  const layout: unknown = parameters.layout ?? parameters.nitroui?.layout
   return layout === 'centered' || layout === 'fullscreen' ? layout : 'padded'
 }
 
