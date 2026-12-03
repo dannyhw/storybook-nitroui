@@ -36,7 +36,9 @@
     "ios",
     "android",
     "nitrogen/generated",
-    "nitro.json"
+    "nitro.json",
+    "README.md",
+    "LICENSE"
   ],
   "scripts": {
     "typecheck": "tsc --noEmit",

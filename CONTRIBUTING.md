@@ -45,6 +45,8 @@ Native changes need a rebuild. `nitro-storybook` rebuilds by itself when native 
 
 ## Pull requests
 
+- Add a changeset when a change affects a published package: `bunx changeset`, then pick the bump and
+  write a line for the changelog. See [.changeset/README.md](.changeset/README.md).
 - Keep changes focused, and use [Conventional Commits](https://www.conventionalcommits.org) for messages,
   for example `fix(storybook-nitroui): ...` or `feat(controls): ...`.
 - For UI changes, describe what you checked on iOS and Android (phone and tablet), and include screenshots.
@@ -52,3 +54,15 @@ Native changes need a rebuild. `nitro-storybook` rebuilds by itself when native 
   do the same.
 - When working around a missing NitroUI API, mark it with a `// TODO:` and list it under "NitroUI
   workarounds" in [packages/storybook-nitroui/README.md](packages/storybook-nitroui/README.md).
+
+## Releasing
+
+Releases are automated with [Changesets](https://github.com/changesets/changesets):
+
+1. Changesets merged into `main` make the release workflow open a "chore: version packages" pull request.
+   It bumps the versions and updates each package's `CHANGELOG.md`.
+2. Merging that pull request publishes every package whose version is not on npm yet. It publishes from
+   GitHub Actions with npm trusted publishing and provenance, then tags and creates GitHub releases.
+
+`storybook-nitroui`, `storybook-nitroui-controls` and `storybook-nitroui-containers` always share a version.
+`bun run release --dry-run` shows what would be published.

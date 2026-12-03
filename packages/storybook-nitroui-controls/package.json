@@ -38,7 +38,8 @@
     "nitrogen",
     "nitro.json",
     "Package.swift",
-    "README.md"
+    "README.md",
+    "LICENSE"
   ],
   "scripts": {
     "specs": "bun run --bun nitrogen",
