@@ -63,25 +63,13 @@ In a NitroUI app:
 bun add storybook-nitroui-controls storybook-nitroui-containers nitro-mmkv
 bun add -d storybook@11.0.1 storybook-nitroui \
   typescript@npm:@typescript/typescript6@^6.0.2 @typescript/native@npm:typescript@7.0.2
-bunx nitro-storybook init     # adds .storybook/{main.ts,preview.tsx,index.tsx} and package scripts
-```
-
-Then add a story next to a component, for example `src/components/Button.stories.tsx`:
-
-```tsx
-import type { Meta, StoryObj } from 'storybook-nitroui'
-import { Button } from './Button'
-
-const meta = { component: Button, args: { label: 'Continue' } } satisfies Meta<typeof Button>
-export default meta
-export const Primary: StoryObj<typeof meta> = {}
-```
-
-and run it:
-
-```sh
+bunx nitro-storybook init     # adds .storybook/, package scripts and an example story
 bun run storybook:ios         # or storybook:android
 ```
+
+`init` adds `.storybook/{main.ts,preview.tsx,index.tsx}` and the `storybook*` scripts. If the app has no
+stories yet, it also adds an example `Button` component with stories in `src/stories/`. Stories are
+`*.stories.tsx` files anywhere under `src/`.
 
 - **Native code.** `storybook-nitroui-controls`, `storybook-nitroui-containers` and `nitro-mmkv` have native
   code, so they must be direct dependencies of the app for NitroUI to link them. The first run rebuilds the

@@ -9,8 +9,8 @@ Pinned to `storybook@11.0.1` and NitroUI `0.3.0`.
 
 ## Setup
 
-`nitro-storybook init` writes the three `.storybook` files below and adds the package scripts. The
-packages:
+`nitro-storybook init` writes the three `.storybook` files below and adds the package scripts. In an app
+without stories, it also adds an example `Button` with stories in `src/stories/`. The packages:
 
 ```sh
 bun add storybook-nitroui-controls storybook-nitroui-containers nitro-mmkv
