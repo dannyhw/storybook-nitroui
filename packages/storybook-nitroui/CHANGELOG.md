@@ -1,5 +1,14 @@
 # storybook-nitroui
 
+## 0.2.1
+
+### Patch Changes
+
+- [#5](https://github.com/dannyhw/storybook-nitroui/pull/5) [`7d954ff`](https://github.com/dannyhw/storybook-nitroui/commit/7d954ffe32771dc931eeeae428ab668ba1378015) Thanks [@dannyhw](https://github.com/dannyhw)! - Android: the addons panel (Controls, Actions, Globals) scrolls back up after reaching the end of a long list. The expanded bottom sheet used to take every downward drag, so the list could not scroll up again.
+- Updated dependencies []:
+  - storybook-nitroui-containers@0.2.1
+  - storybook-nitroui-controls@0.2.1
+
 ## 0.2.0
 
 ### Minor Changes
