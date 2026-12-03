@@ -78,7 +78,9 @@ export const AddonPanel = Inspector
 function InspectorScroll({ keyboardAware, bottomPadding, children }: { keyboardAware: boolean; bottomPadding: number; children: ReactNode }) {
   const keyboard = useKeyboardInset()
   return (
-    <ScrollView layout={{ flex: 1 }}>
+    // Nested scrolling lets Android's bottom sheet see this scroll view: without it, the sheet takes every
+    // downward drag once expanded, so a scrolled list could not scroll back up.
+    <ScrollView isNestedScrollingEnabled layout={{ flex: 1 }}>
       <ScrollViewContent layout={{ paddingBottom: bottomPadding + (keyboardAware ? keyboard : 0) + 24 }}>{children}</ScrollViewContent>
     </ScrollView>
   )
