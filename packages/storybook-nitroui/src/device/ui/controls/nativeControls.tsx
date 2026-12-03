@@ -1,10 +1,12 @@
 import { useMemo, useState } from 'react'
 import { Text, View } from 'nitro-ui-renderer'
 import {
+  CheckboxGroup,
   ColorWell,
   DatePicker,
   MultiSelect,
   pickFile,
+  RadioGroup,
   SegmentedControl,
   SelectMenu,
   Slider,
@@ -13,8 +15,8 @@ import {
   type Option,
 } from 'storybook-nitroui-controls'
 import type { ControlProps, ControlRegistry } from '../controls.tsx'
-import { TextButton, useTap } from '../primitives.tsx'
-import { isIOS, useTheme } from '../theme.ts'
+import { TextButton } from '../primitives.tsx'
+import { useTheme } from '../theme.ts'
 import { optionEntries, optionKey, optionKeys, optionValue, presetColors, type OptionEntry } from './argRows.ts'
 import { toHex } from './color.ts'
 import { Field } from './Field.tsx'
@@ -261,46 +263,15 @@ export function InlineRadioControl(props: ControlProps) {
   )
 }
 
-/** Vertical list of choices: checkmark rows on iOS (as in Settings), radio buttons on Android. */
-function ChoiceList({ entries, selected, multiple, disabled, onToggle }: {
-  entries: OptionEntry[]
-  selected: (entry: OptionEntry) => boolean
-  multiple: boolean
-  disabled: boolean
-  onToggle: (entry: OptionEntry) => void
-}) {
-  return (
-    <View>
-      {entries.map((entry) => (
-        <ChoiceRow key={entry.key} label={entry.label} on={selected(entry)} multiple={multiple} disabled={disabled} onPress={() => onToggle(entry)} />
-      ))}
-    </View>
-  )
-}
-
-function ChoiceRow({ label, on, multiple, disabled, onPress }: { label: string; on: boolean; multiple: boolean; disabled: boolean; onPress: () => void }) {
-  const theme = useTheme()
-  const tap = useTap(disabled ? undefined : onPress)
-  const mark = isIOS ? (on ? '✓' : '') : multiple ? (on ? '☑' : '☐') : on ? '◉' : '○'
-  return (
-    <View gestureRecognizers={tap} layout={{ flexDirection: 'row', alignItems: 'center', minHeight: isIOS ? 36 : 44, gap: 10 }} style={{ opacity: disabled ? 0.5 : 1 }}>
-      {isIOS ? null : <Text fontSize={20} color={on ? theme.tint : theme.secondaryLabel} layout={{ width: 24 }}>{mark}</Text>}
-      <Text color={theme.label} layout={{ flex: 1 }}>{label}</Text>
-      {isIOS ? <Text fontWeight="semibold" color={theme.tint}>{mark}</Text> : null}
-    </View>
-  )
-}
-
 export function RadioControl(props: ControlProps) {
   const entries = useOptions(props)
   if (entries.length === 0) return <MissingOptions />
   return (
-    <ChoiceList
-      entries={entries}
-      multiple={false}
+    <RadioGroup
+      options={asWidgetOptions(entries)}
+      value={optionKey(entries, props.value)}
       disabled={isReadOnly(props)}
-      selected={(entry) => entry.value === props.value}
-      onToggle={(entry) => props.onChange(entry.value)}
+      onValueChange={(key) => props.onChange(optionValue(entries, key))}
     />
   )
 }
@@ -310,13 +281,16 @@ export function CheckControl(props: ControlProps) {
   if (entries.length === 0) return <MissingOptions />
   const values = Array.isArray(props.value) ? (props.value as unknown[]) : []
   return (
-    <ChoiceList
-      entries={entries}
-      multiple
+    <CheckboxGroup
+      options={asWidgetOptions(entries)}
+      value={optionKeys(entries, values)}
       disabled={isReadOnly(props)}
-      selected={(entry) => values.includes(entry.value)}
-      // As on web, the array keeps the order the options were checked in.
-      onToggle={(entry) => props.onChange(values.includes(entry.value) ? values.filter((value) => value !== entry.value) : [...values, entry.value])}
+      // As on web, the array keeps the order the options were checked in: kept values stay in
+      // place and a newly checked one goes last.
+      onValueChange={(keys) => {
+        const next = keys.map((key) => optionValue(entries, key))
+        props.onChange([...values.filter((value) => next.includes(value)), ...next.filter((value) => !values.includes(value))])
+      }}
     />
   )
 }

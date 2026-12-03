@@ -1,7 +1,7 @@
 # storybook-nitroui-controls
 
 Native controls for [NitroUI](https://nitro-ui.com) apps: switch, slider, stepper, segmented control,
-select menu, multi-select, date picker, color well and a file picker. Each component renders the platform
+select menu, multi-select, radio and checkbox groups, date picker, color well and a file picker. Each component renders the platform
 widget (UIKit on iOS, Material 3 on Android) as a Nitro view, and sizes itself.
 
 Storybook for NitroUI uses them in its controls panel, but they work in any NitroUI 0.3.0 app.
@@ -46,6 +46,10 @@ type Option = { label: string; value: string }
 <MultiSelect options={Option[]} value={string[]} onValueChange={(v: string[]) => void}
              presentation?={'menu' | 'chips'} placeholder?={string} />
 
+<RadioGroup options={Option[]} value={string | undefined} onValueChange={(v: string) => void} />
+
+<CheckboxGroup options={Option[]} value={string[]} onValueChange={(v: string[]) => void} />
+
 <DatePicker value={number /* epoch ms */} mode={'date' | 'time' | 'datetime'}
             onValueChange={(v: number) => void} />
 
@@ -81,7 +85,9 @@ Details:
   `min`/`max` default to unbounded.
 - `SegmentedControl`, `SelectMenu`: a `value` that matches no option shows no selection (segmented) or the
   placeholder (select). The callback always receives an option's `value`.
-- `MultiSelect`: the callback receives values in option order. Values that match no option are dropped.
+- `MultiSelect`, `CheckboxGroup`: the callback receives values in option order. Values that match no
+  option are dropped.
+- `RadioGroup`: a `value` that matches no option selects nothing. Tapping the selected option keeps it.
 - `DatePicker`: the value is a timestamp in milliseconds, like web Storybook's date control. Editing the
   date keeps the time of day and editing the time keeps the date, in the device time zone.
 - `ColorWell`: accepts `#rgb`, `#rgba`, `#rrggbb` and `#rrggbbaa`. The callback returns `#rrggbb` when
@@ -108,6 +114,7 @@ Sizes:
 | SegmentedControl, SelectMenu | intrinsic, up to the offered width | intrinsic |
 | Slider | the offered width (200 when unconstrained) | intrinsic |
 | MultiSelect, ColorWell | the offered width; chips and swatches wrap | grows with the rows |
+| RadioGroup, CheckboxGroup | the offered width | one row per option |
 
 Like any NitroUI view, a control in a column with the default `alignItems: 'stretch'` is stretched to the
 column's width. Put it in a row, or set `alignSelf`, to keep the intrinsic width.
@@ -126,6 +133,8 @@ explicit `layout={{ width, height }}` until this package is updated.
 | SelectMenu | gray `UIButton` with a pull-down `UIMenu` (single selection, checkmark) | M3 exposed dropdown menu (outlined, read-only) |
 | MultiSelect `menu` | `UIMenu` whose items keep the menu open (`keepsMenuPresented`, iOS 16+) | exposed dropdown field opening a checkable `ListPopupWindow` that stays open |
 | MultiSelect `chips` | capsule `UIButton`s (gray, tinted with a checkmark when on); iOS has no chip | M3 filter `Chip`s in a `ChipGroup` |
+| RadioGroup | plain `UIButton` rows with an SF Symbol mark (`circle`, `circle.inset.filled` when selected); iOS has no radio button | M3 `MaterialRadioButton`s |
+| CheckboxGroup | plain `UIButton` rows with an SF Symbol mark (`square`, `checkmark.square.fill` when checked); iOS has no checkbox | M3 `MaterialCheckBox`es |
 | DatePicker | `UIDatePicker`, compact style (calendar or time wheel in a popover) | tonal buttons with the date and time, opening `MaterialDatePicker` and `MaterialTimePicker` |
 | ColorWell | `UIColorWell` (system picker: grid, spectrum, sliders, hex, eyedropper, opacity) plus preset swatches | our own picker in a `MaterialAlertDialog` (saturation and brightness square, hue and alpha tracks, hex field, presets) plus preset swatches; Android has no system color picker |
 | pickFile | `PHPickerViewController` when every type is `image/*` or `video/*`, otherwise `UIDocumentPickerViewController`. Files are copied into the temporary directory and returned as `file://` URLs | Photo Picker for image or video types, otherwise the system document picker (`OpenDocument`). Returns `content://` URIs and takes a persistable read grant when the provider allows it |
