@@ -17,6 +17,7 @@ import { API_PATH, MCP_PATH } from '../remote/protocol.ts'
 import { registerTestProvider, runDeviceTests, type TestRunOptions } from '../test-runner/run.ts'
 import { deviceActions, renderOnDevice, screenshot } from './device-tools.ts'
 import { proxyIframeHtml } from './proxy-iframe.ts'
+import { storybookUrl } from '../launch/net.ts'
 import { getRelay } from './relay.ts'
 import { captureScreen, cropToFrame } from './screenshot.ts'
 
@@ -169,7 +170,7 @@ export async function startRemote({ router, server, options, getIndex, devServer
   router.delete(MCP_PATH, mcp)
   registerTestProvider(getIndex, () => ({ screenshots: undefined }))
 
-  logger.info(`storybook-nitroui: device MCP at http://localhost:${port}${MCP_PATH}; the web UI drives the device through the relay`)
+  logger.info(`storybook-nitroui: device MCP at ${storybookUrl(port)}${MCP_PATH}; the web UI drives the device through the relay`)
   started = { port, token: relay.token }
   return started
 }

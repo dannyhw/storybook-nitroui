@@ -27,7 +27,7 @@ Rule of thumb: reuse Storybook core everywhere, replace only the DOM (renderer, 
    from `adb` and `emulator`.
 2. **Storybook**: reuses this project's running `storybook dev`, found through
    `.nitro/storybook-nitroui/server-<port>.json` (written by the builder) and `/storybook-nitroui/api/info`.
-   Otherwise it starts `storybook dev --ci --exact-port` on 6006 or the next free port, with
+   Otherwise it starts `storybook dev --ci --no-version-updates --exact-port` on 6006 or the next free port, with
    `STORYBOOK_NITROUI_HOST`/`STORYBOOK_NITROUI_PORT` from `--host`/`--device-port`. A phone on Wi-Fi needs a
    Storybook that listens on the network (`--host 0.0.0.0`).
 3. **Build** (`launch/app.ts`, in parallel with step 2): only when a fingerprint of the lockfile,

@@ -138,7 +138,11 @@ export const start: NitroBuilder['start'] = async ({ options, startTime, router,
   })
   cleanup = () => removeServerState(root, storybookPort, process.pid)
 
-  logger.info(`storybook-nitroui: NitroUI dev server on http://localhost:${port}`)
+  const devServerURL = `http://${host === undefined || host === 'lan' ? 'localhost' : host}:${port}`
+  // `nitro-storybook ios|android` launches the app itself; after a bare `storybook dev`, say how.
+  logger.info(process.env[ENV.launcher] === '1'
+    ? `storybook-nitroui: NitroUI dev server on ${devServerURL}`
+    : `storybook-nitroui: NitroUI dev server on ${devServerURL}. Run \`nitro-storybook ios\` or \`nitro-storybook android\`, or launch the app with -NitroUIDevServerURL ${devServerURL}`)
   return { bail, totalTime: process.hrtime(startTime) }
 }
 

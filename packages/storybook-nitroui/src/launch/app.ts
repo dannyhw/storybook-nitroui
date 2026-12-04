@@ -65,6 +65,9 @@ export async function prepareApp(options: AppOptions): Promise<AppResult> {
   let buildMs: number | undefined
   if (options.rebuild || app === undefined || app.fingerprint !== fingerprint || !existsSync(app.path)) {
     options.log(app === undefined ? 'Building the app (first run)' : options.rebuild ? 'Building the app (--rebuild)' : 'Native code changed; building the app')
+    // The install replaces a running app anyway. Stopped now, it can't connect to the Storybook that
+    // starts during the build and then drop off again when the install ends it.
+    if (app !== undefined) await terminateApp(device, app.id)
     const started = Date.now()
     app = { ...(await build(options, target)), fingerprint }
     buildMs = Date.now() - started
@@ -186,6 +189,12 @@ async function install(device: Device, app: BuiltApp) {
     return
   }
   await capture([adbBinary(), '-s', device.id, 'install', '-r', app.path], { timeoutMs: 300_000 })
+}
+
+/** Stops the app on a simulator or Android device; a no-op when it isn't running, or on a physical iPhone. */
+async function terminateApp(device: Device, id: string) {
+  if (device.platform === 'ios' && device.kind === 'simulator') await capture(['xcrun', 'simctl', 'terminate', device.id, id], { allowFailure: true })
+  else if (device.platform === 'android') await capture([adbBinary(), '-s', device.id, 'shell', 'am', 'force-stop', id], { allowFailure: true })
 }
 
 /** Forwards the ports an Android device needs to reach this computer at localhost. */
