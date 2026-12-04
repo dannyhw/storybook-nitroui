@@ -70,7 +70,6 @@ export function ExitFullscreenButton({ onPress }: { onPress: () => void }) {
       <Accessible
         accessibilityLabel="Exit full screen"
         accessibilityRole="button"
-        onAccessibilityActivate={onPress}
         gestureRecognizers={tap}
         layout={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}
       >

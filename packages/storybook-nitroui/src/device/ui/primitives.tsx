@@ -43,7 +43,6 @@ export function IconButton({ icon, label, onPress, active = false, disabled = fa
       accessibilityLabel={label}
       accessibilityRole="button"
       accessibilityState={{ disabled }}
-      onAccessibilityActivate={handler}
       gestureRecognizers={tap}
       layout={{ width: size, height: size, alignItems: 'center', justifyContent: 'center', flexShrink: 0, ...layout }}
       style={{ opacity: disabled ? 0.5 : 1, cornerRadius: theme.radius, background: active ? theme.appHoverBg : undefined }}
@@ -70,7 +69,6 @@ export function KeyboardDoneButton() {
     <Accessible
       accessibilityLabel="Done"
       accessibilityRole="button"
-      onAccessibilityActivate={dismiss}
       gestureRecognizers={tap}
       layout={{ height: 36, paddingHorizontal: 10, justifyContent: 'center', flexShrink: 0 }}
     >
@@ -97,7 +95,6 @@ export function TextButton({ title, onPress, disabled = false, destructive = fal
       accessibilityLabel={title}
       accessibilityRole="button"
       accessibilityState={{ disabled }}
-      onAccessibilityActivate={handler}
       gestureRecognizers={tap}
       layout={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6, paddingHorizontal: 10, borderWidth: 1, ...layout }}
       style={{ opacity: disabled ? 0.4 : 1, background: theme.buttonBg, borderColor: theme.buttonBorder, cornerRadius: theme.radius }}

@@ -14,20 +14,16 @@ export interface AccessibleProps extends SharedViewProps {
   /** `'button'`, `'tab'`, or `'tabList'` for the container of tabs. */
   accessibilityRole?: AccessibilityRole
   accessibilityState?: { selected?: boolean; disabled?: boolean }
-  /**
-   * Called when VoiceOver or TalkBack activates the element (double-tap). Pass the same handler as the view's
-   * tap recognizer. Without it, VoiceOver taps the element's centre, and TalkBack does not offer to activate it.
-   */
-  onAccessibilityActivate?: () => void
 }
 
 /**
  * A `View` with an accessibility label, role and state, named after React Native's props. NitroUI's `View`
  * has none yet, so icon-only buttons and tabs built from views are otherwise invisible to assistive
- * technologies and UI automation.
+ * technologies and UI automation. Activation needs nothing extra: VoiceOver taps the element's centre, and
+ * on Android NitroUI's tap recognizer already makes the view clickable, which TalkBack's double-tap uses.
  */
 // TODO: replace with NitroUI's own View accessibility props once it has them.
-export function Accessible({ accessibilityLabel, accessibilityValue, accessibilityRole = 'none', accessibilityState, onAccessibilityActivate, ...viewProps }: AccessibleProps) {
+export function Accessible({ accessibilityLabel, accessibilityValue, accessibilityRole = 'none', accessibilityState, ...viewProps }: AccessibleProps) {
   return (
     <NativeAccessibleHost
       {...viewProps}
@@ -36,7 +32,6 @@ export function Accessible({ accessibilityLabel, accessibilityValue, accessibili
       role={accessibilityRole}
       selected={accessibilityState?.selected ?? false}
       disabled={accessibilityState?.disabled ?? false}
-      onActivate={onAccessibilityActivate}
     />
   )
 }

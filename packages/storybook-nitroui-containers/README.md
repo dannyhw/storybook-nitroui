@@ -105,8 +105,7 @@ import { Accessible } from 'storybook-nitroui-containers'
 <Accessible
   accessibilityLabel="Enter full screen"
   accessibilityRole="button"
-  onAccessibilityActivate={onPress}
-  gestureRecognizers={tap}          // the same handler as the tap recognizer
+  gestureRecognizers={tap}
   layout={{ width: 36, height: 36, alignItems: 'center', justifyContent: 'center' }}
 >
   <VectorIcon paths={…} />
@@ -121,7 +120,8 @@ import { Accessible } from 'storybook-nitroui-containers'
   `TabWidget`), so VoiceOver reads "Tab, 1 of 3".
 - `accessibilityState={{ selected, disabled }}` and `accessibilityValue` (read after the label; Android's
   `stateDescription`).
-- `onAccessibilityActivate` runs on a VoiceOver or TalkBack double-tap. Pass the tap recognizer's handler.
+- Activation goes through the view's tap recognizer: VoiceOver taps the element's centre, and on Android NitroUI's
+  tap recognizer makes the view clickable, which TalkBack's double-tap uses.
 - It takes the shared view props (`layout`, `style` without `boxShadow`, `gestureRecognizers`).
 
 ## `VectorIcon`

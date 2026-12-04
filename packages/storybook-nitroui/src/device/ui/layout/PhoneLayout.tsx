@@ -152,7 +152,6 @@ function BottomBar({ onMenu, onAddons, onFullscreen }: { onMenu: () => void; onA
           accessibilityLabel="Open navigation menu"
           accessibilityValue={name}
           accessibilityRole="button"
-          onAccessibilityActivate={onMenu}
           gestureRecognizers={menu}
           layout={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 7, height: BAR_HEIGHT, flexShrink: 1 }}
         >

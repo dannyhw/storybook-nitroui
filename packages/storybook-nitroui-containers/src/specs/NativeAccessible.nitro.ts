@@ -20,6 +20,4 @@ export declare class NativeAccessible extends View {
   role: AccessibilityRole
   selected: boolean
   disabled: boolean
-  /** Called when VoiceOver or TalkBack activates the element (double-tap). */
-  onActivate: (() => void) | undefined
 }

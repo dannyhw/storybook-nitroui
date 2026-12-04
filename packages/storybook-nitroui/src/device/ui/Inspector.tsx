@@ -27,7 +27,6 @@ function Tab({ title, selected, badge, onPress }: { title: string; selected: boo
       accessibilityValue={badge === undefined || badge === 0 ? undefined : String(badge)}
       accessibilityRole="tab"
       accessibilityState={{ selected }}
-      onAccessibilityActivate={onPress}
       gestureRecognizers={tap}
       layout={{ height: 40, paddingHorizontal: 15, flexDirection: 'row', alignItems: 'center', gap: 6 }}
     >

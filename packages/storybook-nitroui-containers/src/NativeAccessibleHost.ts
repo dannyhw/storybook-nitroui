@@ -8,7 +8,6 @@ export interface NativeAccessibleHostProps extends SharedViewProps {
   role: AccessibilityRole
   selected: boolean
   disabled: boolean
-  onActivate: (() => void) | undefined
 }
 
 declare module 'nitro-ui-renderer' {
@@ -24,5 +23,4 @@ export const NativeAccessibleHost = registerView('StorybookAccessible', () => ne
   role: (view, role) => { view.role = role ?? 'none' },
   selected: (view, selected) => { view.selected = selected ?? false },
   disabled: (view, disabled) => { view.disabled = disabled ?? false },
-  onActivate: (view, callback) => { view.onActivate = callback },
 })
