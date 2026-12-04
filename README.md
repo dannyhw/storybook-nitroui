@@ -112,7 +112,7 @@ Nothing needs configuring; everything can be overridden (`nitro-storybook --help
 | Flag | What it does |
 |---|---|
 | `--device <name, id or kind>` | Choose the device. `nitro-storybook devices` lists them |
-| `--story <id>` | Open a story. A unique part of an id is enough |
+| `--story <id>` | Open a story: an id, `Title/Name`, a component, or the end of one id (`eventcard--sold-out`) |
 | `--port`, `--device-port` | Storybook (web) and device dev server ports. Default: 6006 and 8082, or the next free ones |
 | `--host <host or lan>` | The address devices use to reach this computer. Default: `localhost`, or the network address for an iPhone |
 | `--rebuild`, `--no-build` | Always build, or never build |

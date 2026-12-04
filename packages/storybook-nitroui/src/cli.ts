@@ -32,7 +32,7 @@ Options for ios and android (all optional)
   --device <selector>   Device name, UDID, adb serial or AVD, or simulator|phone|emulator.
                         Default: the device used last, a running simulator/emulator, a USB phone,
                         else it boots one. See \`nitro-storybook devices\`.
-  --story <id>          Open this story, e.g. button--primary
+  --story <id>          Open this story, e.g. eventcard--sold-out
   --port <n>            Storybook (web) port. Default 6006, or the next free one
   --device-port <n>     Device dev server port. Default devServer.port in main.ts, 8082, or the next free one
   --host <host|lan>     Address devices use to reach this computer. Default devServer.host in main.ts,
@@ -56,7 +56,7 @@ Options for ios and android (all optional)
 
 Examples
   nitro-storybook ios
-  nitro-storybook android --device Pixel_9 --story button--primary
+  nitro-storybook android --device Pixel_9 --story eventcard--sold-out
   nitro-storybook ios --device phone --host lan --team ABCDE12345
   nitro-storybook ios --detach --json      # for scripts and agents: returns once ready
 `

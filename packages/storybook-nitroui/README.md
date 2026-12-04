@@ -217,6 +217,19 @@ Errors are JSON `{ error }` that say what to fix: 400 for a body that is not JSO
 not take, 413 for a body over 1 MB, 404 for a device selector that matches nothing, 409 while a test run is in
 progress, and 503 when no device is connected. `POST /test` answers these before its NDJSON stream starts.
 
+A `storyId` (here, in the device tools and in `nitro-storybook --story`) is resolved against the story index
+before anything reaches the device, as the web manager's `selectStory` does. It can be:
+- a story id;
+- a `Title/Name` path, with the export's name or the story's display name;
+- a component title or id (its first story);
+- the end of exactly one story id from a component boundary (`eventcard--sold-out`), or of one component id
+  (`eventcard`). Words inside a story name don't match: `mount` doesn't open `…--uncaught-after-mount`.
+
+Anything else is answered with a 404 that lists the closest ids, or a 400 when it is empty, names several
+stories or names a docs page. While a story file fails to index (a syntax error mid-edit), ids resolve
+against the last index that built, and an exact id (`component--story`) goes to the device as is; a 503 says
+so when neither works.
+
 ## Agents: `storybook tools nitroui`
 
 The device tools are the `nitroui` toolset in Storybook's toolset registry, so Storybook's own

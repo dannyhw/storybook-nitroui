@@ -26,6 +26,7 @@ export type ToolsetEnvironment = {
 
 const device = v.optional(v.pipe(v.string(), v.description('Device id, key (ios:<udid>), label, name or platform. Defaults to the most recently connected device.')))
 const record = v.record(v.string(), v.unknown())
+const story = v.pipe(v.string(), v.description('A story id from nitroui-list-stories, such as `components-button--primary`. Also accepts `Title/Name`, a component title or id (its first story), or the end of one id from a component boundary (`eventcard--sold-out`). An unknown id is an error that lists the closest ids.'))
 
 function describeRender(result: RenderResult, label: string) {
   const lines = [`Story \`${result.storyId}\` on ${label}: **${result.status}** in ${result.durationMs} ms.`]
@@ -75,7 +76,7 @@ export function createNitroToolset(env: ToolsetEnvironment) {
       },
       listStories: {
         title: 'List stories',
-        description: 'Lists stories from the story index (no device needed). Filter by id/title prefix or glob, and by tags.',
+        description: 'Lists stories from the story index (no device needed). Filter by id or title, an id or title prefix, the end of an id from a component boundary (`eventcard--sold-out`) or of a component id or title (`eventcard`), or a `*` glob; and by tags.',
         input: v.strictObject({
           query: v.optional(v.array(v.string())),
           tags: v.optional(v.array(v.string())),
@@ -94,7 +95,7 @@ export function createNitroToolset(env: ToolsetEnvironment) {
         title: 'Render a story on the device',
         description: 'Selects a story on the device, optionally with args and globals, and waits until it has rendered natively. Returns render errors and timing.',
         input: v.strictObject({
-          storyId: v.string(),
+          storyId: story,
           args: v.optional(record),
           resetArgs: v.optional(v.boolean()),
           globals: v.optional(record),
@@ -109,7 +110,7 @@ export function createNitroToolset(env: ToolsetEnvironment) {
       setArgs: {
         title: 'Set story args on the device',
         description: 'Updates args of the story shown on the device (or `storyId`) and waits for the re-render. `reset` restores the initial args first.',
-        input: v.strictObject({ args: v.optional(record), storyId: v.optional(v.string()), reset: v.optional(v.boolean()), device }),
+        input: v.strictObject({ args: v.optional(record), storyId: v.optional(story), reset: v.optional(v.boolean()), device }),
         requiresDevServer: true,
         handler: async ({ args, storyId, reset, device: selector }, ctx) => {
           const { device: d, result } = await api(ctx).render(selector, { storyId, args, resetArgs: reset })
@@ -144,7 +145,7 @@ export function createNitroToolset(env: ToolsetEnvironment) {
         title: 'Screenshot the story canvas',
         description: 'Captures the story canvas (or the whole screen) after it has rendered natively. Renders `storyId` with `args` first when given. Returns the image in points (dp on Android), the size the layout is designed in, and saves the full-resolution PNG in device pixels.',
         input: v.strictObject({
-          storyId: v.optional(v.string()),
+          storyId: v.optional(story),
           args: v.optional(record),
           globals: v.optional(record),
           scope: v.optional(v.picklist(['canvas', 'screen'])),

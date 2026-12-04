@@ -70,6 +70,7 @@ type PreviewInternals = {
   }
   currentRender?: { id?: string; story?: { id: string } }
   currentSelection?: { storyId: string }
+  selectionStore: { selection?: { storyId: string } }
 }
 
 /**
@@ -359,8 +360,14 @@ export class DeviceRemote {
     return this.runtime.preview as unknown as PreviewInternals
   }
 
+  /**
+   * The selected story, as core's selection store holds it. Core moves `currentSelection` only once a
+   * story is found, so after a missing story it still names the previous one; reading it, selecting
+   * that story again would look like a no-op while the canvas shows the missing-story error.
+   */
   private currentStoryId() {
-    return this.preview().currentSelection?.storyId ?? this.runtime.manager.get().storyId
+    const preview = this.preview()
+    return preview.selectionStore.selection?.storyId ?? preview.currentSelection?.storyId ?? this.runtime.manager.get().storyId
   }
 
   // ---- socket ----
@@ -560,22 +567,27 @@ export class DeviceRemote {
     const current = this.currentStoryId()
     const storyId = params.storyId ?? current
     if (storyId === undefined) throw new Error('No story is selected. Pass a storyId.')
+    // The selected story left the index (HMR): args and globals would wait for a render that never comes.
+    if (storyId === current && params.storyId === undefined && this.runtime.manager.get().index.entries[storyId]?.type !== 'story') {
+      return { storyId, status: 'missing', errors: [{ message: `The selected story "${storyId}" is no longer in the story index. Pass a storyId.` }], durationMs: 0, canvasVisible: this.canvasFrame().visible }
+    }
     const started = performance.now()
     const store = this.preview().storyStoreValue as (PreviewInternals['storyStoreValue'] & { args: { argsByStoryId?: Record<string, unknown> } }) | undefined
     let result: RenderResult | undefined
 
-    // Core keeps a story's edited args while other stories are shown; reset them before selecting.
-    if (params.resetArgs === true && storyId !== current && store?.args.argsByStoryId?.[storyId] !== undefined) {
-      manager.resetArgs(storyId)
+    // Args are reset before the story is selected or remounted, so that render is the one reported:
+    // reported after it, a re-render with the reset args would hide the mount's errors (an error thrown
+    // after mount fails a test only when another story was open before).
+    if (params.resetArgs === true) {
+      // Core keeps a story's edited args while other stories are shown; resetting them renders nothing.
+      if (storyId !== current && store?.args.argsByStoryId?.[storyId] !== undefined) manager.resetArgs(storyId)
+      else if (storyId === current) result = await this.renderStep(storyId, timeoutMs, () => manager.resetArgs(storyId))
     }
     if (storyId !== current) {
       result = await this.renderStep(storyId, timeoutMs, () => manager.selectStory(storyId))
-    } else if (params.remount === true) {
+    } else if (params.remount === true && result?.status !== 'timeout') {
       // As the web toolbar's "Remount": a fresh mount of the same story.
       result = await this.renderStep(storyId, timeoutMs, () => this.runtime.channel.emit(FORCE_REMOUNT, { storyId }))
-    }
-    if (params.resetArgs === true && storyId === current) {
-      result = await this.renderStep(storyId, timeoutMs, () => manager.resetArgs(storyId))
     }
     // Args and globals can only be applied once the story is prepared, as in the web preview.
     if (result?.status !== 'missing' && result?.status !== 'timeout' && params.args !== undefined) {
