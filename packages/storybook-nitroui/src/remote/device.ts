@@ -30,6 +30,7 @@ import {
 } from 'storybook/internal/core-events'
 import { isJSON, parse, stringify } from 'telejson'
 import type { StorybookRuntime } from '../device/runtime'
+import { symbolicateStack } from '../device/symbolicate'
 import { canvasInsets } from '../device/ui/preview/canvasInsets'
 import { installId } from './installId'
 import {
@@ -263,6 +264,8 @@ export class DeviceRemote {
   }
 
   private pendingSettle: { storyId: string; status: RenderResult['status']; promise: Promise<RenderResult> } | undefined
+  /** Counts settles, so one that waited on `/symbolicate` past a newer one does not report over it. */
+  private settles = 0
 
   /**
    * Waits one native layout pass after the commit, then reports where the canvas is. Events of the
@@ -284,22 +287,39 @@ export class DeviceRemote {
     await nextFrame()
     await nextFrame()
     if (this.pendingSettle?.storyId === entry.storyId) this.pendingSettle = undefined
+    const settle = ++this.settles
     const { storyId, status } = entry
+    // Measured now: the duration and frame are the render's, not the `/symbolicate` round trip's.
+    const durationMs = Math.round(performance.now() - this.renderStarted)
+    const { frame, visible, window: windowSize } = this.canvasFrame()
     const all = [...this.renderErrors, ...uncaught.splice(0).map((error) => {
       const serialized = serializeError(error)
       return { message: `Uncaught error: ${serialized.message}`, stack: serialized.stack }
     })]
     // A render error arrives as both STORY_THREW_EXCEPTION and STORY_ERRORED; report it once.
-    const errors = all.filter((error, index) => all.findIndex((other) => other.message === error.message) === index)
-    const { frame, visible, window: windowSize } = this.canvasFrame()
+    const unique = all.filter((error, index) => all.findIndex((other) => other.message === error.message) === index)
+    // The API, MCP and the test runner get source locations, not hashed bundle URLs.
+    const errors = await Promise.all(unique.map(async (error) => {
+      if (error.stack === undefined) return error
+      const frames = await symbolicateStack(error.stack)
+      if (frames === undefined) return error
+      const header = error.stack.split('\n').filter((line, index, lines) => index < lines.findIndex((other) => /^\s*at /.test(other)))
+      return { ...error, stack: [...header, frames].join('\n') }
+    }))
     const result: RenderResult = {
       storyId,
       status: status === 'rendered' && errors.length > 0 ? 'errored' : status,
       errors,
-      durationMs: Math.round(performance.now() - this.renderStarted),
+      durationMs,
       frame,
       window: windowSize,
       canvasVisible: visible,
+    }
+    // A newer story settled while this one waited: its waiters still get it, but it is not the
+    // device's last render, and the relay and proxy keep showing the newer one.
+    if (settle !== this.settles) {
+      this.runtime.channel.emit(STORY_RENDERED_NATIVELY, result)
+      return result
     }
     this.lastRender = result
     this.runtime.channel.emit(STORY_RENDERED_NATIVELY, result)

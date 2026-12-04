@@ -1,6 +1,7 @@
 import type { View } from 'storybook/internal/preview-api'
 import { CanvasRoot } from '../renderer/CanvasRoot'
 import { Store } from './Store'
+import { symbolicateStack } from './symbolicate'
 
 export type CanvasStatus =
   | { type: 'idle' }
@@ -29,9 +30,22 @@ export class NitroView implements View<CanvasRoot> {
     return this.root
   }
 
-  showErrorDisplay(error: { message?: string; stack?: string }) {
-    const [title, ...rest] = (error.message ?? 'Unknown error').split('\n')
-    this.status.set({ type: 'error', title: title ?? 'Error', description: [rest.join('\n'), error.stack].filter(Boolean).join('\n\n') })
+  /**
+   * Web's error display: the message's first line is the heading. Below it goes the rest of a
+   * multi-line message, or else the stack (core's `renderError` passes a plain description there),
+   * never both. The stack's own copy of the message is dropped, and its frames are mapped to source
+   * once the dev server answers.
+   */
+  showErrorDisplay({ message, stack }: { message?: string; stack?: string }) {
+    const [title = 'Error', ...rest] = (message || 'Unknown error').split('\n')
+    const detail = rest.length > 0 ? rest.join('\n').replace(/^\n/, '') : withoutMessage(stack ?? '', message ?? '')
+    const status: CanvasStatus = { type: 'error', title, description: detail.trim() === '' ? undefined : detail }
+    this.status.set(status)
+    if (rest.length > 0 || detail === '') return
+    void symbolicateStack(detail).then((frames) => {
+      // Unindented: the card is narrow on a phone, and every frame line would wrap.
+      if (frames !== undefined && this.status.get() === status) this.status.set({ ...status, description: frames.replace(/^\s+/gm, '') })
+    })
   }
 
   showNoPreview() {
@@ -61,4 +75,12 @@ export class NitroView implements View<CanvasRoot> {
   showStoryDuringRender() {
     this.status.set({ type: 'main' })
   }
+}
+
+/** A stack's frames without the `Error: message` lines engines put first. Other text is kept as it is. */
+function withoutMessage(stack: string, message: string): string {
+  const lines = stack.split('\n')
+  const firstFrame = lines.findIndex((line) => /^\s*at /.test(line))
+  if (firstFrame > 0 && message !== '' && lines.slice(0, firstFrame).join('\n').includes(message)) return lines.slice(firstFrame).join('\n')
+  return stack
 }

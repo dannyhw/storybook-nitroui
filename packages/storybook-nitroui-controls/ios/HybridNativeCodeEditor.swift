@@ -70,8 +70,16 @@ final class HybridNativeCodeEditor: HybridNativeCodeEditorSpec {
 
   var enabled: Bool = true {
     didSet {
-      view.isEditable = enabled
+      view.isEditable = enabled && !readOnly
       view.alpha = enabled ? 1 : 0.5
+    }
+  }
+
+  var readOnly: Bool = false {
+    didSet {
+      // Not editable, still selectable: long press selects and offers Copy.
+      view.isEditable = enabled && !readOnly
+      view.isSelectable = true
     }
   }
 

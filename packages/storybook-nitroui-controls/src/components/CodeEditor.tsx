@@ -6,6 +6,7 @@ type CodeEditorHostProps = Omit<SharedViewProps, 'children'> & {
   textColor: number
   fontSize: number
   enabled: boolean
+  readOnly: boolean
 }
 
 declare module 'nitro-ui-renderer' {
@@ -19,6 +20,7 @@ const CodeEditorHost = registerView('StorybookCodeEditor', () => new NativeCodeE
   textColor: (view, color) => { view.textColor = color },
   fontSize: (view, size) => { view.fontSize = size },
   enabled: (view, enabled) => { view.enabled = enabled },
+  readOnly: (view, readOnly) => { view.readOnly = readOnly },
 })
 
 export interface CodeEditorProps extends Omit<SharedViewProps, 'children'> {
@@ -31,6 +33,8 @@ export interface CodeEditorProps extends Omit<SharedViewProps, 'children'> {
   /** Points. Defaults to 13. */
   fontSize?: number
   disabled?: boolean
+  /** Shows the text to read, select and copy, without a keyboard. */
+  readOnly?: boolean
 }
 
 /**
@@ -39,7 +43,7 @@ export interface CodeEditorProps extends Omit<SharedViewProps, 'children'> {
  * text; give it a layout `maxHeight` to cap it, and it scrolls inside beyond that.
  */
 export function CodeEditor(props: CodeEditorProps) {
-  const { text, onTextChange, textColor = 0x000000ff, fontSize = 13, disabled = false, ...viewProps } = props
+  const { text, onTextChange, textColor = 0x000000ff, fontSize = 13, disabled = false, readOnly = false, ...viewProps } = props
   const view = useRef<NativeCodeEditor | null>(null)
   const latest = useRef(onTextChange)
   latest.current = onTextChange
@@ -48,10 +52,13 @@ export function CodeEditor(props: CodeEditorProps) {
   const [, relayout] = useReducer((count: number) => count + 1, 0)
   useEffect(() => {
     const editor = view.current
-    if (editor !== null && !editor.isFocused && editor.text !== text) {
+    // A focused editor keeps what the user is typing; a read-only one (focused by a long press to
+    // select) has no edits to keep.
+    if (editor !== null && (readOnly || !editor.isFocused) && editor.text !== text) {
       editor.text = text
       relayout()
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [text])
   const ref = useCallback((editor: NativeCodeEditor | null) => {
     view.current = editor
@@ -66,5 +73,5 @@ export function CodeEditor(props: CodeEditorProps) {
     // The first text only; later texts go through the effect.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
-  return <CodeEditorHost {...viewProps} ref={ref} textColor={textColor} fontSize={fontSize} enabled={!disabled} />
+  return <CodeEditorHost {...viewProps} ref={ref} textColor={textColor} fontSize={fontSize} enabled={!disabled} readOnly={readOnly} />
 }

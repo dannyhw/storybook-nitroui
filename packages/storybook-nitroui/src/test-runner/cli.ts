@@ -128,7 +128,23 @@ function printResult(result: StoryTestResult) {
   const mark = result.status === 'passed' ? '✓' : result.status === 'failed' ? '✗' : '-'
   const shot = result.screenshot === undefined ? '' : ` [screenshot ${result.screenshot.baseline}]`
   console.log(`${mark} ${result.title} / ${result.name} (${result.storyId}) ${result.durationMs} ms${shot}`)
-  for (const error of result.errors) console.log(`    ${error.message.split('\n').join('\n    ')}`)
+  for (const error of result.errors) {
+    console.log(`    ${error.message.split('\n').join('\n    ')}`)
+    for (const frame of sourceFrames(error.stack)) console.log(`      ${frame}`)
+  }
+}
+
+/**
+ * Up to three frames the device mapped to source files. Unmapped `nitro:///<hash>.js` frames and
+ * Hermes' `(native)` frames, all a stack has when the dev server could not map it, say nothing.
+ */
+function sourceFrames(stack: string | undefined): string[] {
+  if (stack === undefined) return []
+  return stack
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => /^at .*\(([^()]+):\d+:\d+\)$/.test(line) && !line.includes('nitro:///'))
+    .slice(0, 3)
 }
 
 function startStorybook(base: URL, launches: boolean) {
