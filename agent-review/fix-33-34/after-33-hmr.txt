@@ -1,0 +1,8 @@
+$ nitroui-set-args {"args":{"label":"x"}}
+  Story `components-badge--warning` on iPhone 18 Pro Max · iOS: **missing** in 0 ms.
+  - The selected story "components-badge--warning" is no longer in the story index. Pass a storyId.
+  [isError]
+$ nitroui-get-state {}
+  `ios:EF7A8DD7-A065-4412-A645-DE66D5D12997` shows `components-badge--warning`.
+  
+  ```json

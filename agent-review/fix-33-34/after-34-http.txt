@@ -1,0 +1,4 @@
+$ curl -X POST /api/render -d '{"device":"ios","args":{"variant":"tertiary","label":"Saved"}}'
+  {"storyId":"components-button--primary","status":"rendered","errors":[],"durationMs":43,"canvasVisible":true,"warnings":["Ignored variant: 'tertiary' is not one of 'primary', 'secondary', 'destructive'."]}
+$ curl -X POST /api/render -d '{"device":"android","args":{"variant":"tertiary","label":"Saved"}}'
+  {"storyId":"components-button--primary","status":"rendered","errors":[],"durationMs":81,"canvasVisible":true,"warnings":["Ignored variant: 'tertiary' is not one of 'primary', 'secondary', 'destructive'."]}

@@ -1,0 +1,42 @@
+$ nitroui-select-story {"storyId":"components-button--disabled"}
+  Story `components-button--disabled` on iPhone 18 Pro Max · iOS: **rendered** in 62 ms.
+$ nitroui-select-story {"storyId":"components-button--primary","resetArgs":true}
+  Story `components-button--primary` on iPhone 18 Pro Max · iOS: **rendered** in 292 ms.
+$ nitroui-set-args {"args":{"varient":"secondary"}}
+  Story `components-button--primary` on iPhone 18 Pro Max · iOS: **rendered** in 45 ms.
+$ nitroui-set-args {"args":{"variant":"tertiary"}}
+  Story `components-button--primary` on iPhone 18 Pro Max · iOS: **rendered** in 47 ms.
+$ nitroui-set-args {"args":{"disabled":"no"}}
+  Story `components-button--primary` on iPhone 18 Pro Max · iOS: **rendered** in 48 ms.
+$ nitroui-set-globals {"globals":{"theme":"dark"}}
+  Story `components-button--primary` on iPhone 18 Pro Max · iOS: **rendered** in 263 ms.
+$ nitroui-set-globals {"globals":{"colorScheme":"Dark"}}
+  Story `components-button--primary` on iPhone 18 Pro Max · iOS: **errored** in 132 ms.
+  - NativePreviewContainer.colorScheme: Cannot convert "Dark" to enum PreviewColorScheme - invalid value!
+  [isError]
+$ nitroui-get-state {}
+  `ios:EF7A8DD7-A065-4412-A645-DE66D5D12997` shows `components-button--primary`.
+  
+  ```json
+  {
+    "args": {
+      "label": "Continue",
+      "variant": "tertiary",
+      "size": 17,
+      "disabled": "no",
+      "varient": "secondary"
+    },
+    "globals": {
+      "measureEnabled": false,
+      "backgrounds": {
+        "grid": false
+      },
+      "outline": false,
+      "viewport": {
+        "isRotated": false
+      },
+      "colorScheme": "Dark",
+      "density": "24"
+    }
+  }
+  ```

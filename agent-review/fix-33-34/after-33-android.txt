@@ -1,0 +1,9 @@
+$ nitroui-select-story {"device":"android","storyId":"components-button--secondary"}
+  Story `components-button--secondary` on nitroui_a · Android: **rendered** in 103 ms.
+$ nitroui-select-story {"device":"android","storyId":"components-button--secundary"}
+  Error: No story "components-button--secundary". Closest story ids: components-button--secondary, components-button--primary, examples-test-runner--renders, components-button--destructive, components-button--disabled. nitroui-list-stories lists them all.
+  [isError]
+$ nitroui-select-story {"device":"android","storyId":"components-button--secondary"}
+  Story `components-button--secondary` on nitroui_a · Android: **rendered** in 14 ms.
+$ nitroui-set-args {"device":"android","args":{"label":"Save"}}
+  Story `components-button--secondary` on nitroui_a · Android: **rendered** in 35 ms.

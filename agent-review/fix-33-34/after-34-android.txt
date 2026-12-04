@@ -1,0 +1,42 @@
+$ nitroui-set-globals {"device":"android","globals":{"colorScheme":"light"}}
+  Story `components-button--primary` on nitroui_a · Android: **rendered** in 48 ms.
+$ nitroui-select-story {"device":"android","storyId":"components-button--primary","resetArgs":true}
+  Story `components-button--primary` on nitroui_a · Android: **rendered** in 29 ms.
+$ nitroui-set-args {"device":"android","args":{"varient":"secondary"}}
+  Story `components-button--primary` on nitroui_a · Android: **rendered** in 32 ms.
+  - ⚠ Ignored unknown arg "varient"; components-button--primary takes label, variant, size, disabled.
+  [isError]
+$ nitroui-set-args {"device":"android","args":{"variant":"tertiary"}}
+  Story `components-button--primary` on nitroui_a · Android: **rendered** in 37 ms.
+  - ⚠ Ignored variant: 'tertiary' is not one of 'primary', 'secondary', 'destructive'.
+  [isError]
+$ nitroui-set-args {"device":"android","args":{"disabled":"no"}}
+  Story `components-button--primary` on nitroui_a · Android: **rendered** in 33 ms.
+  - ⚠ Ignored disabled: 'no' is not a boolean.
+  [isError]
+$ nitroui-set-args {"device":"android","args":{"label":"Save","size":"20","onPress":1}}
+  Story `components-button--primary` on nitroui_a · Android: **rendered** in 39 ms.
+  - ⚠ Ignored onPress: it is an action; nitroui-get-actions reads its calls.
+  - ⚠ Ignored size: '20' is not a number.
+  [isError]
+$ nitroui-set-globals {"device":"android","globals":{"theme":"dark"}}
+  Story `components-button--primary` on nitroui_a · Android: **rendered** in 35 ms.
+  - ⚠ Ignored unknown global "theme"; globals are measureEnabled, backgrounds, outline, viewport, colorScheme, layoutDirection, contentSizeCategory, locale, density. nitroui-get-state lists their values.
+  [isError]
+$ nitroui-set-globals {"device":"android","globals":{"colorScheme":"Dark"}}
+  Story `components-button--primary` on nitroui_a · Android: **rendered** in 28 ms.
+  - ⚠ Ignored colorScheme: 'Dark' is not one of 'light', 'dark'.
+  [isError]
+$ nitroui-set-globals {"device":"android","globals":{"colorScheme":"dark","density":"12","backgrounds":{"value":"dark"}}}
+  Story `components-button--primary` on nitroui_a · Android: **rendered** in 46 ms.
+  - ⚠ Ignored density: '12' is not one of '8', '24', '48'.
+  [isError]
+$ nitroui-get-state {"device":"android"}
+  `android:127.0.0.1:5575` shows `components-button--primary`.
+  
+  ```
+  args: {"label":"Save","variant":"primary","size":17,"disabled":false}
+  argTypes: {"label":{"type":"string"},"variant":{"type":"enum","options":["primary","secondary","destructive"]},"size":{"type":"number"},"disabled":{"type":"boolean"},"onPress":{"action":true}}
+  globals: {"measureEnabled":false,"backgrounds":{"value":"dark"},"outline":false,"viewport":{"isRotated":false},"colorScheme":"dark","density":"24"}
+  globalTypes: {"measureEnabled":{},"backgrounds":{"type":"object","options":["light","dark"],"description":"Set as { value: <option> }"},"outline":{},"viewport":{"type":"object","options":["small","iphoneSE","iphone17","iphone17ProMax","pixel9","compactSplit","ipadMini"],"description":"Set as { value: <option> }"},"colorScheme":{"options":["light","dark"]},"layoutDirection":{"options":["ltr","rtl"]},"contentSizeCategory":{"options":["xs","s","m","l","xl","xxl","xxxl","ax1","ax2","ax3","ax4","ax5"]},"locale":{"type":"string","description":"A BCP 47 locale, such as en-US"},"density":{"options":["8","24","48"],"description":"Spacing around the story"}}
+  ```

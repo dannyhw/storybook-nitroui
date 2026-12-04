@@ -1,0 +1,10 @@
+$ curl -X POST /api/render -d '{"storyId":"components-button--secundary"}'
+{"error":"No story \"components-button--secundary\". Closest story ids: components-button--secondary, components-button--primary, examples-test-runner--renders, components-button--destructive, components-button--disabled. nitroui-list-stories lists them all."}  HTTP 404
+$ curl -X POST /api/render -d '{"storyId":"default"}'
+{"error":"\"default\" matches 2 stories: components-badge--default, profiles-profilecard--default. Pass one of these ids."}  HTTP 400
+$ curl -X POST /api/render -d '{"storyId":"Components/Button/Primary"}'
+{"device":{"key":"ios:EF7A8DD7-A065-4412-A645-DE66D5D12997","platform":"ios","label":"EF7A8DD7-A065-4412-A645-DE66D5D12997","serverURL":"http://localhost:8111/device/EF7A8DD7-A065-4412-A645-DE66D5D12997","id":"b4073e24","name":"iPhone 18 Pro Max","connectedAt":1796421428088,"storyId":"components-but
+$ curl -X POST /api/render -d '{bad'
+{"error":"The request body is not JSON: Expected property name or '}' in JSON at position 1 (line 1 column 2)"}  HTTP 400
+$ curl /api/screenshot?storyId=secundary
+  HTTP 404

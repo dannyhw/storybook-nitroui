@@ -1,0 +1,22 @@
+$ nitroui-select-story {"storyId":"components-button--primary"}
+  Story `components-button--primary` on iPhone 18 Pro Max · iOS: **rendered** in 32 ms.
+$ nitroui-select-story {"storyId":"components-button--secundary"}
+  Error: No story "components-button--secundary". Closest story ids: components-button--secondary, components-button--primary, examples-test-runner--renders, components-badge--default, components-badge--warning. nitroui-list-stories lists them all.
+  [isError]
+$ nitroui-select-story {"storyId":"components-button--primary"}
+  Story `components-button--primary` on iPhone 18 Pro Max · iOS: **rendered** in 30 ms.
+$ nitroui-set-args {"args":{"label":"Save"}}
+  Story `components-button--primary` on iPhone 18 Pro Max · iOS: **rendered** in 46 ms.
+$ nitroui-select-story {"storyId":"Components/EventCard/Sold Out"}
+  Story `components-eventcard--sold-out` on iPhone 18 Pro Max · iOS: **rendered** in 165 ms.
+$ nitroui-select-story {"storyId":"button--secondary"}
+  Story `components-button--secondary` on iPhone 18 Pro Max · iOS: **rendered** in 312 ms.
+$ nitroui-select-story {"storyId":"default"}
+  Error: "default" matches 2 stories: components-badge--default, profiles-profilecard--default. Pass one of these ids.
+  [isError]
+$ nitroui-set-args {"storyId":"components-button--nope","args":{"label":"x"}}
+  Error: No story "components-button--nope". Closest story ids: components-badge--warning, components-button--primary, components-button--disabled, examples-test-runner--renders, components-badge--default. nitroui-list-stories lists them all.
+  [isError]
+$ nitroui-screenshot {"storyId":"secundary"}
+  Error: No story "secundary". Closest story ids: components-button--secondary, components-button--primary, examples-test-runner--renders, components-badge--warning, components-badge--default. nitroui-list-stories lists them all.
+  [isError]
