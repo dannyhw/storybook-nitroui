@@ -88,6 +88,11 @@ export class ManagerStore extends Store<ManagerState> {
     if (index !== undefined) this.set((state) => ({ ...state, index }))
   }
 
+  /** Docgen's argTypes for a story's component, before the story's own and inferred ones are merged in. */
+  docgenArgTypesOf(storyId: StoryId): StrictArgTypes {
+    return this.docgenArgTypes[storyId.split('--')[0] ?? storyId] ?? {}
+  }
+
   private setStory(storyId: StoryId, story: PreparedStoryState) {
     this.set((state) => ({ ...state, stories: { ...state.stories, [storyId]: story } }))
   }

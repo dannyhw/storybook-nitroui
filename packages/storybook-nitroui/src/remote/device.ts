@@ -35,7 +35,7 @@ import { PLAY_FUNCTION_SKIPPED } from '../device/PreviewNitro'
 import { symbolicateStack } from '../device/symbolicate'
 import { canvasInsets } from '../device/ui/preview/canvasInsets'
 import { installId } from './installId'
-import { checkArgs, checkGlobals, describeArgTypes, describeGlobals, type ArgsStoreLike } from './validate'
+import { checkArgs, checkGlobals, describeArgTypes, describeGlobals, ignoredGlobals } from './validate'
 import {
   CHANNEL_KEY,
   RELAY_PATH,
@@ -65,12 +65,12 @@ type NativeView = { readonly parent?: NativeView; getFrame(): Frame; getFrameInW
 /** Internals of `PreviewWithSelection` the remote reads; they are protected in core's types. */
 type PreviewInternals = {
   storyStoreValue?: {
-    userGlobals: { get(): Record<string, unknown>; allowedGlobalNames: Set<string> }
+    userGlobals: { get(): Record<string, unknown>; allowedGlobalNames: Set<string>; initialGlobals: Record<string, unknown> }
     projectAnnotations: { globalTypes?: Record<string, unknown> }
-    args: ArgsStoreLike & { get(storyId: string): Record<string, unknown> }
+    args: { argsByStoryId: Record<string, unknown>; get(storyId: string): Record<string, unknown> }
     getStoryContext(story: unknown): Record<string, any>
   }
-  currentRender?: { id?: string; story?: { id: string; initialArgs: Record<string, unknown>; argTypes: Record<string, any> } }
+  currentRender?: { id?: string; story?: { id: string } }
   currentSelection?: { storyId: string }
   selectionStore: { selection?: { storyId: string } }
 }
@@ -524,6 +524,8 @@ export class DeviceRemote {
     const storyId = this.currentStoryId()
     const store = this.preview().storyStoreValue
     const { frame } = this.canvasFrame()
+    const story = storyId === undefined ? undefined : this.runtime.manager.get().stories[storyId]
+    const ignored = ignoredGlobals(store?.userGlobals.get() ?? {}, story?.parameters)
     return {
       storyId,
       args: storyId === undefined ? undefined : this.safeArgs(storyId),
@@ -531,8 +533,9 @@ export class DeviceRemote {
       canvasStatus: this.runtime.view.status.get().type,
       lastRender: this.lastRender,
       frame,
-      ...(storyId === undefined || this.runtime.manager.get().stories[storyId] === undefined ? {} : { argTypes: describeArgTypes(this.runtime.manager.get().stories[storyId]!.argTypes) }),
-      globalTypes: store === undefined ? undefined : describeGlobals(store.userGlobals.allowedGlobalNames, (store.projectAnnotations.globalTypes ?? {}) as GlobalTypes, storyId === undefined ? undefined : this.runtime.manager.get().stories[storyId]?.parameters, store.userGlobals.get()),
+      ...(story === undefined ? {} : { argTypes: describeArgTypes(story.argTypes) }),
+      globalTypes: store === undefined ? undefined : describeGlobals(store.userGlobals.allowedGlobalNames, (store.projectAnnotations.globalTypes ?? {}) as GlobalTypes, story?.parameters),
+      ...(ignored.length > 0 ? { warnings: ignored } : {}),
     }
   }
 
@@ -593,19 +596,19 @@ export class DeviceRemote {
       // As the web toolbar's "Remount": a fresh mount of the same story.
       result = await this.renderStep(storyId, timeoutMs, () => this.runtime.channel.emit(FORCE_REMOUNT, { storyId }))
     }
-    // Args and globals can only be applied once the story is prepared, as in the web preview. What
-    // core would not accept from a URL is left out, and the caller hears why; the rest is applied.
+    // Args and globals can only be applied once the story is prepared, as in the web preview. Values
+    // that don't fit (see validate.ts) are left out, and the caller hears why; the rest is applied.
     const rejected: string[] = []
     if (result?.status !== 'missing' && result?.status !== 'timeout' && params.args !== undefined) {
-      const known = manager.get().stories[storyId]?.argTypes ?? {}
-      const story = this.preview().currentRender?.story
-      const { accepted, rejected: ignored } = store === undefined ? { accepted: params.args, rejected: [] } : checkArgs(params.args, known, story?.id === storyId ? story : undefined, store.args, storyId)
+      const story = manager.get().stories[storyId]
+      const { accepted, rejected: ignored } = story === undefined ? { accepted: params.args, rejected: [] }
+        : checkArgs(params.args, { known: story.argTypes, docgen: manager.docgenArgTypesOf(storyId), initialArgs: story.initialArgs ?? {} }, storyId)
       rejected.push(...ignored)
       if (Object.keys(accepted).length > 0) result = await this.renderStep(storyId, timeoutMs, () => manager.updateArgs(storyId, accepted))
     }
     if (result?.status !== 'missing' && result?.status !== 'timeout' && params.globals !== undefined) {
       const globalTypes = (store?.projectAnnotations.globalTypes ?? {}) as GlobalTypes
-      const { accepted, rejected: ignored } = store === undefined ? { accepted: params.globals, rejected: [] } : checkGlobals(params.globals, store.userGlobals.allowedGlobalNames, globalTypes, manager.get().stories[storyId]?.parameters, store.args)
+      const { accepted, rejected: ignored } = store === undefined ? { accepted: params.globals, rejected: [] } : checkGlobals(params.globals, store.userGlobals.allowedGlobalNames, store.userGlobals.initialGlobals ?? {}, globalTypes, manager.get().stories[storyId]?.parameters)
       rejected.push(...ignored)
       if (Object.keys(accepted).length > 0) result = await this.renderStep(storyId, timeoutMs, () => manager.updateGlobals(accepted))
     }

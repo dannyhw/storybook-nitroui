@@ -85,6 +85,8 @@ export type DeviceState = {
   argTypes?: Record<string, CompactType>
   /** Every global the preview accepts. */
   globalTypes?: Record<string, CompactType>
+  /** Saved values the device ignores, such as a colorScheme outside its options. */
+  warnings?: string[]
 }
 
 export type RenderParams = {

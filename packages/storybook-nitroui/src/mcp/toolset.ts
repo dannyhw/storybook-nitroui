@@ -110,7 +110,7 @@ export function createNitroToolset(env: ToolsetEnvironment) {
       },
       setArgs: {
         title: 'Set story args on the device',
-        description: 'Updates args of the story shown on the device (or `storyId`) and waits for the re-render. `reset` restores the initial args first. Unknown names, actions and values that do not fit the argTypes are rejected (listed in `rejected`, and the call fails); the rest is applied. nitroui-get-state lists the argTypes.',
+        description: 'Updates args of the story shown on the device (or `storyId`) and waits for the re-render. `reset` restores the initial args first. `null` unsets an arg. Unknown names, actions, values outside an arg\'s options and values that do not fit its declared type are rejected (listed in `rejected`, and the call fails); the rest is applied. nitroui-get-state lists the argTypes.',
         input: v.strictObject({ args: v.optional(record), storyId: v.optional(story), reset: v.optional(v.boolean()), device }),
         requiresDevServer: true,
         handler: async ({ args, storyId, reset, device: selector }, ctx) => {
@@ -120,7 +120,7 @@ export function createNitroToolset(env: ToolsetEnvironment) {
       },
       setGlobals: {
         title: 'Set globals on the device',
-        description: 'Updates globals on the device and waits for the re-render: colorScheme (light|dark), layoutDirection (ltr|rtl), contentSizeCategory (xs…xxxl, ax1…ax5), locale (en-US), backgrounds and viewport ({ value: <option> }), and the project\'s toolbar globals. Unknown names and values are rejected (listed in `rejected`, and the call fails); the rest is applied. nitroui-get-state lists every global and its values.',
+        description: 'Updates globals on the device and waits for the re-render: colorScheme (light|dark), layoutDirection (ltr|rtl), contentSizeCategory (xs…xxxl, ax1…ax5), locale (en-US), backgrounds and viewport ({ value: <option> }), outline and measureEnabled (booleans), and the project\'s toolbar globals. `null` resets a global to its default (colorScheme: null follows the system). Unknown names and values are rejected (listed in `rejected`, and the call fails); the rest is applied. nitroui-get-state lists every global and its values.',
         input: v.strictObject({ globals: record, device }),
         requiresDevServer: true,
         handler: async ({ globals, device: selector }, ctx) => {
@@ -130,7 +130,7 @@ export function createNitroToolset(env: ToolsetEnvironment) {
       },
       getState: {
         title: 'Get device state',
-        description: 'The story shown on the device, its args and argTypes (type, options, actions), the globals and globalTypes (the values each takes), and the last render result.',
+        description: 'The story shown on the device, its args and argTypes (type, options, actions), the globals and globalTypes (the values each takes), the last render result, and warnings for saved globals the device ignores.',
         input: v.strictObject({ device }),
         requiresDevServer: true,
         handler: async ({ device: selector }, ctx) => {
@@ -141,6 +141,7 @@ export function createNitroToolset(env: ToolsetEnvironment) {
             `argTypes: ${JSON.stringify(state.argTypes ?? {})}`,
             `globals: ${JSON.stringify(state.globals)}`,
             `globalTypes: ${JSON.stringify(state.globalTypes ?? {})}`,
+            ...(state.warnings ?? []).map((warning) => `- Warning: ${warning}`),
           ].join('\n') }
         },
       },

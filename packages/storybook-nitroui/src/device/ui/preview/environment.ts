@@ -87,6 +87,18 @@ function oneOf<T>(value: unknown, values: readonly T[]): T | undefined {
   return values.includes(value as T) ? value as T : undefined
 }
 
+/** `value` when it is a locale `Intl` accepts (`Intl.DateTimeFormat` throws on others). */
+export function validLocale(value: unknown): string | undefined {
+  if (typeof value !== 'string' || value === '') return undefined
+  try {
+    if (typeof Intl.getCanonicalLocales === 'function') Intl.getCanonicalLocales(value)
+    else new Intl.DateTimeFormat(value)
+    return value
+  } catch {
+    return undefined
+  }
+}
+
 /** The resolved environment for a story, from its globals and parameters. */
 export function resolveEnvironment(globals: Globals, parameters: Parameters | undefined) {
   const background = globals.backgrounds as { value?: string } | undefined
@@ -98,12 +110,13 @@ export function resolveEnvironment(globals: Globals, parameters: Parameters | un
   let height = viewportOption === undefined ? undefined : points(viewportOption.styles.height)
   if (viewport?.isRotated === true) [width, height] = [height, width]
   // The native container throws on a value outside its enums, and globals are saved across launches, so
-  // one bad value (from an older version, the HTTP API or `initialGlobals`) would break every story.
+  // one bad value (from an older version, the HTTP API or `initialGlobals`) would break every story. A
+  // locale `Intl` rejects would break every story that formats with it.
   return {
     colorScheme: oneOf(globals.colorScheme, ['light', 'dark'] as const),
     layoutDirection: oneOf(globals.layoutDirection, ['ltr', 'rtl'] as const),
     contentSizeCategory: oneOf(globals.contentSizeCategory, contentSizeCategories.map((category) => category.value)),
-    locale: typeof globals.locale === 'string' ? globals.locale : undefined,
+    locale: validLocale(globals.locale),
     background: background?.value === undefined || backgroundsDisabled ? undefined : backgroundOptions(parameters)[background.value]?.value,
     width,
     height,
