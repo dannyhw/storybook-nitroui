@@ -151,7 +151,7 @@ export function createNitroToolset(env: ToolsetEnvironment) {
           // The model gets points: about 1/scale² of the image tokens, at the layout's own units. The saved
           // file keeps the device pixels for anyone who needs the detail.
           const image = scale === undefined ? png : toPoints(png, scale)
-          const units = scale !== undefined
+          const units = ctx.transport !== 'mcp' ? ' (device pixels)' : scale !== undefined
             ? ` (device pixels, ${Number(scale.toFixed(3))}x the image shown)`
             : result.window === undefined
               ? ' (device pixels, as is the image shown)'
