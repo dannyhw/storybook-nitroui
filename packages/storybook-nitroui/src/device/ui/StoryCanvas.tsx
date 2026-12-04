@@ -1,9 +1,11 @@
-import { useCallback, type ComponentProps } from 'react'
+import { useCallback, useMemo, type ComponentProps } from 'react'
 import { Text, useRootContext, View, type ViewSpec } from 'nitro-ui-renderer'
-import { useCanvasStatus } from '../hooks.ts'
+import { useCanvasStatus, useStoryIndex } from '../hooks.ts'
 import { getStorybook } from '../runtime.ts'
 import { useStore } from '../Store.ts'
 import { canvasInsets } from './preview/canvasInsets.ts'
+import { EmptyMessage } from './primitives.tsx'
+import { storyEntries } from './sidebar/tree.ts'
 import { useTheme } from './theme.ts'
 
 /**
@@ -31,6 +33,23 @@ function CanvasOverlay() {
   const status = useCanvasStatus()
   const theme = useTheme()
   const insets = useStore(canvasInsets, (value) => value)
+  const empty = useStoryIndexEmpty()
+  // An empty index replaces whatever the last story left behind (core shows "after HMR" errors when
+  // the selected story's file goes away), like web's empty sidebar.
+  if (empty || status.type === 'noPreview') {
+    return (
+      <View layout={{ position: 'absolute', left: insets.left, top: insets.top, right: insets.right, bottom: insets.bottom, justifyContent: 'center' }} style={{ background: theme.appContentBg }}>
+        {empty ? (
+          <EmptyMessage
+            title="Your Storybook is empty"
+            description="Add a story file that matches the stories globs in .storybook/main.ts. It shows up here when you save it."
+          />
+        ) : (
+          <EmptyMessage title="No preview" description="No story is selected. Pick one from the sidebar." />
+        )}
+      </View>
+    )
+  }
   if (status.type === 'error') {
     return (
       <View layout={{ position: 'absolute', left: insets.left, top: insets.top, right: insets.right, bottom: insets.bottom, padding: 20 }} style={{ background: theme.appContentBg }}>
@@ -49,4 +68,10 @@ function CanvasOverlay() {
     )
   }
   return null
+}
+
+/** True when the index has no stories to show (no files match, or none of them export a story). */
+function useStoryIndexEmpty() {
+  const index = useStoryIndex()
+  return useMemo(() => storyEntries(index).length === 0, [index])
 }
