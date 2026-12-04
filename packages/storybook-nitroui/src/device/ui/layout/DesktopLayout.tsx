@@ -89,7 +89,7 @@ export function DesktopLayout() {
           style={{ background: theme.appBg }}
         >
           <View layout={{ position: 'absolute', right: 0, top: 0, bottom: 0, width: 1 }} style={{ background: theme.appBorderColor }} />
-          <Sidebar onSelect={select} trailing={<IconButton icon={MenuIcon} onPress={() => setSidebarOpen(false)} />} bottomPadding={insets.bottom + 16} />
+          <Sidebar onSelect={select} trailing={<IconButton icon={MenuIcon} label="Hide sidebar" onPress={() => setSidebarOpen(false)} />} bottomPadding={insets.bottom + 16} />
         </View>
       ) : null}
       {fullscreen ? null : (
@@ -115,9 +115,13 @@ export function DesktopLayout() {
             trailing={
               <View layout={{ flexDirection: 'row' }}>
                 {fitsRight ? (
-                  <IconButton icon={position === 'bottom' ? SidebarAltIcon : BottomBarIcon} onPress={() => setPosition(position === 'bottom' ? 'right' : 'bottom')} />
+                  <IconButton
+                    icon={position === 'bottom' ? SidebarAltIcon : BottomBarIcon}
+                    label={position === 'bottom' ? 'Move addon panel to right' : 'Move addon panel to bottom'}
+                    onPress={() => setPosition(position === 'bottom' ? 'right' : 'bottom')}
+                  />
                 ) : null}
-                <IconButton icon={CloseIcon} onPress={() => setPanelOpen(false)} />
+                <IconButton icon={CloseIcon} label="Hide addon panel" onPress={() => setPanelOpen(false)} />
               </View>
             }
           />
@@ -146,10 +150,10 @@ function Toolbar({ left, sidebarOpen, panelOpen, onSidebar, onPanel, onFullscree
   return (
     <View layout={{ position: 'absolute', left, right: 0, top: 0, height: insets.top + TOOLBAR_HEIGHT + 1, paddingTop: insets.top, paddingRight: insets.right, paddingLeft: sidebarOpen ? 0 : insets.left }} style={{ background: theme.barBg }}>
       <View layout={{ flexDirection: 'row', alignItems: 'center', height: TOOLBAR_HEIGHT, paddingHorizontal: 6, gap: 4 }}>
-        {sidebarOpen ? null : <IconButton icon={MenuIcon} onPress={onSidebar} />}
+        {sidebarOpen ? null : <IconButton icon={MenuIcon} label="Show sidebar" onPress={onSidebar} />}
         <Text fontSize={13} fontWeight="bold" color={theme.barTextColor} numberOfLines={1} layout={{ flex: 1, paddingHorizontal: 8 }}>{name}</Text>
-        <IconButton icon={ExpandIcon} onPress={onFullscreen} />
-        <IconButton icon={BottomBarToggleIcon} active={panelOpen} onPress={onPanel} />
+        <IconButton icon={ExpandIcon} label="Enter full screen" onPress={onFullscreen} />
+        <IconButton icon={BottomBarToggleIcon} label={panelOpen ? 'Hide addon panel' : 'Show addon panel'} active={panelOpen} onPress={onPanel} />
       </View>
       <View layout={{ height: 1 }} style={{ background: theme.appBorderColor }} />
     </View>

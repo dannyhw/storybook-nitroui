@@ -383,4 +383,5 @@ Each is marked with a `// TODO:` in the source.
 - There are no dynamic system colors yet (#895), so the theme picks colors from `useColorScheme`.
 - Storybook's `core/docgen` service is internal-only. It is read with `{ internal: true }`.
 - There is no native view snapshot API, so screenshots use `simctl`/`adb` and crop to the canvas frame. They do not work on physical devices and include anything drawn over the canvas, such as the manager sheet or the error toast.
+- `View` has no accessibility props (label, role, state). Icon buttons, tabs and text buttons in the manager use the `Accessible` view from `storybook-nitroui-containers`, which sets them natively.
 - The web preview's browser-only addons (`@storybook/addon-*` preview annotations, such as addon-mcp's) are left out of the device bundle because they touch `window`.

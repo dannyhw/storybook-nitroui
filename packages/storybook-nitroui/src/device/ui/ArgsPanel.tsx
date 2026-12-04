@@ -54,7 +54,7 @@ export function ArgsPanel() {
       <View layout={{ flexDirection: 'row', alignItems: 'center', minHeight: 40, paddingLeft: 20, paddingRight: 8 }}>
         <Text fontSize={13} fontWeight="bold" color={theme.textMutedColor} layout={{ width: NAME_COLUMN }}>Name</Text>
         <Text fontSize={13} fontWeight="bold" color={theme.textMutedColor} layout={{ flex: 1, paddingLeft: 15 }}>Control</Text>
-        <IconButton icon={UndoIcon} disabled={!modified} onPress={() => api.resetArgs(storyId)} />
+        <IconButton icon={UndoIcon} label="Reset controls" disabled={!modified} onPress={() => api.resetArgs(storyId)} />
       </View>
       {sections.map((section) => (
         <Fragment key={section.key}>

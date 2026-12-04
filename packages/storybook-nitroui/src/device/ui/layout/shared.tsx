@@ -1,5 +1,6 @@
 import { useMemo, useSyncExternalStore } from 'react'
 import { useRootContext, useSafeAreaInsets, View } from 'nitro-ui-renderer'
+import { Accessible } from 'storybook-nitroui-containers'
 import { useStorybookState } from '../../hooks.ts'
 import { Icon } from '../icons/Icon.tsx'
 import { CloseFullscreenIcon } from '../icons/managerIcons.ts'
@@ -56,9 +57,9 @@ export function ExitFullscreenButton({ onPress }: { onPress: () => void }) {
   const insets = useSafeAreaInsets()
   const tap = useTap(onPress)
   return (
+    // The shadow needs a NitroUI View; the button inside it fills the frame.
     <View
-      gestureRecognizers={tap}
-      layout={{ position: 'absolute', right: 16 + insets.right, bottom: 16 + insets.bottom, width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderWidth: 1 }}
+      layout={{ position: 'absolute', right: 16 + insets.right, bottom: 16 + insets.bottom, width: 40, height: 40, borderWidth: 1 }}
       style={{
         background: theme.appContentBg,
         borderColor: theme.appBorderColor,
@@ -66,7 +67,15 @@ export function ExitFullscreenButton({ onPress }: { onPress: () => void }) {
         boxShadow: [{ offsetX: 0, offsetY: 1, blurRadius: 3, color: 0x0000001a }],
       }}
     >
-      <Icon icon={CloseFullscreenIcon} size={16} color={theme.color.mediumdark} />
+      <Accessible
+        accessibilityLabel="Exit full screen"
+        accessibilityRole="button"
+        onAccessibilityActivate={onPress}
+        gestureRecognizers={tap}
+        layout={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}
+      >
+        <Icon icon={CloseFullscreenIcon} size={16} color={theme.color.mediumdark} />
+      </Accessible>
     </View>
   )
 }

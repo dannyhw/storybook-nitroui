@@ -7,6 +7,8 @@ Native container views for [storybook-nitroui](../../README.md), built as a Nitr
   The screen behind it stays visible and interactive at collapsed and medium.
 - **`PreviewContainer`**: overrides the environment (color scheme, layout direction, text size, locale, viewport)
   for its subtree only, like Xcode Previews variants or Compose `@Preview`.
+- **`Accessible`**: a view with an accessibility label, role (button, tab, tab list) and state, for icon-only
+  buttons and tabs that VoiceOver, TalkBack and UI automation should see. NitroUI's `View` has no such props yet.
 - **`VectorIcon`**: draws SVG paths natively (`CAShapeLayer` on iOS, `Path` on Android), for icon sets such as
   `@storybook/icons`.
 
@@ -94,6 +96,33 @@ const [covered, setCovered] = useState(0)
   would live in a different view controller outside the host view's subtree. An embedded sheet keeps renderer-owned
   children as plain subviews of the host (the same ownership model as `nitro-ui-glass`), works identically on
   both platforms, and leaves presentation to the story.
+
+## `Accessible`
+
+```tsx
+import { Accessible } from 'storybook-nitroui-containers'
+
+<Accessible
+  accessibilityLabel="Enter full screen"
+  accessibilityRole="button"
+  onAccessibilityActivate={onPress}
+  gestureRecognizers={tap}          // the same handler as the tap recognizer
+  layout={{ width: 36, height: 36, alignItems: 'center', justifyContent: 'center' }}
+>
+  <VectorIcon paths={…} />
+</Accessible>
+```
+
+- With an `accessibilityLabel` the view is one element (`isAccessibilityElement` on iOS, a focusable node with a
+  `contentDescription` on Android) and its children are hidden from assistive technologies. Without one it is a
+  plain container.
+- `accessibilityRole`: `'button'` (`.button` trait, `android.widget.Button`), `'tab'` (`.button` trait inside a tab
+  list, `ActionBar.Tab` like Material's `TabLayout`), or `'tabList'` for the tabs' container (`.tabBar` trait,
+  `TabWidget`), so VoiceOver reads "Tab, 1 of 3".
+- `accessibilityState={{ selected, disabled }}` and `accessibilityValue` (read after the label; Android's
+  `stateDescription`).
+- `onAccessibilityActivate` runs on a VoiceOver or TalkBack double-tap. Pass the tap recognizer's handler.
+- It takes the shared view props (`layout`, `style` without `boxShadow`, `gestureRecognizers`).
 
 ## `VectorIcon`
 
