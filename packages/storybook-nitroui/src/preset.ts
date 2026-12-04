@@ -29,9 +29,12 @@ export const typescript: PresetProperty<'typescript'> = async (existing, options
   if (existing?.docgenSpecifier !== undefined) return existing
   try {
     const appRequire = createRequire(join(options.configDir, 'main.js'))
-    const { version } = JSON.parse(readFileSync(appRequire.resolve('typescript/package.json'), 'utf8')) as { version: string }
+    const manifest = appRequire.resolve('typescript/package.json')
+    const { version } = JSON.parse(readFileSync(manifest, 'utf8')) as { version: string }
     // TypeScript 6 has the compiler API and 7.1+ the native one; 7.0 has neither.
-    if (isTypeScriptUsableForDocgen(version, recommendedTypeScriptDocgenApis(SupportedRenderer.REACT))) return existing
+    // Pin it: without a specifier, docgen resolves `typescript` from @storybook/react, which a hoisted
+    // monorepo can place next to a different TypeScript.
+    if (isTypeScriptUsableForDocgen(version, recommendedTypeScriptDocgenApis(SupportedRenderer.REACT))) return { ...existing, docgenSpecifier: dirname(manifest) }
   } catch {
     // No `typescript` in the app.
   }

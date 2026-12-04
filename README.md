@@ -65,7 +65,7 @@ bun run storybook:ios                # or storybook:android
 ```
 
 `init` adds `.storybook/{main.ts,preview.tsx,index.tsx}` and the `storybook*` scripts, and adds
-`storybook-static` and `*storybook.log` to `.gitignore`. If the app has no stories yet, it also adds an
+`storybook-static` and `*storybook.log` to the app's `.gitignore` if it has one. If the app has no stories yet, it also adds an
 example `Button` component with stories in `src/stories/`. Stories are `*.stories.tsx` files anywhere under
 `src/`. It then installs the packages at the versions this release is built for, with the package manager
 of the app's lockfile. `--skip-install` prints the install command instead.

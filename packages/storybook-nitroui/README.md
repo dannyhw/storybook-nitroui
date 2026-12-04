@@ -14,13 +14,13 @@ bunx storybook-nitroui@latest init
 ```
 
 `init` writes the three `.storybook` files below, adds the package scripts and adds `storybook-static` and
-`*storybook.log` to `.gitignore`. In an app without stories, it also adds an example `Button` with stories in
+`*storybook.log` to the app's `.gitignore` if it has one. In an app without stories, it also adds an example `Button` with stories in
 `src/stories/`. Then it installs the packages with the package manager of the app's lockfile (Bun, npm, pnpm
 or Yarn). With `--skip-install` it prints the command instead. With Bun, that is:
 
 ```sh
-bun add storybook-nitroui-controls@<version> storybook-nitroui-containers@<version> nitro-mmkv@0.3.0
-bun add -D storybook@11.0.1 storybook-nitroui@<version>
+bun add --exact storybook-nitroui-controls@<version> storybook-nitroui-containers@<version> nitro-mmkv@0.3.0
+bun add -D --exact storybook@11.0.1 storybook-nitroui@<version>
 ```
 
 The first three contain native views, so they must be direct dependencies of the app for `nitro-ui prepare`

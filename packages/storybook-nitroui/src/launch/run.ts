@@ -237,7 +237,7 @@ async function startStorybook(options: RunOptions, network: boolean, out: Output
   try {
     manifestPath = require.resolve('storybook/package.json')
   } catch {
-    throw new CommandError('The storybook package is not installed in this app', 'Add storybook and storybook-nitroui as dev dependencies (`nitro-storybook init` lists them).')
+    throw new CommandError('The storybook package is not installed in this app', 'Run `nitro-storybook init` to install them.')
   }
   const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as { bin: string | Record<string, string> }
   const bin = join(dirname(manifestPath), typeof manifest.bin === 'string' ? manifest.bin : manifest.bin.storybook ?? Object.values(manifest.bin)[0]!)

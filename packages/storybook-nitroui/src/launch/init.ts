@@ -122,7 +122,9 @@ function detectPackageManager(root: string): PackageManager {
 
 function addCommand(packageManager: PackageManager, packages: string[], dev: boolean) {
   const add = packageManager === 'npm' ? ['npm', 'install'] : [packageManager, 'add']
-  return [...add, ...(dev ? ['-D'] : []), ...packages]
+  // npm saves `^` ranges by default (and any package manager can be set to with a save prefix).
+  const exact = packageManager === 'npm' || packageManager === 'pnpm' ? '--save-exact' : '--exact'
+  return [...add, ...(dev ? ['-D'] : []), exact, ...packages]
 }
 
 /** What create-storybook adds to .gitignore: `storybook build` output and Storybook's log files. */
@@ -207,7 +209,7 @@ export async function initCommand(root: string, configDir: string, options: { sk
   for (const file of created) out.log(`Created ${file}`)
   if (added.length > 0) out.log(`Added scripts: ${added.join(', ')}`)
   if (ignored.length > 0) out.log(`Added to .gitignore: ${ignored.join(', ')}`)
-  if (created.length === 0 && added.length === 0 && install.length === 0) out.log('Already set up')
+  if (created.length === 0 && added.length === 0 && ignored.length === 0 && install.length === 0) out.log('Already set up')
   if (install.length > 0 && options.skipInstall) {
     out.log(`Install the packages: ${install.join(' && ')}`)
   } else {
