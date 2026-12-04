@@ -1,6 +1,7 @@
 import { useReducer, useState } from 'react'
 import { Text, View } from 'nitro-ui-renderer'
 import { CodeEditor, Switch } from 'storybook-nitroui-controls'
+import { Accessible } from 'storybook-nitroui-containers'
 import type { ControlProps } from '../controls.tsx'
 import { Icon, type IconData } from '../icons/Icon.tsx'
 import { TextButton, useTap } from '../primitives.tsx'
@@ -132,12 +133,17 @@ const AddIcon: IconData = {
 }
 
 /** A borderless icon button for removing an entry, sized for touch. */
-function RemoveButton({ onPress, theme }: { onPress: () => void; theme: Theme }) {
+function RemoveButton({ label, onPress, theme }: { label: string; onPress: () => void; theme: Theme }) {
   const tap = useTap(onPress)
   return (
-    <View gestureRecognizers={tap} layout={{ width: 32, height: 32, alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+    <Accessible
+      accessibilityLabel={label}
+      accessibilityRole="button"
+      gestureRecognizers={tap}
+      layout={{ width: 32, height: 32, alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}
+    >
       <Icon icon={RemoveIcon} size={16} color={theme.error} />
-    </View>
+    </Accessible>
   )
 }
 
@@ -145,10 +151,15 @@ function RemoveButton({ onPress, theme }: { onPress: () => void; theme: Theme })
 function AddButton({ title, onPress, theme }: { title: string; onPress: () => void; theme: Theme }) {
   const tap = useTap(onPress)
   return (
-    <View gestureRecognizers={tap} layout={{ flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', minHeight: 32, paddingRight: 8 }}>
+    <Accessible
+      accessibilityLabel={title}
+      accessibilityRole="button"
+      gestureRecognizers={tap}
+      layout={{ flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', minHeight: 32, paddingRight: 8 }}
+    >
       <Icon icon={AddIcon} size={16} color={theme.secondary} />
       <Text fontSize={13} fontWeight="bold" color={theme.secondary}>{title}</Text>
-    </View>
+    </Accessible>
   )
 }
 
@@ -169,7 +180,7 @@ function TreeNode({ path, name, value, root, readOnly, onChange, depth, onRemove
   const label = name === undefined ? null : (
     <Text fontSize={14} fontWeight="medium" color={theme.label} numberOfLines={1} layout={{ minWidth: 56, maxWidth: 120, flexShrink: 0 }}>{name}</Text>
   )
-  const remove = readOnly || onRemove === undefined ? null : <RemoveButton onPress={onRemove} theme={theme} />
+  const remove = readOnly || onRemove === undefined ? null : <RemoveButton label={`Remove ${name ?? 'item'}`} onPress={onRemove} theme={theme} />
   if (!container) {
     return (
       <View layout={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 34 }}>
@@ -197,11 +208,18 @@ function TreeNode({ path, name, value, root, readOnly, onChange, depth, onRemove
     <View layout={{ gap: rowGap }}>
       {nested ? (
         <View layout={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 34 }}>
-          <View gestureRecognizers={toggle} layout={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1, minHeight: 34 }}>
+          {/* A disclosure button, like web's tree toggle (`aria-expanded`): NitroUI has no expanded state, so it is in the value. */}
+          <Accessible
+            accessibilityLabel={name}
+            accessibilityValue={`${summary(value)}, ${open ? 'expanded' : 'collapsed'}`}
+            accessibilityRole="button"
+            gestureRecognizers={toggle}
+            layout={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1, minHeight: 34 }}
+          >
             <Text fontSize={12} color={theme.secondaryLabel} layout={{ width: 10 }}>{open ? '▾' : '▸'}</Text>
             {label}
             <Text fontSize={13} color={theme.secondaryLabel}>{summary(value)}</Text>
-          </View>
+          </Accessible>
           {remove}
         </View>
       ) : null}

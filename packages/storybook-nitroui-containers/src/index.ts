@@ -1,3 +1,5 @@
+export { Accessible, type AccessibleProps } from './Accessible'
+export type { AccessibilityRole } from './specs/AccessibilityRole'
 export { BottomSheet, type BottomSheetProps } from './BottomSheet'
 export { PreviewContainer, type PreviewContainerProps } from './PreviewContainer'
 export {

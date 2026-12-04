@@ -112,7 +112,14 @@ export function StoryTree({ onSelect, highlightSelection = true, bottomPadding =
     <View layout={{ flex: 1 }}>
       <View layout={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 12, paddingBottom: 8 }}>
         <SearchField input={search} theme={theme} onQuery={setQuery} />
-        {allTags.length > 0 ? <IconButton icon={FilterIcon} active={showTags || tags.length > 0} onPress={() => setShowTags((open) => !open)} /> : null}
+        {allTags.length > 0 ? (
+          <IconButton
+            icon={FilterIcon}
+            label={tags.length > 0 ? `${tags.length} active tag ${tags.length === 1 ? 'filter' : 'filters'}` : 'Tag filters'}
+            active={showTags || tags.length > 0}
+            onPress={() => setShowTags((open) => !open)}
+          />
+        ) : null}
       </View>
       {showTags && allTags.length > 0 ? (
         <View layout={{ paddingHorizontal: 12, paddingBottom: 8 }}>
@@ -210,6 +217,7 @@ function SearchField({ input, theme, onQuery }: { input: RefObject<TextInputRef 
       {hasText ? (
         <IconButton
           icon={CloseIcon}
+          label="Clear search"
           size={28}
           onPress={() => {
             input.current?.setText('')
