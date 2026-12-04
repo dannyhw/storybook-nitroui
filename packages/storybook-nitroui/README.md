@@ -156,7 +156,7 @@ HTTP API (no browser Origin needed):
 
 ## MCP
 
-`storybook dev` serves an MCP endpoint at `http://localhost:6006/storybook-nitroui/mcp`. Add it to your MCP
+`storybook dev` serves an MCP endpoint at `http://127.0.0.1:6006/storybook-nitroui/mcp`. Add it to your MCP
 client as a streamable HTTP server.
 
 Tools:

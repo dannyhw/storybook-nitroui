@@ -109,7 +109,9 @@ function hasStories(directory: string): boolean {
 }
 
 const SCRIPTS: Record<string, string> = {
-  'storybook': 'storybook dev',
+  // storybook-nitroui pins an exact Storybook version, so Storybook's "new version available, run
+  // storybook upgrade" message only suggests an upgrade that breaks the pin.
+  'storybook': 'storybook dev --no-version-updates',
   'storybook:ios': 'nitro-storybook ios',
   'storybook:android': 'nitro-storybook android',
   'build-storybook': 'storybook build',

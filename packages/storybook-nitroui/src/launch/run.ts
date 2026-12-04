@@ -14,7 +14,7 @@ import { API_PATH, MCP_PATH } from '../remote/protocol.ts'
 import { launchApp, portsReversed, prepareApp, reversePorts } from './app.ts'
 import { bootEmulator, bootSimulator, chooseDevice, deviceKey, listDevices, needsNetwork, type Device, type Platform } from './devices.ts'
 import { CommandError, sleep, which } from './exec.ts'
-import { deviceHost, freePort, isLoopback } from './net.ts'
+import { deviceHost, freePort, isLoopback, storybookUrl } from './net.ts'
 import { isAlive, readMemory, runningServers, stateDirectory, writeMemory, type ServerState } from './state.ts'
 
 export type Output = {
@@ -216,7 +216,7 @@ async function connectStorybook(options: RunOptions, network: boolean, out: Outp
         out.log(`The running Storybook on port ${state.storybookPort} only listens on localhost; starting another for the phone`)
         continue
       }
-      const url = `http://localhost:${state.storybookPort}`
+      const url = storybookUrl(state.storybookPort)
       const info = await fetchInfo(url)
       if (info === undefined) continue
       out.log(`Using the running Storybook at ${url} (pid ${state.pid})`)
@@ -244,8 +244,10 @@ async function startStorybook(options: RunOptions, network: boolean, out: Output
 
   const port = options.port ?? await freePort(6006, options.devicePort === undefined ? [] : [options.devicePort])
   const listenHost = network || (options.host !== undefined && !isLoopback(options.host)) ? '0.0.0.0' : undefined
-  const args = [bin, 'dev', '--ci', '--exact-port', '--port', String(port), '--config-dir', options.configDir, ...(listenHost === undefined ? [] : ['--host', listenHost]), ...options.storybookArgs]
-  const env: Record<string, string | undefined> = { ...process.env, [ENV.host]: options.host, [ENV.port]: options.devicePort?.toString() }
+  // --no-version-updates: the Storybook version is pinned to this package's peer dependency, so the
+  // "new version available, run storybook upgrade" message would suggest an upgrade that breaks it.
+  const args = [bin, 'dev', '--ci', '--no-version-updates', '--exact-port', '--port', String(port), '--config-dir', options.configDir, ...(listenHost === undefined ? [] : ['--host', listenHost]), ...options.storybookArgs]
+  const env: Record<string, string | undefined> = { ...process.env, [ENV.host]: options.host, [ENV.port]: options.devicePort?.toString(), [ENV.launcher]: '1' }
 
   let log: string | undefined
   let stdio: ('ignore' | 'inherit' | number)[]
@@ -258,14 +260,14 @@ async function startStorybook(options: RunOptions, network: boolean, out: Output
     // JSON mode keeps stdout for events.
     stdio = out.json ? ['ignore', 2, 2] : ['ignore', 'inherit', 'inherit']
   }
-  out.log(`Starting Storybook on http://localhost:${port}${listenHost === undefined ? '' : ' (also on the network)'}`)
+  out.log(`Starting Storybook on ${storybookUrl(port)}${listenHost === undefined ? '' : ' (also on the network)'}`)
   const child = spawn(node, args, { cwd: options.root, env, stdio, detached: options.detach })
   if (options.detach) {
     child.unref()
     if (typeof stdio[1] === 'number') closeSync(stdio[1])
   }
 
-  const url = `http://localhost:${port}`
+  const url = storybookUrl(port)
   const deadline = Date.now() + options.timeoutMs
   let exited: number | null = null
   child.once('exit', (code) => { exited = code ?? 1 })
@@ -315,7 +317,7 @@ export async function devicesCommand(platform: Platform | undefined, out: Output
 
 export async function statusCommand(root: string, out: Output) {
   const servers = await Promise.all(runningServers(root).map(async (state) => {
-    const url = `http://localhost:${state.storybookPort}`
+    const url = storybookUrl(state.storybookPort)
     const response = await fetch(`${url}${API_PATH}/devices`, { signal: AbortSignal.timeout(2000) }).catch(() => undefined)
     const devices = response?.ok ? ((await response.json()) as { devices: { key: string; label: string }[] }).devices : []
     return { ...state, url, devices: devices.map((device) => device.key) }
@@ -346,8 +348,8 @@ export async function stopCommand(root: string, port: number | undefined, out: O
   const deadline = Date.now() + 10_000
   while (servers.some((server) => isAlive(server.pid)) && Date.now() < deadline) await sleep(200)
   for (const server of servers) if (isAlive(server.pid)) process.kill(server.pid, 'SIGKILL')
-  out.event('stopped', { servers: servers.map((server) => ({ url: `http://localhost:${server.storybookPort}`, pid: server.pid })) })
-  out.log(servers.length === 0 ? 'No Storybook running for this project' : `Stopped ${servers.map((server) => `http://localhost:${server.storybookPort}`).join(', ')}`)
+  out.event('stopped', { servers: servers.map((server) => ({ url: storybookUrl(server.storybookPort), pid: server.pid })) })
+  out.log(servers.length === 0 ? 'No Storybook running for this project' : `Stopped ${servers.map((server) => storybookUrl(server.storybookPort)).join(', ')}`)
   return 0
 }
 

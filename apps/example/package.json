@@ -8,7 +8,7 @@
     "ios": "nitro-ui ios",
     "android": "nitro-ui android",
     "typecheck": "tsc --noEmit",
-    "storybook": "storybook dev --port 6006 --ci",
+    "storybook": "storybook dev --port 6006 --ci --no-version-updates",
     "storybook:ios": "nitro-storybook ios",
     "storybook:android": "nitro-storybook android",
     "build-storybook": "storybook build",

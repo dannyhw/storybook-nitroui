@@ -59,3 +59,6 @@ export function deviceHost(configured: string | undefined, needsNetwork: boolean
 export function isLoopback(host: string) {
   return host === 'localhost' || host === '127.0.0.1' || host === '::1'
 }
+
+/** This computer's Storybook on `port`, spelled the way `storybook dev` prints it ("Local: http://127.0.0.1:6006/"). */
+export const storybookUrl = (port: number) => `http://127.0.0.1:${port}`
