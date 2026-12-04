@@ -1,6 +1,6 @@
 /**
  * Bun dev server for the on-device Storybook. Speaks the NitroUI dev launcher protocol (`/client.js`,
- * `/app.js`, `/hmr`, `/symbolicate`, `/assets/*`), modelled on `nitro-ui-bundler/src/dev.ts`, but
+ * `/app.js`, `/hmr`, `/symbolicate`, `/open-in-editor`, `/assets/*`), modelled on `nitro-ui-bundler/src/dev.ts`, but
  * bundles the Storybook entry and serves the `virtual:storybook-nitroui/*` modules Node generates.
  *
  * TODO: NitroUI's dev server has no plugin or route hook, so this duplicates its protocol handling.
@@ -12,6 +12,7 @@ import type { BundleError, RolldownPluginOption } from 'rolldown'
 import { dev, type DevEngine } from 'rolldown/experimental'
 import { bundleDevClient } from 'nitro-ui-bundler'
 import { inlinePlatform, nativeAssets, reactCompiler, SourceMaps, type BundlePlatform, type DevServerAssets } from 'nitro-ui-bundler/internal'
+import { openInEditor } from './openInEditor.ts'
 import { clientRuntime, optimizeNitroReexports, refreshPlugin, serverArguments, storybookVirtualModules } from './plugins.ts'
 
 type Update = { type: string; [key: string]: unknown }
@@ -130,6 +131,7 @@ const server = serve<Client>({
     if (url.pathname === '/symbolicate' && request.method === 'POST') {
       return Response.json(await sourceMaps.symbolicate(await request.text()))
     }
+    if (url.pathname === '/open-in-editor' && request.method === 'POST') return openInEditor(request, options.root, sourceMaps)
     if (url.pathname === '/hmr') {
       const platform = requestPlatform(url)
       if (platform === undefined) return new Response('Expected ?platform=ios or ?platform=android', { status: 400 })
