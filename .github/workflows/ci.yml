@@ -17,3 +17,5 @@ jobs:
       - run: bun run typecheck
       # The declarations each package publishes (`prepack` builds them for releases).
       - run: bun run build:types
+      # ...checked as an app reads them: no leaked virtual modules or globals, no `any` exports.
+      - run: bun run check:types

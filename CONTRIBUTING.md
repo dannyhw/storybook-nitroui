@@ -34,6 +34,7 @@ bun run storybook:ios          # or storybook:android
 ```sh
 bun run typecheck                                  # every package
 bun run build:types                                # the declarations each package publishes
+bun run check:types                                # ...type-checked as an app reads them
 cd apps/example
 bunx nitro-storybook ios --detach                  # Storybook on a simulator, returns when ready
 bunx nitro-storybook test                          # stories tagged `test`, rendered on the device
@@ -65,6 +66,12 @@ Native changes need a rebuild. `nitro-storybook` rebuilds by itself when native 
   function whose return type TypeScript can't name in a declaration fails `build:types` (CI runs it); give it
   an explicit return type. The builder's virtual modules and the device runtime's globals are declared in
   `src/device/virtual.d.ts`, which the files using them reference, so they stay out of the declarations.
+  `bun run check:types` (in CI and before a release) fails if a declaration mentions a `virtual:` module, adds
+  globals or keeps a `/// <reference>`, and type-checks `packages/storybook-nitroui/test/types` against the
+  declarations under NitroUI's base config with strict extras and no `skipLibCheck`.
+- Storybook's docs (component descriptions read from declarations) resolve packages through the `types`
+  condition and ignore `customConditions`, so in the workspace they can't find this repo's packages until
+  `bun run build:types` has run. Run it if docs for components from these packages go missing.
 - When working around a missing NitroUI API, mark it with a `// TODO:` and list it under "NitroUI
   workarounds" in [packages/storybook-nitroui/README.md](packages/storybook-nitroui/README.md).
 

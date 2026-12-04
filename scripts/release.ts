@@ -72,6 +72,10 @@ if (pending.length === 0) {
   process.exit(0)
 }
 
+// `prepack` builds each package's declarations again; check them once, as an app reads them, before packing.
+run(['bun', 'run', 'build:types'])
+run(['bun', 'run', 'check:types'])
+
 const outDir = mkdtempSync(join(tmpdir(), 'storybook-nitroui-release-'))
 try {
   for (const { directory, manifest } of pending) {
