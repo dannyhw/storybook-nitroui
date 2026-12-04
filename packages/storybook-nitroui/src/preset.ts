@@ -3,7 +3,7 @@ import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { isTypeScriptUsableForDocgen, recommendedTypeScriptDocgenApis } from 'storybook/internal/common'
-import { SupportedRenderer, type PresetProperty } from 'storybook/internal/types'
+import { SupportedRenderer, type Options, type PresetProperty } from 'storybook/internal/types'
 
 /**
  * Framework preset for `framework: 'storybook-nitroui'`.
@@ -61,6 +61,16 @@ export const features: PresetProperty<'features'> = async (existing) => ({
 export const previewAnnotations: PresetProperty<'previewAnnotations'> = async () => [
   fileURLToPath(import.meta.resolve('./renderer/entry-preview.ts')),
 ]
+
+/**
+ * Registers the `nitroui` device toolset where core registers its own (`stories`, `docs`), so
+ * `storybook tools nitroui ...` and the tools SDK find it, not only the MCP endpoint.
+ */
+export const services = async (existing: unknown, options: Options) => {
+  const { registerNitroToolset } = await import('./mcp/toolset.ts')
+  registerNitroToolset(options)
+  return existing
+}
 
 /** Registers the device test provider in the web UI's Testing widget. */
 export const managerEntries = async (entries: string[] = []) => [

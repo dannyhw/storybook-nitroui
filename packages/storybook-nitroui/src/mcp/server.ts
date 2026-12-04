@@ -65,7 +65,7 @@ function registerMethod(server: McpServer<any>, toolset: AnyToolsetDefinition, m
   )
 }
 
-export function createMcpHandler(options: { origin: string; version: string; deviceToolset: AnyToolsetDefinition }) {
+export function createMcpHandler(options: { origin: string; version: string; root: string; deviceToolset: AnyToolsetDefinition }) {
   let transport: HttpTransport<any> | undefined
 
   function initialize() {
@@ -80,6 +80,7 @@ export function createMcpHandler(options: { origin: string; version: string; dev
           'nitroui-get-actions to read handler calls, and nitroui-run-tests to render many stories as tests.',
           'Use the docs tools for component APIs before writing stories.',
           'There is no DOM: play functions, canvas queries and userEvent do not run on the device, so check behaviour with args, actions and screenshots.',
+          `This Storybook serves the app at ${options.root}; if that is not your project, its Storybook runs on another port (\`nitro-storybook status\` prints its MCP URL).`,
         ].join(' '),
         capabilities: { tools: { listChanged: false } },
       },

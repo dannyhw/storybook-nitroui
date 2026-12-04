@@ -10,15 +10,15 @@ import { fileURLToPath } from 'node:url'
 import { isValidHost } from 'storybook/internal/core-server'
 import { logger } from 'storybook/internal/node-logger'
 import type { Options, StoryIndex } from 'storybook/internal/types'
-import { registerToolset } from 'storybook/open-service'
 import { createMcpHandler } from '../mcp/server.ts'
-import { createNitroToolset } from '../mcp/toolset.ts'
+import { registerNitroToolset } from '../mcp/toolset.ts'
 import { API_PATH, MCP_PATH } from '../remote/protocol.ts'
 import { registerTestProvider, runDeviceTests, type TestRunOptions } from '../test-runner/run.ts'
-import { deviceActions, renderOnDevice, screenshot } from './device-tools.ts'
+import { deviceActions, deviceState, renderOnDevice, screenshot } from './device-tools.ts'
 import { proxyIframeHtml } from './proxy-iframe.ts'
 import { storybookUrl } from '../launch/net.ts'
 import { getRelay } from './relay.ts'
+import { RequestError } from './requests.ts'
 import { captureScreen, cropToFrame } from './screenshot.ts'
 
 type Request = IncomingMessage & { query?: Record<string, string>; params?: Record<string, string> }
@@ -33,9 +33,22 @@ function json(response: ServerResponse, status: number, body: unknown) {
   response.end(JSON.stringify(body))
 }
 
-async function readJson(request: IncomingMessage) {
+/** The JSON object in the body; with `fields`, a field it does not list is a 400 naming them. */
+async function readJson(request: IncomingMessage, route: string, fields?: readonly string[]) {
   const body = await buffer(request)
-  return body.length === 0 ? {} : JSON.parse(body.toString()) as Record<string, unknown>
+  if (body.length === 0) return {}
+  let value: unknown
+  try {
+    value = JSON.parse(body.toString())
+  } catch (error) {
+    throw new RequestError(`The body of ${route} is not JSON: ${error instanceof Error ? error.message : String(error)}`)
+  }
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) throw new RequestError(`The body of ${route} must be a JSON object`)
+  const unknown = fields === undefined ? [] : Object.keys(value).filter((key) => !fields.includes(key))
+  if (unknown.length > 0) {
+    throw new RequestError(`Unknown field${unknown.length === 1 ? '' : 's'} ${unknown.map((key) => `"${key}"`).join(', ')}; ${route} takes ${fields!.join(', ')}. GET ${API_PATH} lists the routes.`)
+  }
+  return value as Record<string, unknown>
 }
 
 function query(request: Request) {
@@ -45,7 +58,7 @@ function query(request: Request) {
 function route(handler: (request: Request, response: ServerResponse) => Promise<void>): Handler {
   return (request, response) => {
     handler(request, response).catch((error: unknown) => {
-      if (!response.headersSent) json(response, 500, { error: error instanceof Error ? error.message : String(error) })
+      if (!response.headersSent) json(response, error instanceof RequestError ? error.status : 500, { error: error instanceof Error ? error.message : String(error) })
       else response.end()
     })
   }
@@ -68,7 +81,6 @@ export async function startRemote({ router, server, options, getIndex, devServer
   relay.attach(server, isAllowedOrigin)
   const port = options.port ?? 6006
   const root = resolve(options.configDir, '..')
-  const outputs = join(root, '.nitro', 'storybook')
 
   // Browsers send Origin; agents and the CLI do not. Refuse pages from other sites (DNS rebinding).
   const guard = (handler: Handler): Handler => (request, response, next) => {
@@ -106,6 +118,21 @@ export async function startRemote({ router, server, options, getIndex, devServer
   }))
 
   // ---- HTTP API ----
+  const mcpUrl = `${storybookUrl(port)}${MCP_PATH}`
+  // What each route takes. GET /storybook-nitroui/api serves it, and request errors point to it.
+  const renderFields = ['storyId', 'args', 'globals', 'resetArgs', 'remount', 'timeoutMs', 'device'] as const
+  const testFields = ['include', 'tags', 'excludeTags', 'device', 'timeoutMs', 'screenshotsEnabled', 'updateScreenshots', 'screenshotDirectory', 'screenshots'] as const
+  const routes = {
+    'GET /info': 'Version, project root, ports and connected devices',
+    'GET /devices': 'Connected devices, most recent first',
+    'GET /state?device=': 'The story shown on the device, its args, the globals and the last render',
+    'POST /render': `Select a story and/or change it, then wait for the native render. JSON body: { ${renderFields.join(', ')} }, all optional`,
+    'GET /screenshot?storyId=&scope=canvas|screen&device=': 'PNG of the story canvas (or the whole screen) after it rendered',
+    'GET /actions?since=&clear=&device=': 'Logged actions (onPress and other handlers) after seq `since`; `clear=true` empties the log',
+    'GET /wait-for-device?device=&timeout=': 'Waits until a device connects (timeout in ms, default 120000)',
+    'POST /test': `Renders stories as tests and streams NDJSON results. JSON body: { ${testFields.join(', ')} }`,
+  }
+  router.get(API_PATH, guard((_request, response) => json(response, 200, { root, mcp: mcpUrl, tools: 'npx storybook tools nitroui', routes })))
   const info = { version, root, pid: process.pid, storybookPort: port, devServerPort: devServer.port, devServerHost: devServer.host, listenHost: options.host }
   router.get(`${API_PATH}/info`, guard((_request, response) => json(response, 200, { ...info, devices: relay.listDevices() })))
   router.get(`${API_PATH}/devices`, guard((_request, response) => json(response, 200, { devices: relay.listDevices() })))
@@ -114,8 +141,11 @@ export async function startRemote({ router, server, options, getIndex, devServer
     const device = await relay.waitForDevice(params.get('device') ?? undefined, Number(params.get('timeout') ?? 120_000))
     json(response, 200, { device })
   })))
+  router.get(`${API_PATH}/state`, guard(route(async (request, response) => {
+    json(response, 200, await deviceState(query(request).get('device') ?? undefined))
+  })))
   router.post(`${API_PATH}/render`, guard(route(async (request, response) => {
-    const { device, ...params } = await readJson(request)
+    const { device, ...params } = await readJson(request, 'POST /render', renderFields)
     json(response, 200, await renderOnDevice(device as string | undefined, params))
   })))
   router.get(`${API_PATH}/screenshot`, guard(route(async (request, response) => {
@@ -127,10 +157,10 @@ export async function startRemote({ router, server, options, getIndex, devServer
   })))
   router.get(`${API_PATH}/actions`, guard(route(async (request, response) => {
     const params = query(request)
-    json(response, 200, await deviceActions(params.get('device') ?? undefined, Number(params.get('since') ?? 0)))
+    json(response, 200, await deviceActions(params.get('device') ?? undefined, Number(params.get('since') ?? 0), params.get('clear') === 'true'))
   })))
   router.post(`${API_PATH}/test`, guard(route(async (request, response) => {
-    const body = await readJson(request) as TestRunOptions & { screenshotDirectory?: string; updateScreenshots?: boolean; screenshotsEnabled?: boolean }
+    const body = await readJson(request, 'POST /test', testFields) as TestRunOptions & { screenshotDirectory?: string; updateScreenshots?: boolean; screenshotsEnabled?: boolean }
     const options: TestRunOptions = {
       include: body.include,
       tags: body.tags,
@@ -154,23 +184,15 @@ export async function startRemote({ router, server, options, getIndex, devServer
   })))
 
   // ---- toolset, MCP and test provider ----
-  const toolset = createNitroToolset({
-    getIndex,
-    screenshotDirectory: join(outputs, 'screenshots'),
-    testScreenshotDirectory: join(root, '.storybook', 'screenshots'),
-  })
-  try {
-    registerToolset(toolset)
-  } catch (error) {
-    logger.debug(`storybook-nitroui: toolset already registered: ${String(error)}`)
-  }
-  const mcp = guard(createMcpHandler({ origin: storybookUrl(port), version, deviceToolset: toolset }) as Handler)
+  // The `services` preset registered it already; this covers a Storybook that skipped that preset.
+  const toolset = registerNitroToolset(options)
+  const mcp = guard(createMcpHandler({ origin: storybookUrl(port), version, root, deviceToolset: toolset }) as Handler)
   router.post(MCP_PATH, mcp)
   router.get(MCP_PATH, mcp)
   router.delete(MCP_PATH, mcp)
   registerTestProvider(getIndex, () => ({ screenshots: undefined }))
 
-  logger.info(`storybook-nitroui: device MCP at ${storybookUrl(port)}${MCP_PATH}; the web UI drives the device through the relay`)
+  logger.info(`storybook-nitroui: device MCP at ${mcpUrl}; the web UI drives the device through the relay`)
   started = { port, token: relay.token }
   return started
 }

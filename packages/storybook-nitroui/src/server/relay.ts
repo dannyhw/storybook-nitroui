@@ -30,6 +30,7 @@ import {
   type RpcMethods,
 } from '../remote/protocol.ts'
 import { hostDeviceName } from './host-devices.ts'
+import { RequestError } from './requests.ts'
 
 type DeviceConnection = {
   info: DeviceInfo
@@ -63,7 +64,11 @@ export class Relay {
   private readonly wss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 * 1024 })
   private rpcId = 0
 
+  /** True once the relay serves devices from this process's HTTP server (`storybook dev`). */
+  attached = false
+
   attach(server: Server, isAllowedOrigin: (origin: string) => boolean) {
+    this.attached = true
     server.on('upgrade', (request: IncomingMessage, socket: Duplex, head: Buffer) => {
       const url = new URL(request.url ?? '/', 'http://localhost')
       if (url.pathname !== RELAY_PATH) return
@@ -98,13 +103,13 @@ export class Relay {
   findDevice(selector?: string): DeviceSummary {
     const devices = this.listDevices()
     if (devices.length === 0) {
-      throw new Error('No device is connected. Launch the NitroUI app against this Storybook (see the storybook-nitroui README).')
+      throw new RequestError('No device is connected to this Storybook. Open the app on one with `nitro-storybook ios --detach --json` or `nitro-storybook android --detach --json`.', 503)
     }
     if (selector === undefined || selector === '') return devices[0]!
     const found = devices.find((device) => device.id === selector || device.key === selector || device.label === selector) ??
       this.findByName(devices, selector) ??
       devices.find((device) => device.label.startsWith(selector) || device.platform === selector)
-    if (found === undefined) throw new Error(`No connected device matches "${selector}". Connected: ${devices.map((d) => d.key).join(', ')}`)
+    if (found === undefined) throw new RequestError(`No connected device matches "${selector}". Connected: ${devices.map((d) => d.key).join(', ')}`, 404)
     return found
   }
 
@@ -323,7 +328,7 @@ export class Relay {
 }
 
 /** A selector that matches several devices; waiting for another device would not help. */
-class AmbiguousDeviceError extends Error {}
+class AmbiguousDeviceError extends RequestError {}
 
 /** A connection from this computer: a simulator, or a device through `adb reverse`. */
 function isLocalAddress(address: string | undefined) {
@@ -338,4 +343,9 @@ let relay: Relay | undefined
 export function getRelay() {
   relay ??= new Relay()
   return relay
+}
+
+/** The relay when this process is the `storybook dev` that devices connect to, else undefined. */
+export function attachedRelay() {
+  return relay?.attached === true ? relay : undefined
 }

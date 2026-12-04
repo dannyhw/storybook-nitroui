@@ -1,21 +1,24 @@
 /**
- * The `nitroui` toolset: device tools in Storybook's toolset registry. Storybook surfaces registered
- * toolsets on its own transports (the `storybook tools` CLI, the SDK); `server.ts` serves them, with
- * core's `docs` toolset, over MCP.
+ * The `nitroui` toolset: device tools in Storybook's toolset registry, registered from the framework
+ * preset's `services` like core's own toolsets. Storybook surfaces registered toolsets on its own
+ * transports (`storybook tools nitroui ...`, the tools SDK); `server.ts` serves them, with core's
+ * `docs` toolset, over MCP. `server/device-api.ts` reaches the device from either.
  */
 import { mkdir, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import * as v from 'valibot'
-import { defineToolset } from 'storybook/open-service'
-import type { StoryIndex } from 'storybook/internal/types'
-import { deviceActions, deviceState, renderOnDevice, screenshot, selectStories } from '../server/device-tools.ts'
-import { getRelay } from '../server/relay.ts'
+import { defineToolset, getRegisteredToolsets, registerToolset, type AnyToolsetDefinition, type ToolsetCtx } from 'storybook/open-service'
+import type { StoryIndexGenerator } from 'storybook/internal/core-server'
+import type { Options, StoryIndex } from 'storybook/internal/types'
+import { selectStories } from '../server/device-tools.ts'
 import { toPoints } from '../server/screenshot.ts'
-import { runDeviceTests } from '../test-runner/run.ts'
+import { deviceApi } from '../server/device-api.ts'
 import { deviceTitle, type RenderResult } from '../remote/protocol.ts'
 
 export type ToolsetEnvironment = {
   getIndex: () => Promise<StoryIndex>
+  /** The app's root, named in answers so one from another project's Storybook stands out. */
+  root: string
   /** Where screenshots are written so an agent (or a person) can open them. */
   screenshotDirectory: string
   testScreenshotDirectory: string
@@ -39,7 +42,11 @@ async function savePng(directory: string, name: string, png: Buffer) {
   return path
 }
 
+/** A render worked when it rendered and nothing the caller asked for was ignored. */
+const rendered = (result: RenderResult) => result.status === 'rendered' && (result.warnings ?? []).length === 0
+
 export function createNitroToolset(env: ToolsetEnvironment) {
+  const api = (ctx: ToolsetCtx) => deviceApi(ctx.origin, env)
   return defineToolset({
     id: 'nitroui',
     description: 'Drive stories rendered natively on NitroUI devices (iOS simulator, Android emulator).',
@@ -49,14 +56,14 @@ export function createNitroToolset(env: ToolsetEnvironment) {
         description: 'Lists the NitroUI apps connected to this Storybook, most recent first, with the story each shows.',
         input: v.strictObject({}),
         requiresDevServer: true,
-        handler: () => {
-          const devices = getRelay().listDevices()
+        handler: async (_input, ctx) => {
+          const devices = await api(ctx).devices()
           return {
             ok: true,
-            data: { devices },
+            data: { root: env.root, devices },
             markdown: devices.length === 0
-              ? 'No device is connected. Launch the NitroUI app against this Storybook.'
-              : devices.map((d) => `- ${deviceTitle(d)}: \`${d.key}\` (id \`${d.id}\`)${d.storyId === undefined ? '' : `, showing \`${d.storyId}\``}`).join('\n'),
+              ? `No device is connected to the Storybook of ${env.root}. Open the app with \`nitro-storybook ios --detach --json\` (or android).`
+              : `Storybook of ${env.root}:\n` + devices.map((d) => `- ${deviceTitle(d)}: \`${d.key}\` (id \`${d.id}\`)${d.storyId === undefined ? '' : `, showing \`${d.storyId}\``}`).join('\n'),
           }
         },
       },
@@ -88,9 +95,9 @@ export function createNitroToolset(env: ToolsetEnvironment) {
           device,
         }),
         requiresDevServer: true,
-        handler: async ({ storyId, args, resetArgs, globals, device: selector }) => {
-          const { device: d, result } = await renderOnDevice(selector, { storyId, args, resetArgs, globals })
-          return { ok: result.status === 'rendered', data: { device: d.key, result }, markdown: describeRender(result, deviceTitle(d)) }
+        handler: async ({ storyId, args, resetArgs, globals, device: selector }, ctx) => {
+          const { device: d, result } = await api(ctx).render(selector, { storyId, args, resetArgs, globals })
+          return { ok: rendered(result), data: { device: d.key, result }, markdown: describeRender(result, deviceTitle(d)) }
         },
       },
       setArgs: {
@@ -98,9 +105,9 @@ export function createNitroToolset(env: ToolsetEnvironment) {
         description: 'Updates args of the story shown on the device (or `storyId`) and waits for the re-render. `reset` restores the initial args first.',
         input: v.strictObject({ args: v.optional(record), storyId: v.optional(v.string()), reset: v.optional(v.boolean()), device }),
         requiresDevServer: true,
-        handler: async ({ args, storyId, reset, device: selector }) => {
-          const { device: d, result } = await renderOnDevice(selector, { storyId, args, resetArgs: reset })
-          return { ok: result.status === 'rendered', data: { device: d.key, result }, markdown: describeRender(result, deviceTitle(d)) }
+        handler: async ({ args, storyId, reset, device: selector }, ctx) => {
+          const { device: d, result } = await api(ctx).render(selector, { storyId, args, resetArgs: reset })
+          return { ok: rendered(result), data: { device: d.key, result }, markdown: describeRender(result, deviceTitle(d)) }
         },
       },
       setGlobals: {
@@ -108,9 +115,9 @@ export function createNitroToolset(env: ToolsetEnvironment) {
         description: 'Updates globals (theme, locale, text size and other toolbar globals) on the device and waits for the re-render.',
         input: v.strictObject({ globals: record, device }),
         requiresDevServer: true,
-        handler: async ({ globals, device: selector }) => {
-          const { device: d, result } = await renderOnDevice(selector, { globals })
-          return { ok: result.status === 'rendered', data: { device: d.key, result }, markdown: describeRender(result, deviceTitle(d)) }
+        handler: async ({ globals, device: selector }, ctx) => {
+          const { device: d, result } = await api(ctx).render(selector, { globals })
+          return { ok: rendered(result), data: { device: d.key, result }, markdown: describeRender(result, deviceTitle(d)) }
         },
       },
       getState: {
@@ -118,9 +125,13 @@ export function createNitroToolset(env: ToolsetEnvironment) {
         description: 'The story shown on the device, its current args, the globals and the last render result.',
         input: v.strictObject({ device }),
         requiresDevServer: true,
-        handler: async ({ device: selector }) => {
-          const { device: d, state } = await deviceState(selector)
-          return { ok: true, data: { device: d.key, state }, markdown: `\`${d.key}\` shows \`${state.storyId ?? 'no story'}\`.\n\n\`\`\`json\n${JSON.stringify({ args: state.args, globals: state.globals }, null, 2)}\n\`\`\`` }
+        handler: async ({ device: selector }, ctx) => {
+          const { device: d, state } = await api(ctx).state(selector)
+          return { ok: true, data: { root: env.root, device: d.key, state }, markdown: [
+            `\`${d.key}\` shows \`${state.storyId ?? 'no story'}\` (Storybook of ${env.root}).`,
+            `args: ${JSON.stringify(state.args ?? {})}`,
+            `globals: ${JSON.stringify(state.globals)}`,
+          ].join('\n') }
         },
       },
       screenshot: {
@@ -134,8 +145,8 @@ export function createNitroToolset(env: ToolsetEnvironment) {
           device,
         }),
         requiresDevServer: true,
-        handler: async ({ storyId, args, globals, scope, device: selector }) => {
-          const { device: d, result, png, scale } = await screenshot(selector, { scope, render: { storyId, args, globals } })
+        handler: async ({ storyId, args, globals, scope, device: selector }, ctx) => {
+          const { device: d, result, png, scale } = await api(ctx).screenshot(selector, { scope, render: { storyId, args, globals } })
           const path = await savePng(env.screenshotDirectory, `${result.storyId}-${d.platform}-${scope ?? 'canvas'}`, png)
           // The model gets points: about 1/scale² of the image tokens, at the layout's own units. The saved
           // file keeps the device pixels for anyone who needs the detail.
@@ -146,8 +157,9 @@ export function createNitroToolset(env: ToolsetEnvironment) {
               ? ' (device pixels, as is the image shown)'
               : ' (device pixels, as is the image shown: the app window does not fill the screen, so its scale is unknown)'
           return {
-            ok: result.status === 'rendered',
-            data: { device: d.key, result, path, scale, image: { mimeType: 'image/png', data: image.toString('base64') } },
+            ok: rendered(result),
+            // MCP returns the image itself (in points); the CLI and SDK get the path.
+            data: { device: d.key, result, path, scale, ...(ctx.transport === 'mcp' ? { image: { mimeType: 'image/png', data: image.toString('base64') } } : {}) },
             markdown: `${describeRender(result, deviceTitle(d))}\n\nScreenshot saved to ${path}${units}`,
           }
         },
@@ -157,8 +169,8 @@ export function createNitroToolset(env: ToolsetEnvironment) {
         description: 'Actions (Storybook `action`/`fn` handlers such as onPress) logged on the device, oldest first. Pass `since` (the last `seq` seen) to read only new ones.',
         input: v.strictObject({ since: v.optional(v.number()), clear: v.optional(v.boolean()), device }),
         requiresDevServer: true,
-        handler: async ({ since, clear, device: selector }) => {
-          const { device: d, actions, last } = await deviceActions(selector, since, clear)
+        handler: async ({ since, clear, device: selector }, ctx) => {
+          const { device: d, actions, last } = await api(ctx).actions(selector, since, clear)
           return {
             ok: true,
             data: { device: d.key, actions, last },
@@ -178,13 +190,8 @@ export function createNitroToolset(env: ToolsetEnvironment) {
         }),
         positional: 'stories',
         requiresDevServer: true,
-        handler: async ({ stories, tags, screenshots, updateScreenshots, device: selector }) => {
-          const summary = await runDeviceTests(env.getIndex, {
-            include: stories,
-            tags,
-            device: selector,
-            screenshots: screenshots === true || updateScreenshots === true ? { directory: env.testScreenshotDirectory, update: updateScreenshots } : undefined,
-          })
+        handler: async ({ stories, tags, screenshots, updateScreenshots, device: selector }, ctx) => {
+          const summary = await api(ctx).test({ include: stories, tags, device: selector, screenshots, updateScreenshots })
           const failed = summary.results.filter((result) => result.status === 'failed')
           return {
             ok: summary.failed === 0,
@@ -198,4 +205,22 @@ export function createNitroToolset(env: ToolsetEnvironment) {
       },
     },
   })
+}
+
+/**
+ * Registers the `nitroui` toolset once per process, from the `services` preset (so `storybook tools`
+ * and the SDK see it, like core's toolsets) and from `storybook dev` (MCP).
+ */
+export function registerNitroToolset(options: Pick<Options, 'configDir' | 'presets'>): AnyToolsetDefinition {
+  const registered = getRegisteredToolsets().find((toolset) => toolset.id === 'nitroui')
+  if (registered !== undefined) return registered
+  const root = resolve(options.configDir, '..')
+  const toolset = createNitroToolset({
+    getIndex: async () => (await options.presets.apply<StoryIndexGenerator>('storyIndexGenerator')).getIndex(),
+    root,
+    screenshotDirectory: join(root, '.nitro', 'storybook', 'screenshots'),
+    testScreenshotDirectory: join(root, '.storybook', 'screenshots'),
+  })
+  registerToolset(toolset)
+  return toolset
 }

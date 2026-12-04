@@ -326,7 +326,7 @@ export async function statusCommand(root: string, out: Output) {
     const url = storybookUrl(state.storybookPort)
     const response = await fetch(`${url}${API_PATH}/devices`, { signal: AbortSignal.timeout(2000) }).catch(() => undefined)
     const devices = response?.ok ? ((await response.json()) as { devices: { key: string; label: string }[] }).devices : []
-    return { ...state, url, devices: devices.map((device) => device.key) }
+    return { ...state, url, mcp: `${url}${MCP_PATH}`, devices: devices.map((device) => device.key) }
   }))
   if (out.json) {
     out.event('status', { servers })
@@ -335,6 +335,7 @@ export async function statusCommand(root: string, out: Output) {
   if (servers.length === 0) console.log('No Storybook running for this project.')
   for (const server of servers) {
     console.log(`${server.url}  pid ${server.pid}  device server :${server.devServerPort}  devices: ${server.devices.join(', ') || 'none'}`)
+    console.log(`  MCP: ${server.mcp}`)
   }
   return 0
 }
