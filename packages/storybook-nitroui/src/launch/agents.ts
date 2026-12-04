@@ -11,6 +11,10 @@ import { join } from 'node:path'
 
 const BEGIN = '<!-- BEGIN:storybook-nitroui -->'
 const END = '<!-- END:storybook-nitroui -->'
+const HEADING = '## Storybook (storybook-nitroui)'
+// A copy of the section whose markers were removed to keep edits, as core's `NAMES_A_STORYBOOK_SKILL`
+// detects an unmarked copy of its own section: init then leaves the file alone.
+const HAS_UNMARKED_SECTION = /^## Storybook \(storybook-nitroui\)|\/storybook-nitroui\/mcp\b/m
 const SECTION = new RegExp(`^${BEGIN}[ \\t]*\\r?\\n(?:(?!^${BEGIN})[\\s\\S])*?^${END}[ \\t]*(?:\\r?\\n)?`, 'm')
 
 // Core's list: Claude Code reads CLAUDE.md, not AGENTS.md, unless the file imports it with `@AGENTS.md`.
@@ -29,14 +33,14 @@ export function agentsSection(run: string) {
   const cli = `${run} nitro-storybook`
   return `${BEGIN}
 <!-- storybook-nitroui init writes this section. Remove both markers to keep your own edits. -->
-## Storybook (storybook-nitroui)
+${HEADING}
 
 Stories render natively on an iOS simulator or Android emulator through NitroUI, not in a browser.
 
-- Start: \`${cli} ios --detach --json\` (or \`android\`). It returns once the app shows Storybook; the first native build takes a few minutes. \`${cli} status\` prints the Storybook URL; \`${cli} stop\` stops it.
-- Drive the device through the MCP server at \`<Storybook URL>/storybook-nitroui/mcp\` (\`nitroui-select-story\`, \`nitroui-set-args\`, \`nitroui-get-state\`, \`nitroui-screenshot\`, \`nitroui-get-actions\`), or the HTTP API: \`POST <Storybook URL>/storybook-nitroui/api/render\` with \`{ "storyId", "args", "globals" }\`, \`GET <Storybook URL>/storybook-nitroui/api/screenshot?storyId=<id>\` and \`GET <Storybook URL>/storybook-nitroui/api/actions\`.
+- Start: \`${cli} ios --detach --json\` (or \`android\`) prints one JSON event per line and returns after \`ready\`, which has the \`storybookUrl\` and \`mcpUrl\`. The first native build takes several minutes: give the command a 10-minute timeout or run it in the background, and if it stops mid-build, run it again to resume. \`${cli} status\` prints the Storybook URL; \`${cli} stop\` stops it.
+- Drive the device through the MCP server at \`<Storybook URL>/storybook-nitroui/mcp\` (\`nitroui-list-stories\` finds story ids; \`nitroui-select-story\`, \`nitroui-set-args\`, \`nitroui-screenshot\` and the rest are in its tool list), or the HTTP API: \`POST <Storybook URL>/storybook-nitroui/api/render\` with \`{ "storyId", "args", "globals" }\`, \`GET <Storybook URL>/storybook-nitroui/api/screenshot?storyId=<id>\` and \`GET <Storybook URL>/storybook-nitroui/api/actions\`.
 - Write stories as \`*.stories.tsx\` files in CSF, with \`Meta\` and \`StoryObj\` from \`storybook-nitroui\`. Stories and decorators render NitroUI views from \`nitro-ui-renderer\`, not DOM or React Native elements.
-- There is no DOM: \`play\` functions don't run on the device, and \`canvas\` queries, \`userEvent\` and MSW don't apply. Check behaviour with args, actions (\`fn()\`) and screenshots instead.
+- There is no DOM: a story with a \`play\` function renders without running it, with a "Skipped the play function" warning, and \`canvas\` queries, \`userEvent\` and MSW don't apply. Check behaviour with args, actions (\`fn()\`) and screenshots instead.
 - Test with \`${cli} test\`: it renders the stories tagged \`test\` and fails on render errors; \`--screenshots\` also compares them with baselines. \`@storybook/addon-vitest\` and \`storybook tools\` tests don't apply.
 - Core's \`npx storybook skills\` and \`storybook tools\` are written for web frameworks. Where they disagree with this section, follow this section.
 ${END}
@@ -51,6 +55,7 @@ function withSection(content: string | undefined, section: string): string | und
     const updated = content.replace(SECTION, () => text)
     return updated === content ? undefined : updated
   }
+  if (content !== undefined && HAS_UNMARKED_SECTION.test(content)) return undefined
   const eol = crlf ? '\r\n' : '\n'
   return content?.trim() ? `${content.trimEnd()}${eol}${eol}${text}` : text
 }
@@ -88,7 +93,7 @@ export function updateAgentInstructions(root: string, packageManager: string): {
     if (updated !== undefined) files[file] = updated
   }
   const [first] = claude
-  if (first !== undefined && withMarkers.length === 0 && !claude.some(({ content, importsAgentsMd }) => importsAgentsMd.test(content))) {
+  if (first !== undefined && withMarkers.length === 0 && !claude.some(({ content, importsAgentsMd }) => importsAgentsMd.test(content) || HAS_UNMARKED_SECTION.test(content))) {
     const added = withSection(first.content, section)
     if (added !== undefined) files[first.file] = added
   }

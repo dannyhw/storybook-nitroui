@@ -207,8 +207,15 @@ export async function initCommand(root: string, configDir: string, options: { sk
   const pin = (name: string) => `${name}@${name.startsWith('storybook-nitroui') ? version : peerDependencies[name] ?? 'latest'}`
   const has = (name: string) => manifest.dependencies?.[name] !== undefined || manifest.devDependencies?.[name] !== undefined
   const packageManager = detectPackageManager(root)
-  // What core's `storybook init` does for its skills: a section for coding agents in AGENTS.md.
-  const agents = updateAgentInstructions(root, packageManager)
+  // What core's `storybook init` does for its skills: a section for coding agents in AGENTS.md. It is
+  // optional, so a file it can't write is a warning, as in core, and the rest of init still runs.
+  let agents: ReturnType<typeof updateAgentInstructions> = []
+  let agentsError: string | undefined
+  try {
+    agents = updateAgentInstructions(root, packageManager)
+  } catch (error) {
+    agentsError = error instanceof Error ? error.message : String(error)
+  }
   const installs = [
     { packages: DEPENDENCIES.filter((name) => !has(name)).map(pin), dev: false },
     { packages: DEV_DEPENDENCIES.filter((name) => !has(name)).map(pin), dev: true },
@@ -216,11 +223,12 @@ export async function initCommand(root: string, configDir: string, options: { sk
   const install = installs.map((command) => command.join(' '))
 
   out.event('tsconfig', tsconfig)
-  out.event('init', { created, scripts: added, gitignore: ignored, agents, install, packageManager, skipInstall: options.skipInstall })
+  out.event('init', { created, scripts: added, gitignore: ignored, agents, ...(agentsError === undefined ? {} : { agentsError }), install, packageManager, skipInstall: options.skipInstall })
   for (const file of created) out.log(`Created ${file}`)
   if (tsconfig.status === 'added') out.log(`Added ${tsconfig.pattern} to the tsconfig.json include`)
   if (added.length > 0) out.log(`Added scripts: ${added.join(', ')}`)
   if (ignored.length > 0) out.log(`Added to .gitignore: ${ignored.join(', ')}`)
+  if (agentsError !== undefined) out.log(`Warning: could not add the storybook-nitroui section for coding agents to AGENTS.md (${agentsError})`)
   for (const { file, change } of agents) out.log(`${change === 'added' ? 'Added a' : 'Updated the'} storybook-nitroui section for coding agents ${change === 'added' ? 'to' : 'in'} ${file}`)
   const changed = created.length > 0 || tsconfig.status === 'added' || added.length > 0 || ignored.length > 0 || agents.length > 0 || install.length > 0
   if (!changed) out.log('Already set up')

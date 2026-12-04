@@ -78,7 +78,8 @@ For coding agents, `init` also adds a storybook-nitroui section to `AGENTS.md` (
 the app's `CLAUDE.md` when that file doesn't import `AGENTS.md`, as core's `storybook init` does with its own
 section. It says how to start Storybook, drive the device (MCP or the HTTP API) and test stories, and that
 `play` functions and core's web-only skills don't apply. It sits between `<!-- BEGIN:storybook-nitroui -->`
-markers, so running `init` again refreshes it; remove the markers to keep your own edits.
+markers, so running `init` again refreshes it. Remove the markers to keep your own edits: `init` then leaves
+the section alone. If it can't write the file, `init` warns and carries on.
 
 - **Native code.** `storybook-nitroui-controls`, `storybook-nitroui-containers` and `nitro-mmkv` have native
   code, so they must be direct dependencies of the app for NitroUI to link them. The first run rebuilds the
