@@ -77,10 +77,15 @@ dot unless a pattern names them, so a bare `.storybook` matches nothing. If the 
 { "extends": "nitro-ui-cli/tsconfig.json", "include": ["src", ".storybook/**/*"] }
 ```
 
-The package ships its TypeScript sources, as NitroUI's packages do, so the app type-checks the device code
-under its own options. NitroUI's base config (`nitro-ui-cli/tsconfig.json`) is supported. Stricter flags,
-such as `exactOptionalPropertyTypes`, `noPropertyAccessFromIndexSignature` and `noImplicitOverride`, also
-report errors inside `node_modules/storybook-nitroui`.
+The three packages run from their TypeScript sources, as NitroUI's packages do: NitroUI's bundler compiles
+them into the app's bundle. For type-checking they publish declaration files (`types/`, generated from the
+sources under NitroUI's base config), and `package.json` points TypeScript at those. The app's compiler
+options therefore don't reach the packages' internals, and stricter flags such as `noUncheckedIndexedAccess`,
+`exactOptionalPropertyTypes` and `noPropertyAccessFromIndexSignature` report no errors in them while
+`skipLibCheck` is on (NitroUI's base config sets it). NitroUI's own packages (`nitro-ui-renderer`,
+`nitro-ui-navigation`, …) still ship only sources, so those flags report errors inside them, with or without
+Storybook. The declarations use extensionless relative imports, so they need `"moduleResolution": "bundler"`,
+which NitroUI's base config uses.
 
 `main.ts` runs in Node, but this config types `process.env` for the NitroUI bundle (as a string). Read
 environment variables through `process.env as unknown as Record<string, string | undefined>`.

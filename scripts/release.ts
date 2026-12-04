@@ -46,6 +46,20 @@ async function publishedSoon(name: string, version: string) {
   return false
 }
 
+/** Every `types` target in a package.json's `exports`. */
+function typesTargets(manifest: { exports?: unknown }): string[] {
+  const targets: string[] = []
+  const visit = (value: unknown) => {
+    if (value === null || typeof value !== 'object') return
+    for (const [key, child] of Object.entries(value)) {
+      if (key === 'types' && typeof child === 'string') targets.push(child)
+      else visit(child)
+    }
+  }
+  visit(manifest.exports)
+  return targets
+}
+
 const packages = readdirSync(join(root, 'packages'))
   .map((name) => join(root, 'packages', name))
   .filter((directory) => existsSync(join(directory, 'package.json')))
@@ -71,6 +85,11 @@ try {
     if (tarball === undefined) throw new Error(`bun pm pack wrote no tarball for ${spec}`)
     const packed = run(['tar', '-xOzf', join(outDir, tarball), 'package/package.json'], root, { quiet: true }).stdout
     if (packed.includes('workspace:')) throw new Error(`${spec}: the packed package.json still has a workspace: range`)
+    // `prepack` builds the declarations. TypeScript falls back to the `.ts` source when a `types` target is
+    // missing, so a tarball without them would still type-check, against the app's own options.
+    const contents = new Set(run(['tar', '-tzf', join(outDir, tarball)], root, { quiet: true }).stdout.split('\n'))
+    const missing = typesTargets(JSON.parse(packed)).filter((target) => !contents.has(`package/${target.replace(/^\.\//, '')}`))
+    if (missing.length > 0) throw new Error(`${spec}: the tarball has no ${missing.join(', ')}`)
 
     const tag = manifest.version.includes('-') ? 'next' : 'latest'
     const publish = ['npm', 'publish', join(outDir, tarball), '--access', 'public', '--tag', tag]

@@ -23,8 +23,16 @@
     "android"
   ],
   "exports": {
-    ".": "./src/index.ts",
-    "./demo": "./demo/ControlsDemo.tsx",
+    ".": {
+      "storybook-nitroui-source": "./src/index.ts",
+      "types": "./types/src/index.d.ts",
+      "default": "./src/index.ts"
+    },
+    "./demo": {
+      "storybook-nitroui-source": "./demo/ControlsDemo.tsx",
+      "types": "./types/demo/ControlsDemo.d.ts",
+      "default": "./demo/ControlsDemo.tsx"
+    },
     "./package.json": "./package.json"
   },
   "imports": {
@@ -32,6 +40,7 @@
   },
   "files": [
     "src",
+    "types",
     "demo",
     "ios",
     "android",
@@ -43,7 +52,9 @@
   ],
   "scripts": {
     "specs": "bun run --bun nitrogen",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "build:types": "rm -rf types && tsc -p tsconfig.build.json",
+    "prepack": "bun run build:types"
   },
   "peerDependencies": {
     "nitro-core": "1.0.0-alpha.nightly.137.gd4793c40b8b8",

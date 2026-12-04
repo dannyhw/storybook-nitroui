@@ -9,3 +9,5 @@ DerivedData/
 storybook-static/
 .nitro/
 *.tsbuildinfo
+# Generated declarations (`bun run build:types`), published in each package's tarball.
+/packages/*/types/

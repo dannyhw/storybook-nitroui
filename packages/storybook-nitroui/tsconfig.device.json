@@ -1,8 +1,15 @@
 {
-  // Device code (and the public entry points) under the config NitroUI apps extend, as an app that imports
-  // `storybook-nitroui/device` type-checks it: no Bun or Node globals and no `.ts` import extensions.
+  // Device code and the public entry points under the config NitroUI apps extend: no Bun or Node globals and
+  // no `.ts` import extensions. tsconfig.build.json emits the published declarations with it, and
+  // `bun run typecheck` runs it so the device code keeps passing without a build.
   "extends": "nitro-ui-cli/tsconfig.json",
+  "compilerOptions": {
+    // Read storybook-nitroui-controls and -containers from source, not their built declarations in types/,
+    // which need a build and could be stale.
+    "customConditions": ["storybook-nitroui-source"]
+  },
   "include": ["src/index.ts", "src/device", "src/renderer", "src/remote"],
-  // Apps don't include it either: runtime.ts must reach it through its `/// <reference>`.
+  // The builder's virtual modules and the runtime's globals: the files that use them reference it, so it
+  // stays out of the published declarations.
   "exclude": ["src/device/virtual.d.ts"]
 }

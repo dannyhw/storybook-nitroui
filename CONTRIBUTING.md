@@ -33,6 +33,7 @@ bun run storybook:ios          # or storybook:android
 
 ```sh
 bun run typecheck                                  # every package
+bun run build:types                                # the declarations each package publishes
 cd apps/example
 bunx nitro-storybook ios --detach                  # Storybook on a simulator, returns when ready
 bunx nitro-storybook test                          # stories tagged `test`, rendered on the device
@@ -53,9 +54,17 @@ Native changes need a rebuild. `nitro-storybook` rebuilds by itself when native 
 - Prefer Storybook core behaviour over new behaviour: if web Storybook does something, the device should
   do the same.
 - Device code (`src/device`, `src/renderer`, `src/remote` and the type entry `src/index.ts`) ships as
-  TypeScript source that apps type-check under `nitro-ui-cli/tsconfig.json`: import it without `.ts`
-  extensions and use only NitroUI's globals. `tsconfig.device.json` checks this in `bun run typecheck`.
-  Node code keeps the `.ts` extensions.
+  TypeScript source that NitroUI's bundler compiles, and its published declarations are emitted from it
+  under `nitro-ui-cli/tsconfig.json`: import it without `.ts` extensions and use only NitroUI's globals.
+  `tsconfig.device.json` checks this in `bun run typecheck`. Node code keeps the `.ts` extensions.
+- Each package publishes declarations for the entries apps import (`bun run build:types` writes them to the
+  package's ignored `types/` folder; `prepack` runs it). Their `exports` list three conditions:
+  `storybook-nitroui-source` (the `.ts` source), `types` (the declarations) and `default` (the `.ts` source,
+  which NitroUI's bundler, Bun and Node load). The workspace tsconfigs, including `apps/example`, set
+  `"customConditions": ["storybook-nitroui-source"]`, so they read the sources and need no build. An exported
+  function whose return type TypeScript can't name in a declaration fails `build:types` (CI runs it); give it
+  an explicit return type. The builder's virtual modules and the device runtime's globals are declared in
+  `src/device/virtual.d.ts`, which the files using them reference, so they stay out of the declarations.
 - When working around a missing NitroUI API, mark it with a `// TODO:` and list it under "NitroUI
   workarounds" in [packages/storybook-nitroui/README.md](packages/storybook-nitroui/README.md).
 
@@ -69,4 +78,5 @@ Releases are automated with [Changesets](https://github.com/changesets/changeset
    GitHub Actions with npm trusted publishing and provenance, then tags and creates GitHub releases.
 
 `storybook-nitroui`, `storybook-nitroui-controls` and `storybook-nitroui-containers` always share a version.
-`bun run release --dry-run` shows what would be published.
+`bun run release --dry-run` shows what would be published. Packing runs each package's `prepack`, which
+builds its declarations, and the release stops if a tarball lacks any `types` file its `exports` name.
