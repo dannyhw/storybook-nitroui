@@ -92,19 +92,19 @@ export function ControlsDemo() {
       <ScrollViewContent layout={{ padding: 20, paddingTop: 64, paddingBottom: 48 }}>
         <Text fontSize={28} fontWeight="bold" color={dark ? 'white' : 'black'}>Controls</Text>
         <Row title="Disable all" value={String(disabled)}>
-          <Switch value={disabled} onValueChange={setDisabled} />
+          <Switch value={disabled} onValueChange={setDisabled} accessibilityLabel="Disable all" />
         </Row>
         <Row title="Locked switch (rejects changes)" value={`value stays ${locked}`}>
-          <Switch value={locked} onValueChange={() => {}} disabled={disabled} />
+          <Switch value={locked} onValueChange={() => {}} disabled={disabled} accessibilityLabel="Locked switch" />
         </Row>
         <Row title="Switch" value={String(enabled)}>
-          <Switch value={enabled} onValueChange={setEnabled} disabled={disabled} />
+          <Switch value={enabled} onValueChange={setEnabled} disabled={disabled} accessibilityLabel="Switch" />
         </Row>
         <Row title="Slider (step 5)" value={`value ${volume}, released at ${released ?? '-'}`} stacked>
-          <Slider value={volume} min={0} max={100} step={5} onValueChange={setVolume} onSlidingComplete={setReleased} disabled={disabled} />
+          <Slider value={volume} min={0} max={100} step={5} onValueChange={setVolume} onSlidingComplete={setReleased} disabled={disabled} accessibilityLabel="Slider (step 5)" />
         </Row>
         <Row title="Slider (continuous)" value={opacity.toFixed(3)} stacked>
-          <Slider value={opacity} min={0} max={1} onValueChange={setOpacity} disabled={disabled} />
+          <Slider value={opacity} min={0} max={1} onValueChange={setOpacity} disabled={disabled} accessibilityLabel="Slider (continuous)" />
         </Row>
         <Row title="Stepper" value={`${count} (min 0, max 10, step 0.5)`}>
           <Stepper value={count} min={0} max={10} step={0.5} onValueChange={setCount} disabled={disabled} />

@@ -1,8 +1,8 @@
 /** `nitro-storybook init`: adds the `.storybook` files and package scripts to a NitroUI app. */
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { join, relative } from 'node:path'
+import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { CommandError } from './exec.ts'
+import { CommandError, stream } from './exec.ts'
 import type { Output } from './run.ts'
 
 const MAIN = `import type { StorybookConfig } from 'storybook-nitroui'
@@ -94,10 +94,50 @@ export const Secondary: Story = { args: { variant: 'secondary', label: 'Cancel' 
 export const Disabled: Story = { args: { disabled: true } }
 `
 
-/** The Storybook version this package is built for (its `storybook` peer dependency). */
-function storybookVersion() {
-  const manifest = JSON.parse(readFileSync(fileURLToPath(import.meta.resolve('../../package.json')), 'utf8')) as { peerDependencies?: Record<string, string> }
-  return manifest.peerDependencies?.storybook ?? 'latest'
+/** This package's version and peer dependency pins, so init installs the versions it was built with. */
+function ownManifest() {
+  return JSON.parse(readFileSync(fileURLToPath(import.meta.resolve('../../package.json')), 'utf8')) as { version: string; peerDependencies: Record<string, string> }
+}
+
+type PackageManager = 'bun' | 'npm' | 'pnpm' | 'yarn'
+
+const LOCKFILES: [string, PackageManager][] = [
+  ['bun.lock', 'bun'],
+  ['bun.lockb', 'bun'],
+  ['pnpm-lock.yaml', 'pnpm'],
+  ['yarn.lock', 'yarn'],
+  ['package-lock.json', 'npm'],
+]
+
+/** Like core's `storybook init`: the closest lockfile, else the package manager running init, else Bun (NitroUI's). */
+function detectPackageManager(root: string): PackageManager {
+  for (let directory = root; ; directory = dirname(directory)) {
+    const found = LOCKFILES.find(([lockfile]) => existsSync(join(directory, lockfile)))
+    if (found !== undefined) return found[1]
+    if (dirname(directory) === directory) break
+  }
+  const agent = process.env.npm_config_user_agent?.split('/')[0]
+  return agent === 'npm' || agent === 'pnpm' || agent === 'yarn' || agent === 'bun' ? agent : 'bun'
+}
+
+function addCommand(packageManager: PackageManager, packages: string[], dev: boolean) {
+  const add = packageManager === 'npm' ? ['npm', 'install'] : [packageManager, 'add']
+  // npm saves `^` ranges by default (and any package manager can be set to with a save prefix).
+  const exact = packageManager === 'npm' || packageManager === 'pnpm' ? '--save-exact' : '--exact'
+  return [...add, ...(dev ? ['-D'] : []), exact, ...packages]
+}
+
+/** What create-storybook adds to .gitignore: `storybook build` output and Storybook's log files. */
+const GITIGNORE = ['*storybook.log', 'storybook-static']
+
+function updateGitignore(root: string): string[] {
+  const path = join(root, '.gitignore')
+  if (!existsSync(path)) return []
+  const contents = readFileSync(path, 'utf8')
+  const lines = new Set(contents.split(/\r?\n/).map((line) => line.trim().replace(/^\//, '').replace(/\/$/, '')))
+  const missing = GITIGNORE.filter((entry) => !lines.has(entry) && !(entry.endsWith('.log') && lines.has('*.log')))
+  if (missing.length > 0) writeFileSync(path, `${contents}${contents === '' || contents.endsWith('\n') ? '' : '\n'}\n# Storybook\n${missing.join('\n')}\n`)
+  return missing
 }
 
 function hasStories(directory: string): boolean {
@@ -109,16 +149,19 @@ function hasStories(directory: string): boolean {
 }
 
 const SCRIPTS: Record<string, string> = {
-  'storybook': 'storybook dev',
+  // storybook-nitroui pins an exact Storybook version, so Storybook's "new version available, run
+  // storybook upgrade" message only suggests an upgrade that breaks the pin.
+  'storybook': 'storybook dev --no-version-updates',
   'storybook:ios': 'nitro-storybook ios',
   'storybook:android': 'nitro-storybook android',
   'build-storybook': 'storybook build',
 }
 
+// Native views must be direct dependencies of the app for `nitro-ui prepare` to link them.
 const DEPENDENCIES = ['storybook-nitroui-controls', 'storybook-nitroui-containers', 'nitro-mmkv']
 const DEV_DEPENDENCIES = ['storybook', 'storybook-nitroui']
 
-export function initCommand(root: string, configDir: string, out: Output) {
+export async function initCommand(root: string, configDir: string, options: { skipInstall: boolean }, out: Output) {
   const manifestPath = join(root, 'package.json')
   if (!existsSync(join(root, 'app.json')) || !existsSync(manifestPath)) {
     throw new CommandError(`${root} is not a NitroUI app (no app.json or package.json)`, 'Run from the app directory, or pass --project <dir>.')
@@ -151,25 +194,36 @@ export function initCommand(root: string, configDir: string, out: Output) {
     added.push(name)
   }
   if (added.length > 0) writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`)
+  const ignored = updateGitignore(root)
 
+  // Exact versions: Storybook and NitroUI are pinned, and the three storybook-nitroui packages share one.
+  const { version, peerDependencies } = ownManifest()
+  const pin = (name: string) => `${name}@${name.startsWith('storybook-nitroui') ? version : peerDependencies[name] ?? 'latest'}`
   const has = (name: string) => manifest.dependencies?.[name] !== undefined || manifest.devDependencies?.[name] !== undefined
-  const missing = DEPENDENCIES.filter((name) => !has(name))
-  const missingDev = DEV_DEPENDENCIES.filter((name) => !has(name)).map((name) => (name === 'storybook' ? `storybook@${storybookVersion()}` : name))
-  // Docgen needs TypeScript 6's compiler API; TypeScript 7 (what new NitroUI apps get) has none.
-  const typescript = manifest.devDependencies?.typescript ?? manifest.dependencies?.typescript
-  if (typescript === undefined || !/typescript6|^[~^]?6\./.test(typescript)) {
-    missingDev.push('typescript@npm:@typescript/typescript6@^6.0.2', '@typescript/native@npm:typescript@7.0.2')
-  }
-  const install = [
-    ...(missing.length > 0 ? [`bun add ${missing.join(' ')}`] : []),
-    ...(missingDev.length > 0 ? [`bun add -d ${missingDev.join(' ')}`] : []),
-  ]
+  const packageManager = detectPackageManager(root)
+  const installs = [
+    { packages: DEPENDENCIES.filter((name) => !has(name)).map(pin), dev: false },
+    { packages: DEV_DEPENDENCIES.filter((name) => !has(name)).map(pin), dev: true },
+  ].filter(({ packages }) => packages.length > 0).map(({ packages, dev }) => addCommand(packageManager, packages, dev))
+  const install = installs.map((command) => command.join(' '))
 
-  out.event('init', { created, scripts: added, install })
+  out.event('init', { created, scripts: added, gitignore: ignored, install, packageManager, skipInstall: options.skipInstall })
   for (const file of created) out.log(`Created ${file}`)
   if (added.length > 0) out.log(`Added scripts: ${added.join(', ')}`)
-  if (created.length === 0 && added.length === 0) out.log('Already set up')
-  if (install.length > 0) out.log(`Install the packages: ${install.join(' && ')}`)
-  out.log('Then run: bun run storybook:ios   (or storybook:android)')
+  if (ignored.length > 0) out.log(`Added to .gitignore: ${ignored.join(', ')}`)
+  if (created.length === 0 && added.length === 0 && ignored.length === 0 && install.length === 0) out.log('Already set up')
+  if (install.length > 0 && options.skipInstall) {
+    out.log(`Install the packages: ${install.join(' && ')}`)
+  } else {
+    for (const command of installs) {
+      out.log(`Installing: ${command.join(' ')}`)
+      try {
+        await stream(command, { cwd: root, json: out.json })
+      } catch (error) {
+        throw new CommandError(`Installing the packages failed: ${error instanceof Error ? error.message : String(error)}`, `Install them yourself: ${install.join(' && ')}`)
+      }
+    }
+  }
+  out.log(`Then run: ${packageManager} run storybook:ios   (or storybook:android)`)
   return 0
 }

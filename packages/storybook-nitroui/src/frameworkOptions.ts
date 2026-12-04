@@ -43,6 +43,8 @@ export const ENV = {
   host: 'STORYBOOK_NITROUI_HOST',
   port: 'STORYBOOK_NITROUI_PORT',
   story: 'STORYBOOK_NITROUI_STORY',
+  /** Set to `1` by `nitro-storybook ios|android`, which launches the app itself, so Storybook skips the how-to-launch hint. */
+  launcher: 'STORYBOOK_NITROUI_LAUNCHER',
 } as const
 
 /** `main.ts` options with the environment overrides applied. */

@@ -20,6 +20,7 @@ declare module 'virtual:storybook-nitroui/config' {
     initialStoryId?: string
     features: Record<string, unknown>
     frameworkOptions: Record<string, unknown>
+    mainConfig?: string
     remote?: { port: number; token: string }
   }
 }

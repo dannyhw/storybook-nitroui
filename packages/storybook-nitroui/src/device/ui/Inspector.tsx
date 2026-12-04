@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { ScrollView, ScrollViewContent, Text, useKeyboardInset, View } from 'nitro-ui-renderer'
+import { Accessible } from 'storybook-nitroui-containers'
 import { useStore } from '../Store.ts'
 import { actionsStore } from './actions/actionsStore.ts'
 import { ActionsPanel } from './actions/ActionsPanel.tsx'
@@ -12,13 +13,23 @@ import { useTheme } from './theme.ts'
 
 export type InspectorTab = 'controls' | 'actions' | 'globals'
 
-/** One tab of web's tab bar (`StatelessTab`): 13 px bold, the selected one blue with a 3 px underline. */
+/**
+ * One tab of web's tab bar (`StatelessTab`): 13 px bold, the selected one blue with a 3 px underline. Like web's
+ * `role="tab"`, it is a selectable tab to VoiceOver and TalkBack, with the badge count as its value.
+ */
 function Tab({ title, selected, badge, onPress }: { title: string; selected: boolean; badge?: number; onPress: () => void }) {
   const theme = useTheme()
   const tap = useTap(onPress)
   const color = selected ? theme.barSelectedColor : theme.barTextColor
   return (
-    <View gestureRecognizers={tap} layout={{ height: 40, paddingHorizontal: 15, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+    <Accessible
+      accessibilityLabel={title}
+      accessibilityValue={badge === undefined || badge === 0 ? undefined : String(badge)}
+      accessibilityRole="tab"
+      accessibilityState={{ selected }}
+      gestureRecognizers={tap}
+      layout={{ height: 40, paddingHorizontal: 15, flexDirection: 'row', alignItems: 'center', gap: 6 }}
+    >
       <Text fontSize={13} fontWeight="bold" color={color}>{title}</Text>
       {badge === undefined || badge === 0 ? null : (
         // Web's compact `Badge`, as the Actions addon shows its count.
@@ -27,7 +38,7 @@ function Tab({ title, selected, badge, onPress }: { title: string; selected: boo
         </View>
       )}
       {selected ? <View layout={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 3 }} style={{ background: theme.barSelectedColor }} /> : null}
-    </View>
+    </Accessible>
   )
 }
 
@@ -56,11 +67,11 @@ export function Inspector({ keyboardAware = false, bottomPadding = 0, trailing }
       <View layout={{ flexDirection: 'row', alignItems: 'center', height: 40, paddingRight: 6 }} style={{ background: theme.barBg }}>
         {/* The bar's bottom border, under the selected tab's underline. */}
         <View layout={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 1 }} style={{ background: theme.appBorderColor }} />
-        <View layout={{ flex: 1, flexDirection: 'row' }}>
+        <Accessible accessibilityRole="tabList" layout={{ flex: 1, flexDirection: 'row' }}>
           <Tab title="Controls" selected={tab === 'controls'} onPress={() => select('controls')} />
           <ActionsTab selected={tab === 'actions'} onPress={() => select('actions')} />
           <Tab title="Globals" selected={tab === 'globals'} onPress={() => select('globals')} />
-        </View>
+        </Accessible>
         <KeyboardDoneButton />
         {trailing}
       </View>

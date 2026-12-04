@@ -92,7 +92,7 @@ export const ArgRow = memo(function ArgRow({ storyId, name, argType, parameters 
         </View>
         {fullWidth ? null : <View layout={{ flex: 1, paddingLeft: 15, alignItems: 'stretch', minHeight: 30, justifyContent: 'center' }}>{control}</View>}
         <View layout={{ width: 36, alignItems: 'center' }}>
-          {modified ? <IconButton icon={UndoIcon} size={30} onPress={reset} /> : null}
+          {modified ? <IconButton icon={UndoIcon} label={`Reset ${name}`} size={30} onPress={reset} /> : null}
         </View>
       </View>
       {fullWidth ? <View layout={{ paddingRight: 12 }}>{control}</View> : null}
