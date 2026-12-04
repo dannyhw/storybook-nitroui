@@ -178,9 +178,6 @@ export async function initCommand(root: string, configDir: string, options: { sk
 
   // So the app's `typecheck` covers .storybook (create-nitro-ui's tsconfig includes only `src`).
   const tsconfig = includeConfigDir(root, configDir)
-  out.event('tsconfig', tsconfig)
-  if (tsconfig.status === 'added') out.log(`Added ${tsconfig.pattern} to the tsconfig.json include`)
-  if (tsconfig.status === 'skipped') out.log(`Not changing tsconfig.json: ${tsconfig.reason}. To type-check Storybook's files, include ${tsconfig.pattern}`)
 
   // Only for apps without stories, so running init again or on an existing project adds nothing.
   const exampleDir = join(root, 'src', 'stories')
@@ -214,11 +211,16 @@ export async function initCommand(root: string, configDir: string, options: { sk
   ].filter(({ packages }) => packages.length > 0).map(({ packages, dev }) => addCommand(packageManager, packages, dev))
   const install = installs.map((command) => command.join(' '))
 
+  out.event('tsconfig', tsconfig)
   out.event('init', { created, scripts: added, gitignore: ignored, install, packageManager, skipInstall: options.skipInstall })
   for (const file of created) out.log(`Created ${file}`)
+  if (tsconfig.status === 'added') out.log(`Added ${tsconfig.pattern} to the tsconfig.json include`)
   if (added.length > 0) out.log(`Added scripts: ${added.join(', ')}`)
   if (ignored.length > 0) out.log(`Added to .gitignore: ${ignored.join(', ')}`)
-  if (created.length === 0 && added.length === 0 && ignored.length === 0 && install.length === 0) out.log('Already set up')
+  const changed = created.length > 0 || tsconfig.status === 'added' || added.length > 0 || ignored.length > 0 || install.length > 0
+  if (!changed) out.log('Already set up')
+  // Not a change: init left the file alone, so the user may want to add the pattern themselves.
+  if (tsconfig.status === 'skipped') out.log(`Not changing tsconfig.json: ${tsconfig.reason}. To type-check Storybook's files, include ${tsconfig.pattern}`)
   if (install.length > 0 && options.skipInstall) {
     out.log(`Install the packages: ${install.join(' && ')}`)
   } else {
