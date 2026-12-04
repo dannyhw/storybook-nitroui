@@ -1,8 +1,9 @@
 import { spawn, type ChildProcess } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
-import { join, resolve } from 'node:path'
+import { join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { findConfigFile } from 'storybook/internal/common'
 import { getService } from 'storybook/internal/core-server'
 import type { StoryIndexGenerator } from 'storybook/internal/core-server'
 import { logger } from 'storybook/internal/node-logger'
@@ -78,6 +79,7 @@ async function generate(options: Options, generator: StoryIndexGenerator, framew
     initialStoryId: frameworkOptions.initialStoryId,
     features: (features ?? {}) as Record<string, unknown>,
     frameworkOptions,
+    mainConfig: relative(root, findConfigFile('main', options.configDir) ?? join(options.configDir, 'main.ts')),
     remote,
   }))
   await writeGenerated(directory, 'argtypes', argTypesCode(await loadDocgenArgTypes(index, features)))

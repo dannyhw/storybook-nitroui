@@ -62,6 +62,8 @@ export type DeviceConfig = {
   initialStoryId?: string
   features: Record<string, unknown>
   frameworkOptions: FrameworkOptions
+  /** The main config file relative to the project root (`.storybook/main.ts`), for messages on the device. */
+  mainConfig?: string
   /** The relay in `storybook dev`; absent in a static build. */
   remote?: { port: number; token: string }
 }

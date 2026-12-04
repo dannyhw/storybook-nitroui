@@ -6,9 +6,10 @@ import { useSelectedStoryId, useStoryIndex } from '../../hooks.ts'
 import { useStore } from '../../Store.ts'
 import { Icon } from '../icons/Icon.tsx'
 import { TreeChevronIcon } from '../icons/managerIcons.ts'
-import { BookmarkHollowIcon, CloseIcon, ComponentIcon, FilterIcon, FolderIcon, SearchIcon } from '../icons/storybookIcons.ts'
+import { BookmarkHollowIcon, CloseIcon, ComponentIcon, FilterIcon, FolderIcon, SearchIcon, SweepIcon } from '../icons/storybookIcons.ts'
+import { storybookConfig } from '../../runtime.ts'
 import { useRenderCount } from '../perf.ts'
-import { Dot, IconButton, useTap } from '../primitives.tsx'
+import { Dot, IconButton, TextButton, useTap } from '../primitives.tsx'
 import { modifiedStories, readUiValue, writeUiValue } from '../session.ts'
 import { useTheme, type Theme } from '../theme.ts'
 import { expectColdListBind } from './coldListBind.ts'
@@ -62,8 +63,9 @@ export function StoryTree({ onSelect, highlightSelection = true, bottomPadding =
   const openByDefault = entries.length <= 60
   // Selection only changes which component is open by default; highlighting is done per row.
   const selectedForTree = expanded.size === 0 && !openByDefault ? selected : undefined
+  // With nothing to list, `EmptyTree` says why, also while searching.
   const rows = useMemo(
-    () => (query.trim() === '' ? treeRows(tree, expanded, selectedForTree, openByDefault) : searchRows(entries, query)),
+    () => (entries.length === 0 ? [] : query.trim() === '' ? treeRows(tree, expanded, selectedForTree, openByDefault) : searchRows(entries, query)),
     [tree, expanded, selectedForTree, openByDefault, entries, query],
   )
   const rowsRef = useRef(rows)
@@ -125,6 +127,16 @@ export function StoryTree({ onSelect, highlightSelection = true, bottomPadding =
           />
         </View>
       ) : null}
+      {/* Like web's sidebar, say why there is nothing to show instead of an empty list. */}
+      {entries.length === 0 ? (
+        <EmptyTree
+          filtered={tags.length > 0 && storyEntries(index).length > 0}
+          onClearFilters={() => {
+            setTags([])
+            writeUiValue('tags', [])
+          }}
+        />
+      ) : null}
       <List
         dataSource={source}
         renderers={renderers}
@@ -132,6 +144,44 @@ export function StoryTree({ onSelect, highlightSelection = true, bottomPadding =
         layout={{ flex: 1 }}
         contentPadding={{ bottom: bottomPadding }}
       />
+    </View>
+  )
+}
+
+/**
+ * Web's sidebar `EmptyBlock`: why the tree is empty. Web links its reasons to the docs; here they name
+ * the config file to check.
+ */
+function EmptyTree({ filtered, onClearFilters }: { filtered: boolean; onClearFilters: () => void }) {
+  const theme = useTheme()
+  if (filtered) {
+    return (
+      <View layout={{ paddingHorizontal: 20, paddingVertical: 8, gap: 4, alignItems: 'flex-start' }}>
+        <Text fontSize={14} fontWeight="bold" color={theme.textColor}>No stories found</Text>
+        <Text fontSize={13} color={theme.textMutedColor}>Your selected filters did not match any stories.</Text>
+        <TextButton title="Clear filters" icon={SweepIcon} onPress={onClearFilters} layout={{ marginTop: 8 }} />
+      </View>
+    )
+  }
+  return (
+    <View layout={{ paddingHorizontal: 20, paddingVertical: 8, gap: 6 }}>
+      <Text fontSize={14} color={theme.textColor}>Oh no! Your Storybook is empty. This can happen when:</Text>
+      <Bullet theme={theme}>{`The stories globs in ${mainConfigPath()} do not match any files.`}</Bullet>
+      <Bullet theme={theme}>You have no stories defined in your story files.</Bullet>
+    </View>
+  )
+}
+
+/** The project's main config file, as the builder found it (`--config-dir`, `.js` or `.ts`). */
+export function mainConfigPath(): string {
+  return storybookConfig.mainConfig ?? '.storybook/main.ts'
+}
+
+function Bullet({ theme, children }: { theme: Theme; children: string }) {
+  return (
+    <View layout={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8, paddingLeft: 4 }}>
+      <Text fontSize={14} color={theme.textColor}>•</Text>
+      <Text fontSize={14} color={theme.textColor} layout={{ flex: 1 }}>{children}</Text>
     </View>
   )
 }

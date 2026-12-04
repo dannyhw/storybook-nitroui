@@ -31,6 +31,7 @@ const names = [
   'GlobeIcon',
   'ChevronSmallDownIcon',
   'StorybookIcon',
+  'SweepIcon',
 ] as const
 
 type Path = { d: string; fillRule?: 'evenodd' }
