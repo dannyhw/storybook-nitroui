@@ -1,5 +1,6 @@
 import { Component, type FC, type ReactNode } from 'react'
 import type { RenderContext } from 'storybook/internal/types'
+import { markStoryError } from './storyErrors.ts'
 import type { NitroRenderer, StoryContext } from './types.ts'
 
 // Adapted from @storybook/react 11.0.1 `renderToCanvas.tsx`. react-dom's root is replaced by
@@ -8,7 +9,9 @@ import type { NitroRenderer, StoryContext } from './types.ts'
 class ErrorBoundary extends Component<{ showException: (err: Error) => void; showMain: () => void; onError: () => void; children?: ReactNode }> {
   state = { hasError: false }
 
-  static getDerivedStateFromError() {
+  static getDerivedStateFromError(error: unknown) {
+    // The canvas shows it, so React's log of the caught error stays out of NitroUI's dev error pill.
+    markStoryError(error)
     return { hasError: true }
   }
 

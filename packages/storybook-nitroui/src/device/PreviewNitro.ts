@@ -1,11 +1,13 @@
 import { PreviewWithSelection } from 'storybook/internal/preview-api'
 import type { ModuleImportFn, ProjectAnnotations, StoryIndex } from 'storybook/internal/types'
+import { withoutDevErrors } from '../renderer/storyErrors.ts'
 import type { NitroRenderer } from '../renderer/types.ts'
 import { MemorySelectionStore } from './MemorySelectionStore.ts'
 import type { NitroView } from './NitroView.ts'
 
 type RenderArg = Parameters<PreviewWithSelection<NitroRenderer>['renderSelection']>[0]
 type TeardownRender = PreviewWithSelection<NitroRenderer>['teardownRender']
+type Base = PreviewWithSelection<NitroRenderer>
 
 /**
  * Core's `PreviewWithSelection`, with no DOM: an in-memory selection, a `NitroView`, and the story
@@ -39,6 +41,20 @@ export function createPreview(options: {
       const run = this.renderQueue.then(() => super.renderSelection(options))
       this.renderQueue = run.catch(() => undefined)
       return run
+    }
+
+    // The canvas shows story errors, as on web, so core's logs of them stay out of NitroUI's dev
+    // error pill (see `storyErrors.ts`).
+    renderException(...args: Parameters<Base['renderException']>) {
+      withoutDevErrors(() => super.renderException(...args))
+    }
+
+    renderError(...args: Parameters<Base['renderError']>) {
+      withoutDevErrors(() => super.renderError(...args))
+    }
+
+    renderStoryLoadingException(...args: Parameters<Base['renderStoryLoadingException']>) {
+      withoutDevErrors(() => super.renderStoryLoadingException(...args))
     }
 
     // Core reloads the page when a render won't tear down. There is no page; the abort is enough.

@@ -1,5 +1,8 @@
 // Globals Storybook's preview code reads that NitroUI's Hermes runtime does not define.
 // Imported first by the device entry.
+import { Logger } from 'nitro-ui-core'
+import { isStoryErrorLog } from '../renderer/storyErrors.ts'
+
 const g = globalThis as Record<string, any>
 
 // NitroUI sets `process.env` to a string; Storybook code does `'X' in process.env`, which throws.
@@ -60,9 +63,19 @@ if (g.console !== undefined && g.console[boundedConsole] !== true) {
   for (const level of ['log', 'info', 'debug', 'warn', 'error'] as const) {
     const original = g.console[level]
     if (typeof original !== 'function') continue
-    g.console[level] = (...args: unknown[]) => original.apply(g.console, args.map((arg) => (typeof arg === 'object' && arg !== null && !(arg instanceof Error) ? preview(arg, 3) : arg)))
+    g.console[level] = (...args: unknown[]) => {
+      const bounded = args.map((arg) => (typeof arg === 'object' && arg !== null && !(arg instanceof Error) ? preview(arg, 3) : arg))
+      // TODO: NitroUI has no API to log an error without a dev error pill report (or to remove one).
+      // A story's render error shows in the canvas, so it goes to the native log only.
+      if (level === 'error' && isStoryErrorLog(args)) return Logger.error(bounded.map(format).join(' '))
+      return original.apply(g.console, bounded)
+    }
   }
   g.console[boundedConsole] = true
+}
+
+function format(value: unknown) {
+  return value instanceof Error ? (value.stack ?? String(value)) : String(value)
 }
 
 function preview(value: unknown, depth: number, budget = { left: 2000 }): string {
