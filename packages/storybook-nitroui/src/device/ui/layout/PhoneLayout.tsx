@@ -130,9 +130,6 @@ export function PhoneLayout() {
   )
 }
 
-// TODO: NitroUI's dev error pill sits at a fixed spot above the bottom safe area, over this bar's
-// story title, and has no inset or position API. Story render errors stay out of it
-// (`renderer/storyErrors.ts`); other console errors still show it here.
 /**
  * Web's `MobileNavigation` bar: the menu icon and the story's full name (both open the navigation
  * sheet), then fullscreen and the addon panel toggle. It re-renders only when the story changes.
