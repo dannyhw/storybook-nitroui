@@ -103,6 +103,9 @@ export async function hostDeviceName(device: HostDevice, local: boolean): Promis
   }
   const adb = adbBinary()
   const serial = await androidSerialFor(device)
+  // A serial that adb does not list is a phone on another computer or Wi-Fi: do not borrow the only
+  // listed device's name for it.
+  if (!unnamed && serial !== device.label) return undefined
   const query = serial.startsWith('emulator-') ? ['-s', serial, 'emu', 'avd', 'name'] : ['-s', serial, 'shell', 'getprop', 'ro.product.model']
   const { stdout } = await run(adb, query, { timeout: 5000 })
   return stdout.split('\n')[0]?.trim() || undefined

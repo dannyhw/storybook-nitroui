@@ -101,10 +101,18 @@ export class Relay {
       throw new Error('No device is connected. Launch the NitroUI app against this Storybook (see the storybook-nitroui README).')
     }
     if (selector === undefined || selector === '') return devices[0]!
-    const found = devices.find((device) => device.id === selector || device.key === selector || device.label === selector || device.name === selector) ??
+    const found = devices.find((device) => device.id === selector || device.key === selector || device.label === selector) ??
+      this.findByName(devices, selector) ??
       devices.find((device) => device.label.startsWith(selector) || device.platform === selector)
     if (found === undefined) throw new Error(`No connected device matches "${selector}". Connected: ${devices.map((d) => d.key).join(', ')}`)
     return found
+  }
+
+  /** The one device with this name; several with it are an error, so a run never picks one at random. */
+  private findByName(devices: DeviceSummary[], name: string) {
+    const named = devices.filter((device) => device.name === name)
+    if (named.length > 1) throw new AmbiguousDeviceError(`${named.length} connected devices are named "${name}". Select one by key: ${named.map((d) => d.key).join(', ')}`)
+    return named[0]
   }
 
   async waitForDevice(selector: string | undefined, timeoutMs: number): Promise<DeviceSummary> {
@@ -114,7 +122,7 @@ export class Relay {
       try {
         found = this.findDevice(selector)
       } catch (error) {
-        if (Date.now() > deadline) throw error
+        if (error instanceof AmbiguousDeviceError || Date.now() > deadline) throw error
         await this.deviceChange(deadline)
         continue
       }
@@ -313,6 +321,9 @@ export class Relay {
     for (const proxy of this.proxies) if (proxy.bound === deviceId) this.sendProxy(proxy, message)
   }
 }
+
+/** A selector that matches several devices; waiting for another device would not help. */
+class AmbiguousDeviceError extends Error {}
 
 /** A connection from this computer: a simulator, or a device through `adb reverse`. */
 function isLocalAddress(address: string | undefined) {

@@ -127,11 +127,16 @@ export function proxyIframeHtml(options: { token: string }) {
   function escape(text) { return String(text).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]); }
 
   // "iPhone 18 Pro · iOS", as deviceTitle() in protocol.ts; devices that share a name also show the
-  // start of their ID. The full ID is in the tooltip.
+  // shortest start of their ID (at least 8 characters) that tells them apart, e.g. "AE4FEBEB" or
+  // "emulator-5556". The full ID is in the tooltip.
   function deviceName(d) {
     const name = (d.name || d.label) + ' · ' + (d.platform === 'ios' ? 'iOS' : 'Android');
-    const shared = devices.some((o) => o.id !== d.id && (o.name || o.label) === (d.name || d.label) && o.platform === d.platform);
-    return shared && d.name ? name + ' (' + d.label.slice(0, 8) + ')' : name;
+    if (!d.name) return name;
+    const others = devices.filter((o) => o.id !== d.id && o.name === d.name && o.platform === d.platform).map((o) => o.label);
+    if (others.length === 0) return name;
+    let length = 8;
+    while (length < d.label.length && others.some((label) => label.startsWith(d.label.slice(0, length)))) length++;
+    return name + ' (' + d.label.slice(0, length) + ')';
   }
 
   function render() {
