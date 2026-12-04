@@ -1,0 +1,18 @@
+## ios (relaunched with bad saved globals)
+Story `profiles-profilecard--default` on iPhone 18 Pro Max · iOS: **rendered** in 34 ms.
+globals: {"measureEnabled":false,"backgrounds":{"value":"neon","grid":false},"outline":false,"viewport":{"isRotated":false},"colorScheme":"Dark","locale":"xx_INVALID!!","density":"24"}
+- Warning: colorScheme is 'Dark', which is not one of 'light', 'dark'; the device ignores it. Set it again, or null to reset it.
+- Warning: locale is 'xx_INVALID!!', which is not a BCP 47 locale; the device ignores it. Set it again, or null to reset it.
+- Warning: backgrounds is { value: 'neon' }, which this story doesn't offer ('light', 'dark'); the device ignores it.
+Screenshot saved to /Users/danielwilliams/.t3/worktrees/storybook-nitroui/t3-c452ec26-400fb7b7cffcb429/apps/example/.nitro/storybook/screenshots/profiles-profilecard--default-ios-canvas.png (device pixels)
+## android (relaunched with bad saved globals)
+Story `profiles-profilecard--default` on nitroui_a · Android: **rendered** in 36 ms.
+globals: {"measureEnabled":false,"backgrounds":{"grid":false},"outline":false,"viewport":{"isRotated":false},"density":"24"}
+Screenshot saved to /Users/danielwilliams/.t3/worktrees/storybook-nitroui/t3-c452ec26-400fb7b7cffcb429/apps/example/.nitro/storybook/screenshots/profiles-profilecard--default-android-canvas.png (device pixels)
+## android (relaunched with bad saved globals)
+Story `profiles-profilecard--default` on nitroui_a · Android: **rendered** in 140 ms.
+globals: {"measureEnabled":false,"backgrounds":{"value":"neon","grid":false},"outline":false,"viewport":{"isRotated":false},"colorScheme":"Dark","locale":"xx_INVALID!!","density":"24"}
+- Warning: colorScheme is 'Dark', which is not one of 'light', 'dark'; the device ignores it. Set it again, or null to reset it.
+- Warning: locale is 'xx_INVALID!!', which is not a BCP 47 locale; the device ignores it. Set it again, or null to reset it.
+- Warning: backgrounds is { value: 'neon' }, which this story doesn't offer ('light', 'dark'); the device ignores it.
+Screenshot saved to /Users/danielwilliams/.t3/worktrees/storybook-nitroui/t3-c452ec26-400fb7b7cffcb429/apps/example/.nitro/storybook/screenshots/profiles-profilecard--default-android-canvas.png (device pixels)

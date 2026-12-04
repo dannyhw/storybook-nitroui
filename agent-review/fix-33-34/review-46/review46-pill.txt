@@ -1,0 +1,20 @@
+## ios
+Story `profiles-profilecard--default` on iPhone 18 Pro Max · iOS: **rendered** in 34 ms.
+globals: {"measureEnabled":false,"backgrounds":{"grid":false},"outline":false,"viewport":{"isRotated":false},"density":"24"}
+Story `temp-probe--default` on iPhone 18 Pro Max · iOS: **rendered** in 69 ms.
+set-args {"level":9} exit 1
+set-args {"variant":"z"} exit 1
+set-args {"count":"x"} exit 1
+set-args {"nope":1} exit 1
+set-globals bad exit 1
+Screenshot saved to /Users/danielwilliams/.t3/worktrees/storybook-nitroui/t3-c452ec26-400fb7b7cffcb429/apps/example/.nitro/storybook/screenshots/temp-probe--default-ios-screen.png (device pixels)
+## android
+Story `profiles-profilecard--default` on nitroui_a · Android: **rendered** in 65 ms.
+globals: {"measureEnabled":false,"backgrounds":{"grid":false},"outline":false,"viewport":{"isRotated":false},"density":"24"}
+Story `temp-probe--default` on nitroui_a · Android: **rendered** in 145 ms.
+set-args {"level":9} exit 1
+set-args {"variant":"z"} exit 1
+set-args {"count":"x"} exit 1
+set-args {"nope":1} exit 1
+set-globals bad exit 1
+Screenshot saved to /Users/danielwilliams/.t3/worktrees/storybook-nitroui/t3-c452ec26-400fb7b7cffcb429/apps/example/.nitro/storybook/screenshots/temp-probe--default-android-screen.png (device pixels)

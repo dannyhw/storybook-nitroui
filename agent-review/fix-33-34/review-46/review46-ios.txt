@@ -1,0 +1,95 @@
+$ select-story --storyId temp-probe--default
+Story `temp-probe--default` on iPhone 18 Pro Max · iOS: **rendered** in 30 ms.
+[exit 0]
+$ get-state
+`ios:EF7A8DD7-A065-4412-A645-DE66D5D12997` shows `temp-probe--default` (Storybook of /Users/danielwilliams/.t3/worktrees/storybook-nitroui/t3-c452ec26-400fb7b7cffcb429/apps/example).
+args: {"width":null,"items":[],"level":2,"variant":"a","venue":{"name":"Hall","capacity":10}}
+argTypes: {"width":{"type":"other"},"level":{"type":"enum","options":[1,2,3]},"items":{"type":"array"},"tone":{"type":"enum","options":["calm","loud"]},"variant":{"type":"enum","options":["a","b"]},"venue":{"type":"other"},"count":{"type":"number"},"label":{"type":"string"}}
+globals: {"measureEnabled":false,"backgrounds":{"grid":false},"outline":false,"viewport":{"isRotated":false},"colorScheme":"dark","density":"24"}
+globalTypes: {"measureEnabled":{"type":"boolean"},"backgrounds":{"type":"object","options":["light","dark"],"description":"Set as { value: <option> }"},"outline":{"type":"boolean"},"viewport":{"type":"object","options":["small","iphoneSE","iphone17","iphone17ProMax","pixel9","compactSplit","ipadMini"],"description":"Set as { value: <option> }"},"colorScheme":{"options":["light","dark"]},"layoutDirection":{"options":["ltr","rtl"]},"contentSizeCategory":{"options":["xs","s","m","l","xl","xxl","xxxl","ax1","ax2","ax3","ax4","ax5"]},"locale":{"type":"string","description":"A BCP 47 locale, such as en-US"},"density":{"options":["8","24","48"],"description":"Spacing around the story"}}
+[exit 0]
+$ set-args --args {"width":"50%"}
+Story `temp-probe--default` on iPhone 18 Pro Max · iOS: **rendered** in 42 ms.
+[exit 0]
+$ set-args --args {"items":[{"id":1,"title":"x"}]}
+Story `temp-probe--default` on iPhone 18 Pro Max · iOS: **rendered** in 44 ms.
+[exit 0]
+$ set-args --args {"venue":{"name":"Hall","capacity":"10"}}
+Story `temp-probe--default` on iPhone 18 Pro Max · iOS: **rendered** in 37 ms.
+[exit 0]
+$ set-args --args {"count":"7"}
+Story `temp-probe--default` on iPhone 18 Pro Max · iOS: **rendered** in 43 ms.
+- Ignored count: '7' is not a number.
+[exit 1]
+$ set-args --args {"count":7,"label":5}
+Story `temp-probe--default` on iPhone 18 Pro Max · iOS: **rendered** in 25 ms.
+- Ignored label: 5 is not a string.
+[exit 1]
+$ set-args --args {"level":4}
+Story `temp-probe--default` on iPhone 18 Pro Max · iOS: **rendered** in 31 ms.
+- Ignored level: 4 is not one of 1, 2, 3; null unsets it.
+[exit 1]
+$ set-args --args {"variant":"c"}
+Story `temp-probe--default` on iPhone 18 Pro Max · iOS: **rendered** in 24 ms.
+- Ignored variant: 'c' is not one of 'a', 'b'; null unsets it.
+[exit 1]
+$ set-args --args {"variant":null}
+Story `temp-probe--default` on iPhone 18 Pro Max · iOS: **rendered** in 27 ms.
+[exit 0]
+$ set-args --args {"tone":"whisper"}
+Story `temp-probe--default` on iPhone 18 Pro Max · iOS: **rendered** in 52 ms.
+[exit 0]
+$ set-args --args {"nope":1}
+Story `temp-probe--default` on iPhone 18 Pro Max · iOS: **rendered** in 30 ms.
+- Ignored unknown arg "nope"; temp-probe--default takes width, level, items, tone, variant, venue, count, label. nitroui-get-state lists their types.
+[exit 1]
+$ set-globals --globals {"locale":"xx_INVALID!!"}
+Story `temp-probe--default` on iPhone 18 Pro Max · iOS: **rendered** in 30 ms.
+- Ignored locale: 'xx_INVALID!!' is not a BCP 47 locale, such as en-US; null resets it.
+[exit 1]
+$ set-globals --globals {"locale":42}
+Story `temp-probe--default` on iPhone 18 Pro Max · iOS: **rendered** in 22 ms.
+- Ignored locale: 42 is not a BCP 47 locale, such as en-US; null resets it.
+[exit 1]
+$ set-globals --globals {"locale":"de-DE"}
+Story `temp-probe--default` on iPhone 18 Pro Max · iOS: **rendered** in 29 ms.
+[exit 0]
+$ set-globals --globals {"locale":null}
+Story `temp-probe--default` on iPhone 18 Pro Max · iOS: **rendered** in 28 ms.
+[exit 0]
+$ set-globals --globals {"outline":"yes","measureEnabled":1}
+Story `temp-probe--default` on iPhone 18 Pro Max · iOS: **rendered** in 50 ms.
+- Ignored outline: 'yes' is not one of true, false; null resets it.
+- Ignored measureEnabled: 1 is not one of true, false; null resets it.
+[exit 1]
+$ set-globals --globals {"outline":true}
+Story `temp-probe--default` on iPhone 18 Pro Max · iOS: **rendered** in 23 ms.
+[exit 0]
+$ set-globals --globals {"outline":null}
+Story `temp-probe--default` on iPhone 18 Pro Max · iOS: **rendered** in 35 ms.
+[exit 0]
+$ set-globals --globals {"backgrounds":{"value":"dark"}}
+Story `temp-probe--default` on iPhone 18 Pro Max · iOS: **rendered** in 43 ms.
+[exit 0]
+$ set-globals --globals {"backgrounds":{"value":null}}
+Story `temp-probe--default` on iPhone 18 Pro Max · iOS: **rendered** in 27 ms.
+[exit 0]
+$ set-globals --globals {"backgrounds":null}
+Story `temp-probe--default` on iPhone 18 Pro Max · iOS: **rendered** in 40 ms.
+[exit 0]
+$ set-globals --globals {"layoutDirection":"rtl","contentSizeCategory":"xl"}
+Story `temp-probe--default` on iPhone 18 Pro Max · iOS: **rendered** in 43 ms.
+[exit 0]
+$ set-globals --globals {"layoutDirection":null,"contentSizeCategory":null}
+Story `temp-probe--default` on iPhone 18 Pro Max · iOS: **rendered** in 28 ms.
+[exit 0]
+$ set-globals --globals {"colorScheme":"dark"}
+Story `temp-probe--default` on iPhone 18 Pro Max · iOS: **rendered** in 56 ms.
+[exit 0]
+$ get-state
+`ios:EF7A8DD7-A065-4412-A645-DE66D5D12997` shows `temp-probe--default` (Storybook of /Users/danielwilliams/.t3/worktrees/storybook-nitroui/t3-c452ec26-400fb7b7cffcb429/apps/example).
+args: {"width":"50%","items":[{"id":1,"title":"x"}],"level":2,"venue":{"name":"Hall","capacity":"10"},"count":7,"tone":"whisper"}
+argTypes: {"width":{"type":"other"},"level":{"type":"enum","options":[1,2,3]},"items":{"type":"array"},"tone":{"type":"enum","options":["calm","loud"]},"variant":{"type":"enum","options":["a","b"]},"venue":{"type":"other"},"count":{"type":"number"},"label":{"type":"string"}}
+globals: {"measureEnabled":false,"backgrounds":{"grid":false},"outline":false,"viewport":{"isRotated":false},"colorScheme":"dark","density":"24"}
+globalTypes: {"measureEnabled":{"type":"boolean"},"backgrounds":{"type":"object","options":["light","dark"],"description":"Set as { value: <option> }"},"outline":{"type":"boolean"},"viewport":{"type":"object","options":["small","iphoneSE","iphone17","iphone17ProMax","pixel9","compactSplit","ipadMini"],"description":"Set as { value: <option> }"},"colorScheme":{"options":["light","dark"]},"layoutDirection":{"options":["ltr","rtl"]},"contentSizeCategory":{"options":["xs","s","m","l","xl","xxl","xxxl","ax1","ax2","ax3","ax4","ax5"]},"locale":{"type":"string","description":"A BCP 47 locale, such as en-US"},"density":{"options":["8","24","48"],"description":"Spacing around the story"}}
+[exit 0]

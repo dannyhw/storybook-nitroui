@@ -1,0 +1,14 @@
+## ios
+Story `temp-probe--default` on iPhone 18 Pro Max · iOS: **rendered** in 36 ms.
+[exit 0]
+globals: {"measureEnabled":false,"backgrounds":{"grid":false},"outline":false,"viewport":{"isRotated":false},"density":"24"}
+## android
+Story `temp-probe--default` on nitroui_a · Android: **rendered** in 40 ms.
+[exit 0]
+globals: {"measureEnabled":false,"backgrounds":{"grid":false},"outline":false,"viewport":{"isRotated":false},"density":"24"}
+nitro-storybook Ready: iPhone 18 Pro Max is running Storybook. Web: http://127.0.0.1:6011  (reused the running Storybook)
+nitro-storybook Ready: sdk gphone64 arm64 is running Storybook. Web: http://127.0.0.1:6011  (reused the running Storybook)
+## ios after relaunch
+globals: {"measureEnabled":false,"backgrounds":{"grid":false},"outline":false,"viewport":{"isRotated":false},"density":"24"}
+## android after relaunch
+globals: {"measureEnabled":false,"backgrounds":{"grid":false},"outline":false,"viewport":{"isRotated":false},"density":"24"}

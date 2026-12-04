@@ -1,0 +1,2 @@
+14 passed, 0 failed on ios:EF7A8DD7-A065-4412-A645-DE66D5D12997 in 4.1 s
+14 passed, 0 failed on android:127.0.0.1:5575 in 5.0 s
