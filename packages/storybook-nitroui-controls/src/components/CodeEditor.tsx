@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react'
+import { useCallback, useEffect, useReducer, useRef } from 'react'
 import { registerView, viewPropsSetters, type SharedViewProps } from 'nitro-ui-renderer'
 import { NativeCodeEditor } from '../specs/NativeCodeEditor.nitro'
 
@@ -43,14 +43,21 @@ export function CodeEditor(props: CodeEditorProps) {
   const view = useRef<NativeCodeEditor | null>(null)
   const latest = useRef(onTextChange)
   latest.current = onTextChange
+  // Text is set on the native view after NitroUI's layout pass, which measured the old text. Another
+  // commit lays the editor out again at its new height.
+  const [, relayout] = useReducer((count: number) => count + 1, 0)
   useEffect(() => {
     const editor = view.current
-    if (editor !== null && !editor.isFocused) editor.text = text
+    if (editor !== null && !editor.isFocused && editor.text !== text) {
+      editor.text = text
+      relayout()
+    }
   }, [text])
   const ref = useCallback((editor: NativeCodeEditor | null) => {
     view.current = editor
     if (editor === null) return
     editor.text = text
+    relayout()
     editor.setOnTextChange((next) => latest.current?.(next))
     return () => {
       editor.setOnTextChange(undefined)

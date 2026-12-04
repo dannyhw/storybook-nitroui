@@ -96,7 +96,9 @@ export function ObjectControl(props: ControlProps) {
                 onTextChange={(text) => {
                   relayout()
                   try {
-                    const parsed: unknown = text.trim() === '' ? undefined : JSON.parse(text)
+                    // Empty text is a parse error, as on web, not a cleared arg: clearing the editor to
+                    // retype it would otherwise unset the arg and close the editor mid-edit.
+                    const parsed: unknown = JSON.parse(text)
                     setError(undefined)
                     commitRaw(parsed)
                   } catch (cause) {
