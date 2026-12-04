@@ -52,8 +52,13 @@ export type RenderResult = {
   status: 'rendered' | 'errored' | 'missing' | 'timeout'
   /** Render errors, exceptions thrown while rendering, and uncaught errors during the render. */
   errors: { message: string; stack?: string }[]
-  /** Non-fatal problems, such as a play function the device skipped. */
+  /** Non-fatal problems, such as a play function the device skipped. They never fail a call. */
   warnings?: string[]
+  /**
+   * Args and globals of the request that were not applied, and why: an unknown name, an action, a value
+   * outside the options or of the wrong type. The rest of the request was applied. Fails the call.
+   */
+  rejected?: string[]
   durationMs: number
   /** Story canvas in window points, after the native layout pass. */
   frame?: Frame
@@ -62,6 +67,10 @@ export type RenderResult = {
   /** False when the canvas view is not attached (for example a custom manager is not showing it). */
   canvasVisible: boolean
 }
+
+
+/** An arg or global as agents see it: its type, the values it takes, and whether it is an action. */
+export type CompactType = { type?: string; options?: unknown[]; action?: true; description?: string }
 
 export type ActionRecord = { seq: number; time: number; storyId?: string; name: string; args: unknown[] }
 
@@ -72,6 +81,12 @@ export type DeviceState = {
   canvasStatus: string
   lastRender?: RenderResult
   frame?: Frame
+  /** The story's args once it is prepared, as the Controls panel shows them. */
+  argTypes?: Record<string, CompactType>
+  /** Every global the preview accepts. */
+  globalTypes?: Record<string, CompactType>
+  /** Saved values the device ignores, such as a colorScheme outside its options. */
+  warnings?: string[]
 }
 
 export type RenderParams = {

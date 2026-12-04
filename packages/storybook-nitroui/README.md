@@ -230,6 +230,22 @@ stories or names a docs page. While a story file fails to index (a syntax error 
 against the last index that built, and an exact id (`component--story`) goes to the device as is; a 503 says
 so when neither works.
 
+`args` and `globals` are checked on the device with the rules core applies to args and globals from a URL
+(`mapArgsToTypes`, `validateOptions` and the allowed global names), without coercing types. These are left
+out and explained in the render result's `rejected`:
+- an unknown name or an action;
+- a value outside an arg's options, a toolbar's items, or the values of an environment global;
+- a `locale` that `Intl` rejects;
+- a value that doesn't fit an arg's declared type (from docgen, or the story's own for an arg with no
+  initial value). Union and `other` types, and types core would infer from an initial value, are not
+  checked, so valid values of a union prop such as `number | \`${number}%\`` always pass. A docgen enum
+  doesn't limit an arg whose story sets `control: 'text'`.
+
+The rest of the request is applied. `rejected` fails the call (MCP's `isError`, exit 1 from
+`storybook tools`); `POST /render` still answers 200 with the result, so check `result.rejected`. As JSON has
+no `undefined`, `null` unsets an arg and resets a global to its default (`colorScheme: null` follows the
+system). `get-state` warns about saved globals the device ignores.
+
 ## Agents: `storybook tools nitroui`
 
 The device tools are the `nitroui` toolset in Storybook's toolset registry, so Storybook's own
@@ -250,7 +266,8 @@ bunx storybook tools nitroui                                         # every too
 
 `list-devices`, `get-state` and the MCP instructions name the project root, so an answer from another
 project's Storybook stands out. A call exits 1 when the story errored, is missing or timed out, or when the
-request was wrong (an unknown device, bad arguments), and `run-tests` also when no story matches. `warnings`,
+request was wrong (an unknown device or story, bad arguments, args or globals the device `rejected`), and
+`run-tests` also when no story matches. `warnings`,
 such as a play function the device skips, are printed but don't fail the call.
 
 ## MCP
@@ -267,8 +284,8 @@ Tools:
 | `nitroui-list-stories` | Lists stories. Takes `query` and `tags`. |
 | `nitroui-select-story` | Renders a story with optional args and globals, and waits for the native commit. |
 | `nitroui-set-args` | Changes args on the device. |
-| `nitroui-set-globals` | Changes globals on the device. |
-| `nitroui-get-state` | Returns the current story, args and globals. |
+| `nitroui-set-globals` | Changes globals on the device (`colorScheme`, `layoutDirection`, `contentSizeCategory`, `locale`, `backgrounds`, `viewport` and toolbar globals; `null` resets one). |
+| `nitroui-get-state` | Returns the current story, its args and argTypes, the globals and globalTypes, and warnings for saved globals the device ignores. |
 | `nitroui-screenshot` | Returns an image block in points (dp on Android) and saves the full-resolution PNG under `.nitro/storybook/screenshots`. |
 | `nitroui-get-actions` | Returns logged `onPress`/`fn()` calls. |
 | `nitroui-run-tests` | Runs stories as tests. |

@@ -143,7 +143,7 @@ export async function startRemote({ router, server, options, getIndex, devServer
   const routes = {
     'GET /info': 'Version, project root, ports and connected devices',
     'GET /devices': 'Connected devices, most recent first',
-    'GET /state?device=': 'The story shown on the device, its args, the globals and the last render',
+    'GET /state?device=': 'The story shown on the device, its args and argTypes, the globals and globalTypes, the last render, and warnings for saved globals the device ignores',
     'POST /render': `Select a story and/or change it, then wait for the native render. JSON body: { ${renderFields.join(', ')} }, all optional`,
     'GET /screenshot?storyId=&scope=canvas|screen&device=': 'PNG of the story canvas (or the whole screen) after it rendered',
     'POST /screenshot': `Renders like POST /render, then captures it. JSON body: { ${screenshotFields.join(', ')} }; answers { device, result, scale, png } with the PNG in base64`,
