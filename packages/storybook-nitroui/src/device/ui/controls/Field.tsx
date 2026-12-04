@@ -7,6 +7,9 @@ export function straightenPunctuation(text: string) {
   return text.replace(/[“”„‟″]/g, '"').replace(/[‘’‚‛′]/g, "'").replace(/[–—]/g, '--')
 }
 
+/** The 1 px "border": every edge is pinned, so a caller's `paddingVertical` and the like cannot widen it. */
+export const framePadding = { paddingTop: 1, paddingBottom: 1, paddingLeft: 1, paddingRight: 1 } as const
+
 /**
  * A text field that keeps its own text while focused (web `ArgControl` boxes the value the same way)
  * and takes external changes, such as a reset, when it is not.
@@ -34,10 +37,11 @@ export function Field({ text, onText, placeholder, multiline = false, plain = fa
   }, [text])
   // Web's form inputs: input background, a 1 px input border, 4 px corners.
   // TODO: a border (borderWidth) around a TextInput that measures its own height breaks NitroUI's
-  // layout of the whole tree, so the border is a 1 px padding on a border-colored wrapper.
+  // layout of the whole tree, so the border is a 1 px padding on a border-colored wrapper. `layout`
+  // places the field; it cannot change that padding, which would turn the border into a thick band.
   return (
     <View
-      layout={{ padding: 1, ...layout }}
+      layout={{ ...layout, ...framePadding }}
       style={{ background: error ? theme.error : theme.inputBorder, cornerRadius: theme.radius, opacity: disabled ? 0.5 : 1 }}
     >
     <View style={{ background: error ? (((theme.error & 0xffffff00) | 0x1a) >>> 0) : theme.inputBg, cornerRadius: theme.radius - 1 }}>

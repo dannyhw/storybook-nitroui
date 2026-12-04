@@ -375,7 +375,8 @@ Each is marked with a `// TODO:` in the source.
 - The story root lays itself out only on its own commits, not when the canvas view moves. The canvas fills the screen, and the space the bar, sheets, sidebar and panel cover is passed to the story through a store that its environment decorator reads.
 - NitroUI has no incoming URL API, so there are no deep links.
 - `TextInput` has no return-key event, return key type or `keyboardDismissMode`, so the sheets in `storybook-nitroui-containers` dismiss the keyboard natively (taps and drags outside the input, Return, collapsing and closing), and a "Done" button calls `Keyboard.dismiss()`.
-- `TextInput` has no font, text color or placeholder color props, so the search field and text controls keep the system text style.
+- `TextInput` has no font, text color or placeholder color props, so the search field and text controls keep the system text style. The object control's raw JSON mode uses the native `CodeEditor` from `storybook-nitroui-controls` for a monospace font.
+- A `borderWidth` around a `TextInput` that measures its own height breaks the layout, so text fields draw their 1 px border as padding on a border-colored wrapper.
 - Text has no letter spacing, so section headers space their uppercase letters with thin spaces.
 - On iOS, `List` places rows of mixed heights a few points off. Every tree row has the same fixed height, so the gap before a section is a full row instead of web's 14 px.
 - A `View` laid out at 0 by 0 inside a sheet that is open in its first update does not recover. `BottomSheet` mounts closed and opens right after its first layout.
