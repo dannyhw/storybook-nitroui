@@ -22,11 +22,14 @@ import {
   writeGenerated,
 } from './codegen.ts'
 import { startRemote, type RemoteSetup } from '../server/remote.ts'
+import { createChangeDetectionAdapter } from './changeDetection.ts'
 
 type NitroBuilder = Builder<Record<string, never>>
 
 let server: ChildProcess | undefined
 let cleanup: (() => void) | undefined
+/** The project root of the running dev server, set by `start()`. */
+let startedRoot: string | undefined
 
 const serverScript = fileURLToPath(import.meta.resolve('../server/dev-server.ts'))
 const buildScript = fileURLToPath(import.meta.resolve('../server/build.ts'))
@@ -103,6 +106,7 @@ export const getConfig: NitroBuilder['getConfig'] = async () => ({})
 export const start: NitroBuilder['start'] = async ({ options, startTime, router, server: httpServer }) => {
   const frameworkOptions = await getFrameworkOptions(options)
   const root = projectRoot(options)
+  startedRoot = root
   const port = await devServerPort(frameworkOptions)
   const host = frameworkOptions.devServer?.host
   const generator = await options.presets.apply<StoryIndexGenerator>('storyIndexGenerator')
@@ -140,6 +144,16 @@ export const start: NitroBuilder['start'] = async ({ options, startTime, router,
 
   logger.info(`storybook-nitroui: NitroUI dev server on http://localhost:${port}`)
   return { bail, totalTime: process.hrtime(startTime) }
+}
+
+/**
+ * Storybook's change detection. Called after `start()` with no options, and without a dev server
+ * (headless) with options.
+ */
+export const changeDetectionAdapter: NitroBuilder['changeDetectionAdapter'] = (options) => {
+  if (startedRoot !== undefined) return createChangeDetectionAdapter(startedRoot, { watch: true })
+  if (options !== undefined) return createChangeDetectionAdapter(projectRoot(options), { watch: false })
+  throw new Error('storybook-nitroui: changeDetectionAdapter() was called before start()')
 }
 
 /** The configured port, which must be free, or the first free one from 8082. */
