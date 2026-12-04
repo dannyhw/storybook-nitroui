@@ -1,0 +1,38 @@
+## ios (#46 on the updated #45)
+$ select-story --storyId render --device ios
+No story "render". Closest story ids: examples-test-runner--renders, examples-test-runner--throws-on-render, examples-play-function--pressed, components-button--secondary, components-badge--default. nitroui-list-stories (`storybook tools nitroui list-stories`) lists them all.
+[exit 1]
+$ set-args --storyId eventcard--sold-out --args {"title":"Gig"} --device ios
+Story `components-eventcard--sold-out` on iPhone 18 Pro Max · iOS: **rendered** in 98 ms.
+[exit 0]
+$ set-args --args {"nope":1} --device ios
+Story `components-eventcard--sold-out` on iPhone 18 Pro Max · iOS: **rendered** in 32 ms.
+- Ignored unknown arg "nope"; components-eventcard--sold-out takes title, startsAt, venue, attendees, accent. nitroui-get-state lists their types.
+[exit 1]
+$ set-globals --globals {"locale":"xx!!"} --device ios
+Story `components-eventcard--sold-out` on iPhone 18 Pro Max · iOS: **rendered** in 28 ms.
+- Ignored locale: 'xx!!' is not a BCP 47 locale, such as en-US; null resets it.
+[exit 1]
+$ set-globals --globals {"colorScheme":null} --device ios
+Story `components-eventcard--sold-out` on iPhone 18 Pro Max · iOS: **rendered** in 38 ms.
+[exit 0]
+14 passed, 0 failed on ios:EF7A8DD7-A065-4412-A645-DE66D5D12997 in 4.3 s
+## android (#46 on the updated #45)
+$ select-story --storyId render --device android
+No story "render". Closest story ids: examples-test-runner--renders, examples-test-runner--throws-on-render, examples-play-function--pressed, components-button--secondary, components-badge--default. nitroui-list-stories (`storybook tools nitroui list-stories`) lists them all.
+[exit 1]
+$ set-args --storyId eventcard--sold-out --args {"title":"Gig"} --device android
+Story `components-eventcard--sold-out` on nitroui_a · Android: **rendered** in 318 ms.
+[exit 0]
+$ set-args --args {"nope":1} --device android
+Story `components-eventcard--sold-out` on nitroui_a · Android: **rendered** in 27 ms.
+- Ignored unknown arg "nope"; components-eventcard--sold-out takes title, startsAt, venue, attendees, accent. nitroui-get-state lists their types.
+[exit 1]
+$ set-globals --globals {"locale":"xx!!"} --device android
+Story `components-eventcard--sold-out` on nitroui_a · Android: **rendered** in 35 ms.
+- Ignored locale: 'xx!!' is not a BCP 47 locale, such as en-US; null resets it.
+[exit 1]
+$ set-globals --globals {"colorScheme":null} --device android
+Story `components-eventcard--sold-out` on nitroui_a · Android: **rendered** in 37 ms.
+[exit 0]
+14 passed, 0 failed on android:127.0.0.1:5575 in 5.0 s

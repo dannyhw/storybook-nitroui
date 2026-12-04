@@ -1,0 +1,21 @@
+## Badge.stories.tsx broken before any story id was resolved (no good index)
+/index.json HTTP 500
+$ select-story --storyId components-button--secondary --device ios
+Story `components-button--secondary` on iPhone 18 Pro Max · iOS: **rendered** in 21 ms.
+[exit 0]
+$ select-story --storyId button --device ios
+The story index can't be built, so "button" can't be resolved: Unable to index ./src/components/Badge.stories.tsx Fix the story file, or pass an exact story id (component--story).
+[exit 1]
+$ set-args --args {"label":"Still works"} --device ios
+Story `components-button--secondary` on iPhone 18 Pro Max · iOS: **rendered** in 39 ms.
+[exit 0]
+$ select-story --storyId components-button--secondary --device android
+Story `components-button--secondary` on nitroui_a · Android: **rendered** in 58 ms.
+[exit 0]
+$ select-story --storyId button --device android
+The story index can't be built, so "button" can't be resolved: Unable to index ./src/components/Badge.stories.tsx Fix the story file, or pass an exact story id (component--story).
+[exit 1]
+$ set-args --args {"label":"Still works"} --device android
+Story `components-button--secondary` on nitroui_a · Android: **rendered** in 53 ms.
+[exit 0]
+POST /render {storyId: button} HTTP 503

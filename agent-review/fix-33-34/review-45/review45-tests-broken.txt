@@ -1,0 +1,35 @@
+$ nitro-storybook test --device ios --stories mount
+0 passed, 0 failed on ios:EF7A8DD7-A065-4412-A645-DE66D5D12997 in 0.0 s
+$ nitro-storybook test --device ios --stories test-runner
+0 passed, 0 failed on ios:EF7A8DD7-A065-4412-A645-DE66D5D12997 in 0.0 s
+$ nitro-storybook test --device ios --stories examples-test-runner--uncaught-after-mount
+✗ Examples/Test runner / Uncaught After Mount (examples-test-runner--uncaught-after-mount) 454 ms
+0 passed, 1 failed on ios:EF7A8DD7-A065-4412-A645-DE66D5D12997 in 0.5 s
+$ nitro-storybook test --device android --stories mount
+0 passed, 0 failed on android:127.0.0.1:5575 in 0.0 s
+$ nitro-storybook test --device android --stories test-runner
+0 passed, 0 failed on android:127.0.0.1:5575 in 0.0 s
+$ nitro-storybook test --device android --stories examples-test-runner--uncaught-after-mount
+✓ Examples/Test runner / Uncaught After Mount (examples-test-runner--uncaught-after-mount) 64 ms
+1 passed, 0 failed on android:127.0.0.1:5575 in 0.1 s
+## Badge.stories.tsx broken (index built before)
+/index.json HTTP 200
+$ select-story --storyId button--secondary --device ios
+Story `components-button--secondary` on iPhone 18 Pro Max · iOS: **rendered** in 82 ms.
+[exit 0]
+$ select-story --storyId Components/Button/Primary --device ios
+Story `components-button--primary` on iPhone 18 Pro Max · iOS: **rendered** in 48 ms.
+[exit 0]
+$ set-args --args {"label":"Edited"} --device ios
+Story `components-button--primary` on iPhone 18 Pro Max · iOS: **rendered** in 55 ms.
+[exit 0]
+$ select-story --storyId button--secondary --device android
+Story `components-button--secondary` on nitroui_a · Android: **rendered** in 106 ms.
+[exit 0]
+$ select-story --storyId Components/Button/Primary --device android
+Story `components-button--primary` on nitroui_a · Android: **rendered** in 71 ms.
+[exit 0]
+$ set-args --args {"label":"Edited"} --device android
+Story `components-button--primary` on nitroui_a · Android: **rendered** in 56 ms.
+[exit 0]
+{"device":{"key":"ios:EF7A8DD7-A065-4412-A645-DE66D5D12997","platform":"ios","label":"EF7A8DD7-A065-4412-A645-DE66D5D12997","serverURL":"http://localhost:8111/d

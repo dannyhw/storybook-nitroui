@@ -1,0 +1,51 @@
+## ios
+$ select-story --storyId render --device ios
+No story "render". Closest story ids: examples-test-runner--renders, examples-test-runner--throws-on-render, examples-play-function--pressed, components-button--secondary, components-badge--default. nitroui-list-stories (`storybook tools nitroui list-stories`) lists them all.
+[exit 1]
+$ select-story --storyId mount --device ios
+No story "mount". Closest story ids: examples-play-function--mounts-in-play, examples-test-runner--uncaught-after-mount, components-badge--default, profiles-profilecard--default, components-badge--warning. nitroui-list-stories (`storybook tools nitroui list-stories`) lists them all.
+[exit 1]
+$ select-story --storyId Components/Badge/Plain badge --device ios
+Story `components-badge--default` on iPhone 18 Pro Max · iOS: **rendered** in 59 ms.
+[exit 0]
+$ select-story --storyId profilecard--admin --device ios
+No story "profilecard--admin". Closest story ids: profiles-profilecard--default, profiles-profilecard--dark-rtl, profiles-profilecard--moderator, profiles-profilecard--include-only, components-badge--warning. nitroui-list-stories (`storybook tools nitroui list-stories`) lists them all.
+[exit 1]
+$ select-story --storyId profile-card --device ios
+No story "profile-card". Closest story ids: profiles-profilecard--moderator, profiles-profilecard--include-only, profiles-profilecard--default, profiles-profilecard--dark-rtl, components-button--primary. nitroui-list-stories (`storybook tools nitroui list-stories`) lists them all.
+[exit 1]
+$ select-story --storyId  --device ios
+storyId is required: pass a story id, or leave it out for the story shown on the device.
+[exit 1]
+$ select-story --storyId eventcard--sold-out --device ios
+Story `components-eventcard--sold-out` on iPhone 18 Pro Max · iOS: **rendered** in 60 ms.
+[exit 0]
+## android
+$ select-story --storyId render --device android
+No story "render". Closest story ids: examples-test-runner--renders, examples-test-runner--throws-on-render, examples-play-function--pressed, components-button--secondary, components-badge--default. nitroui-list-stories (`storybook tools nitroui list-stories`) lists them all.
+[exit 1]
+$ select-story --storyId mount --device android
+No story "mount". Closest story ids: examples-play-function--mounts-in-play, examples-test-runner--uncaught-after-mount, components-badge--default, profiles-profilecard--default, components-badge--warning. nitroui-list-stories (`storybook tools nitroui list-stories`) lists them all.
+[exit 1]
+$ select-story --storyId Components/Badge/Plain badge --device android
+Story `components-badge--default` on nitroui_a · Android: **rendered** in 129 ms.
+[exit 0]
+$ select-story --storyId profilecard--admin --device android
+No story "profilecard--admin". Closest story ids: profiles-profilecard--default, profiles-profilecard--dark-rtl, profiles-profilecard--moderator, profiles-profilecard--include-only, components-badge--warning. nitroui-list-stories (`storybook tools nitroui list-stories`) lists them all.
+[exit 1]
+$ select-story --storyId profile-card --device android
+No story "profile-card". Closest story ids: profiles-profilecard--moderator, profiles-profilecard--include-only, profiles-profilecard--default, profiles-profilecard--dark-rtl, components-button--primary. nitroui-list-stories (`storybook tools nitroui list-stories`) lists them all.
+[exit 1]
+$ select-story --storyId  --device android
+storyId is required: pass a story id, or leave it out for the story shown on the device.
+[exit 1]
+$ select-story --storyId eventcard--sold-out --device android
+Story `components-eventcard--sold-out` on nitroui_a · Android: **rendered** in 262 ms.
+[exit 0]
+$ list-stories --query mount
+No stories match.
+[exit 0]
+$ list-stories --query eventcard
+- `components-eventcard--upcoming`: Components/EventCard / Upcoming
+- `components-eventcard--sold-out`: Components/EventCard / Sold Out
+[exit 0]

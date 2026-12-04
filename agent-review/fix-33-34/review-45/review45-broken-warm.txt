@@ -1,0 +1,21 @@
+## Badge.stories.tsx broken, index built before this Storybook saw the error
+/index.json HTTP 500
+$ select-story --storyId button--secondary --device ios
+Story `components-button--secondary` on iPhone 18 Pro Max · iOS: **rendered** in 29 ms.
+[exit 0]
+$ select-story --storyId Components/Button/Primary --device ios
+Story `components-button--primary` on iPhone 18 Pro Max · iOS: **rendered** in 61 ms.
+[exit 0]
+$ select-story --storyId nope --device ios
+No story "nope". Closest story ids: components-badge--warning, examples-play-function--pressed, examples-test-runner--renders, components-badge--default, components-button--primary. nitroui-list-stories (`storybook tools nitroui list-stories`) lists them all.
+[exit 1]
+$ select-story --storyId button--secondary --device android
+Story `components-button--secondary` on nitroui_a · Android: **rendered** in 94 ms.
+[exit 0]
+$ select-story --storyId Components/Button/Primary --device android
+Story `components-button--primary` on nitroui_a · Android: **rendered** in 71 ms.
+[exit 0]
+$ select-story --storyId nope --device android
+No story "nope". Closest story ids: components-badge--warning, examples-play-function--pressed, examples-test-runner--renders, components-badge--default, components-button--primary. nitroui-list-stories (`storybook tools nitroui list-stories`) lists them all.
+[exit 1]
+POST /render components-button--secondary HTTP 200
