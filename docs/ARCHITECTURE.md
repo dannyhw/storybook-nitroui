@@ -27,7 +27,7 @@ Rule of thumb: reuse Storybook core everywhere, replace only the DOM (renderer, 
    from `adb` and `emulator`.
 2. **Storybook**: reuses this project's running `storybook dev`, found through
    `.nitro/storybook-nitroui/server-<port>.json` (written by the builder) and `/storybook-nitroui/api/info`.
-   Otherwise it starts `storybook dev --ci --exact-port` on 6006 or the next free port, with
+   Otherwise it starts `storybook dev --ci --no-version-updates --exact-port` on 6006 or the next free port, with
    `STORYBOOK_NITROUI_HOST`/`STORYBOOK_NITROUI_PORT` from `--host`/`--device-port`. A phone on Wi-Fi needs a
    Storybook that listens on the network (`--host 0.0.0.0`).
 3. **Build** (`launch/app.ts`, in parallel with step 2): only when a fingerprint of the lockfile,
@@ -63,7 +63,10 @@ args>`. Ctrl+C stops what it started; `--detach` leaves Storybook running. Other
    free port from 8082), `startRemote()` (relay, proxy page, API, MCP, test provider), `generate()`, then
    `spawn bun dev-server.ts --root --entry --app-entry --generated --react-compiler --port [--host]`. It writes
    `.nitro/storybook-nitroui/server-<storybook port>.json` (root, pids, ports, hosts) and removes it on
-   `bail()`, exit, SIGINT, SIGTERM and SIGHUP, which also kill Bun.
+   `bail()`, exit, SIGINT, SIGTERM and SIGHUP, which also kill Bun. `changeDetectionAdapter()`
+   (`builder/changeDetection.ts`) feeds Storybook's change detection (the "modified" stories in the web
+   sidebar): core builds the import graph itself; the builder gives it the resolve config (`import`
+   conditions, tsconfig paths) and `fs.watch` events (one recursive watch on macOS and Windows, a pruned per-directory watch on Linux; `node_modules`, dot directories other than `.storybook`, and the native and output directories are skipped).
 4. **Virtual modules** (`builder/codegen.ts`, `writeGenerated()` writes only on change) under
    `.nitro/storybook/` (`.nitro/storybook-<port>/` for another port), resolved by the
    `storybookVirtualModules` Rolldown plugin: `index` (`JSON.parse` string literal), `importers`

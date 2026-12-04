@@ -39,7 +39,8 @@ function controlParams<T>(props: ControlProps): Partial<T> {
 export function BooleanControl(props: ControlProps) {
   // A string "true" counts as true, as on web.
   const on = props.value === true || props.value === 'true'
-  return <Switch value={on} disabled={isReadOnly(props)} onValueChange={props.onChange} />
+  // Web labels the switch with the arg name (`aria-label`), so it reads "disabled, off", not its value.
+  return <Switch value={on} disabled={isReadOnly(props)} onValueChange={props.onChange} accessibilityLabel={props.name} />
 }
 
 export function NumberControl(props: ControlProps) {
@@ -82,6 +83,7 @@ export function RangeControl(props: ControlProps) {
           props.onChange(next)
         }}
         onSlidingComplete={() => setDragging(undefined)}
+        accessibilityLabel={props.name}
         layout={{ flex: 1 }}
       />
       <Text fontSize={13} color={theme.secondaryLabel} textAlign="end" layout={{ minWidth: 64 }}>

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Text, useSafeAreaInsets, View } from 'nitro-ui-renderer'
-import { BottomSheet, type SheetDetent } from 'storybook-nitroui-containers'
+import { Accessible, BottomSheet, type SheetDetent } from 'storybook-nitroui-containers'
 import type { StoryId } from 'storybook/internal/types'
 import { useStorybookApi } from '../../hooks'
 import { Icon } from '../icons/Icon'
@@ -108,7 +108,7 @@ export function PhoneLayout() {
         backgroundColor={theme.appBg}
         onCoveredHeightChange={onNavigationCovered}
       >
-        <Sidebar onSelect={select} trailing={<IconButton icon={CloseIcon} onPress={closeSheet} />} />
+        <Sidebar onSelect={select} trailing={<IconButton icon={CloseIcon} label="Close menu" onPress={closeSheet} />} />
       </BottomSheet>
       <BottomSheet
         open={sheet === 'addons'}
@@ -124,7 +124,7 @@ export function PhoneLayout() {
         backgroundColor={theme.appContentBg}
         onCoveredHeightChange={onAddonsCovered}
       >
-        <Inspector trailing={<IconButton icon={CloseIcon} onPress={closeSheet} />} />
+        <Inspector trailing={<IconButton icon={CloseIcon} label="Close addon panel" onPress={closeSheet} />} />
       </BottomSheet>
     </View>
   )
@@ -147,13 +147,20 @@ function BottomBar({ onMenu, onAddons, onFullscreen }: { onMenu: () => void; onA
     >
       <View layout={{ height: 1 }} style={{ background: theme.appBorderColor }} />
       <View layout={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', height: BAR_HEIGHT, paddingHorizontal: 6 }}>
-        <View gestureRecognizers={menu} layout={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 7, height: BAR_HEIGHT, flexShrink: 1 }}>
+        {/* Web labels this button "Open navigation menu" and follows it with "Current page: <story>". */}
+        <Accessible
+          accessibilityLabel="Open navigation menu"
+          accessibilityValue={name}
+          accessibilityRole="button"
+          gestureRecognizers={menu}
+          layout={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 7, height: BAR_HEIGHT, flexShrink: 1 }}
+        >
           <Icon icon={MenuIcon} color={theme.color.mediumdark} />
           <Text fontSize={13} fontWeight="bold" color={theme.barTextColor} numberOfLines={1} layout={{ flexShrink: 1 }}>{name}</Text>
-        </View>
+        </Accessible>
         <View layout={{ flexDirection: 'row', alignItems: 'center' }}>
-          <IconButton icon={ExpandIcon} onPress={onFullscreen} />
-          <IconButton icon={BottomBarToggleIcon} onPress={onAddons} />
+          <IconButton icon={ExpandIcon} label="Enter full screen" onPress={onFullscreen} />
+          <IconButton icon={BottomBarToggleIcon} label="Open addon panel" onPress={onAddons} />
         </View>
       </View>
     </View>

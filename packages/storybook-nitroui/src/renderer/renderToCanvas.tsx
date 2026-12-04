@@ -1,5 +1,6 @@
 import { Component, type FC, type ReactNode } from 'react'
 import type { RenderContext } from 'storybook/internal/types'
+import { clearStoryErrors, markStoryError } from './storyErrors'
 import type { NitroRenderer, StoryContext } from './types'
 
 // Adapted from @storybook/react 11.0.1 `renderToCanvas.tsx`. react-dom's root is replaced by
@@ -8,7 +9,9 @@ import type { NitroRenderer, StoryContext } from './types'
 class ErrorBoundary extends Component<{ showException: (err: Error) => void; showMain: () => void; onError: () => void; children?: ReactNode }> {
   state = { hasError: false }
 
-  static getDerivedStateFromError() {
+  static getDerivedStateFromError(error: unknown) {
+    // The canvas shows it, so React's log of the caught error stays out of NitroUI's dev error pill.
+    markStoryError(error)
     return { hasError: true }
   }
 
@@ -34,6 +37,8 @@ export async function renderToCanvas(
   canvasElement: NitroRenderer['canvasElement'],
 ) {
   const Story = unboundStoryFn as FC<StoryContext>
+  // A render this one replaces may have thrown without reaching core's report; drop its mark.
+  clearStoryErrors()
   // A fresh key replaces the story subtree in one commit, so component state resets on remount
   // but not when args or globals change.
   // Unlike @storybook/react, a story that threw also gets a fresh boundary on its next render: on

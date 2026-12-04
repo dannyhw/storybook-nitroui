@@ -1,14 +1,15 @@
 import { spawn, type ChildProcess } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
-import { join, resolve } from 'node:path'
+import { join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { findConfigFile } from 'storybook/internal/common'
 import { getService } from 'storybook/internal/core-server'
 import type { StoryIndexGenerator } from 'storybook/internal/core-server'
 import { logger } from 'storybook/internal/node-logger'
 import type { Builder, Options, StoryIndex } from 'storybook/internal/types'
 import { DEFAULT_DEVICE_PORT, ENV, getFrameworkOptions, type FrameworkOptions } from '../frameworkOptions.ts'
-import { freePort, isPortFree } from '../launch/net.ts'
+import { freePort, isPortFree, lanAddress } from '../launch/net.ts'
 import { removeServerState, writeServerState } from '../launch/state.ts'
 import {
   argTypesCode,
@@ -22,11 +23,14 @@ import {
   writeGenerated,
 } from './codegen.ts'
 import { startRemote, type RemoteSetup } from '../server/remote.ts'
+import { closeChangeDetection, createChangeDetectionAdapter } from './changeDetection.ts'
 
 type NitroBuilder = Builder<Record<string, never>>
 
 let server: ChildProcess | undefined
 let cleanup: (() => void) | undefined
+/** The project root of the running dev server, set by `start()`. */
+let startedRoot: string | undefined
 
 const serverScript = fileURLToPath(import.meta.resolve('../server/dev-server.ts'))
 const buildScript = fileURLToPath(import.meta.resolve('../server/build.ts'))
@@ -78,6 +82,7 @@ async function generate(options: Options, generator: StoryIndexGenerator, framew
     initialStoryId: frameworkOptions.initialStoryId,
     features: (features ?? {}) as Record<string, unknown>,
     frameworkOptions,
+    mainConfig: relative(root, findConfigFile('main', options.configDir) ?? join(options.configDir, 'main.ts')),
     remote,
   }))
   await writeGenerated(directory, 'argtypes', argTypesCode(await loadDocgenArgTypes(index, features)))
@@ -103,6 +108,7 @@ export const getConfig: NitroBuilder['getConfig'] = async () => ({})
 export const start: NitroBuilder['start'] = async ({ options, startTime, router, server: httpServer }) => {
   const frameworkOptions = await getFrameworkOptions(options)
   const root = projectRoot(options)
+  startedRoot = root
   const port = await devServerPort(frameworkOptions)
   const host = frameworkOptions.devServer?.host
   const generator = await options.presets.apply<StoryIndexGenerator>('storyIndexGenerator')
@@ -138,8 +144,22 @@ export const start: NitroBuilder['start'] = async ({ options, startTime, router,
   })
   cleanup = () => removeServerState(root, storybookPort, process.pid)
 
-  logger.info(`storybook-nitroui: NitroUI dev server on http://localhost:${port}`)
+  const devServerURL = `http://${host === undefined ? 'localhost' : host === 'lan' ? lanAddress() ?? 'localhost' : host}:${port}`
+  // `nitro-storybook ios|android` launches the app itself; after a bare `storybook dev`, say how.
+  logger.info(process.env[ENV.launcher] === '1'
+    ? `storybook-nitroui: NitroUI dev server on ${devServerURL}`
+    : `storybook-nitroui: NitroUI dev server on ${devServerURL}. Run \`nitro-storybook ios\` or \`nitro-storybook android\`, or launch the app with -NitroUIDevServerURL ${devServerURL}`)
   return { bail, totalTime: process.hrtime(startTime) }
+}
+
+/**
+ * Storybook's change detection. Called after `start()` with no options, and without a dev server
+ * (headless) with options.
+ */
+export const changeDetectionAdapter: NitroBuilder['changeDetectionAdapter'] = (options) => {
+  if (startedRoot !== undefined) return createChangeDetectionAdapter(startedRoot, { watch: true })
+  if (options !== undefined) return createChangeDetectionAdapter(projectRoot(options), { watch: false })
+  throw new Error('storybook-nitroui: changeDetectionAdapter() was called before start()')
 }
 
 /** The configured port, which must be free, or the first free one from 8082. */
@@ -167,6 +187,7 @@ export const build: NitroBuilder['build'] = async ({ options }) => {
 }
 
 export const bail: NitroBuilder['bail'] = async () => {
+  closeChangeDetection()
   server?.kill()
   server = undefined
   cleanup?.()

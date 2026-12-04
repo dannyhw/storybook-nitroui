@@ -9,20 +9,29 @@ Pinned to `storybook@11.0.1` and NitroUI `0.3.0`.
 
 ## Setup
 
-`nitro-storybook init` writes the three `.storybook` files below and adds the package scripts. In an app
-without stories, it also adds an example `Button` with stories in `src/stories/`. The packages:
+```sh
+bunx storybook-nitroui@latest init
+```
+
+`init` writes the three `.storybook` files below, adds the package scripts and adds `storybook-static` and
+`*storybook.log` to the app's `.gitignore` if it has one. In an app without stories, it also adds an example `Button` with stories in
+`src/stories/`. Then it installs the packages with the package manager of the app's lockfile (Bun, npm, pnpm
+or Yarn). With `--skip-install` it prints the command instead. With Bun, that is:
 
 ```sh
-bun add storybook-nitroui-controls storybook-nitroui-containers nitro-mmkv
-bun add -d storybook@11.0.1 storybook-nitroui \
-  typescript@npm:@typescript/typescript6@^6.0.2 @typescript/native@npm:typescript@7.0.2
+bun add --exact storybook-nitroui-controls@<version> storybook-nitroui-containers@<version> nitro-mmkv@0.3.0
+bun add -D --exact storybook@11.0.1 storybook-nitroui@<version>
 ```
 
 The first three contain native views, so they must be direct dependencies of the app for `nitro-ui prepare`
 to link them. Rebuild the app after adding them.
 
-TypeScript 7 has no compiler API, and docgen needs one. The alias installs TypeScript 6 as `typescript`
-for docgen and keeps TypeScript 7 available as `@typescript/native`.
+Docgen uses the app's `typescript` when it has a TypeScript API: the compiler API (TypeScript 6) or the
+native API (TypeScript 7.1 and newer). TypeScript 7.0, which new NitroUI apps get, has neither, so docgen
+uses the TypeScript 6 that `storybook-nitroui` depends on. The app's `typescript` and `tsc` stay as they
+are. To pick the TypeScript docgen uses, set Storybook's
+[`typescript.docgenSpecifier`](https://storybook.js.org/docs/api/main-config/main-config-typescript) in
+`main.ts`.
 
 `.storybook/main.ts`:
 
@@ -173,7 +182,7 @@ HTTP API (no browser Origin needed):
 
 ## MCP
 
-`storybook dev` serves an MCP endpoint at `http://localhost:6006/storybook-nitroui/mcp`. Add it to your MCP
+`storybook dev` serves an MCP endpoint at `http://127.0.0.1:6006/storybook-nitroui/mcp`. Add it to your MCP
 client as a streamable HTTP server.
 
 Tools:
@@ -401,4 +410,6 @@ Each is marked with a `// TODO:` in the source.
 - There are no dynamic system colors yet (#895), so the theme picks colors from `useColorScheme`.
 - Storybook's `core/docgen` service is internal-only. It is read with `{ internal: true }`.
 - There is no native view snapshot API, so screenshots use `simctl`/`adb` and crop to the canvas frame. They do not work on physical devices and include anything drawn over the canvas, such as the manager sheet or the error toast.
+- NitroUI's dev client reports every `console.error` in its dev error pill, with no way to log an error without a report or to remove one report. A story's render error shows in the canvas, as on web, so its logs go to the native log only (`src/device/shims.ts`, `src/renderer/storyErrors.ts`). This gives up the pill's source card and open-in-editor for story render errors; the canvas error card shows the symbolicated stack. Other console errors and build errors still show.
+- `View` has no accessibility props (label, role, state). Icon buttons, tabs and text buttons in the manager use the `Accessible` view from `storybook-nitroui-containers`, which sets them natively.
 - The web preview's browser-only addons (`@storybook/addon-*` preview annotations, such as addon-mcp's) are left out of the device bundle because they touch `window`.

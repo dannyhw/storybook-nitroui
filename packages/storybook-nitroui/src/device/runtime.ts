@@ -101,12 +101,22 @@ function createRuntime(): StorybookRuntime {
     )
   })
 
+  let currentIndex = storyIndex
   globalThis.__STORYBOOK_NITROUI_HOT__ = (name, exports) => {
     if (name === 'importers') {
       loadedStoryFiles.clear()
       preview.onStoriesChanged({ importFn: createImportFn(exports.importers as typeof importers, loadedStoryFiles) })
     } else if (name === 'index') {
       const index = exports.storyIndex as StoryIndex
+      // The first stories after an empty index open like a cold start (core's `*`, the first story).
+      // Core would otherwise keep the deleted story selected and show its "after HMR" error, while the
+      // empty canvas promised the new story. A story removed from a non-empty index keeps core's error.
+      const selected = selectionStore.selection?.storyId
+      if (Object.keys(currentIndex.entries).length === 0 && selected !== undefined && index.entries[selected] === undefined) {
+        selectionStore.selection = undefined
+        selectionStore.selectionSpecifier = { storySpecifier: '*', viewMode: 'story' }
+      }
+      currentIndex = index
       manager.replaceGenerated({ index })
       void preview.setStoryIndex(index)
     } else if (name === 'argtypes') {

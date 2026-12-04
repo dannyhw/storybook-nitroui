@@ -1,5 +1,6 @@
 import { useMemo, useRef, type ReactNode } from 'react'
 import { Keyboard, TapGestureRecognizer, Text, useKeyboardInset, View, type SharedViewProps } from 'nitro-ui-renderer'
+import { Accessible } from 'storybook-nitroui-containers'
 import { Icon, type IconData } from './icons/Icon'
 import { useTheme } from './theme'
 
@@ -21,10 +22,12 @@ export function useTap(handler: (() => void) | undefined): TapGestureRecognizer[
 
 /**
  * Web Storybook's ghost icon button (`Button variant="ghost" padding="small"`): a 14 pt icon in the
- * bar text color, blue when active. The touch target is larger than the web's 28 px.
+ * bar text color, blue when active. The touch target is larger than the web's 28 px. `label` is web's
+ * `ariaLabel`, read by VoiceOver, TalkBack and UI automation.
  */
-export function IconButton({ icon, onPress, active = false, disabled = false, size = 36, iconSize = 14, layout }: {
+export function IconButton({ icon, label, onPress, active = false, disabled = false, size = 36, iconSize = 14, layout }: {
   icon: IconData
+  label: string
   onPress: () => void
   active?: boolean
   disabled?: boolean
@@ -33,15 +36,19 @@ export function IconButton({ icon, onPress, active = false, disabled = false, si
   layout?: SharedViewProps['layout']
 }) {
   const theme = useTheme()
-  const tap = useTap(disabled ? undefined : onPress)
+  const handler = disabled ? undefined : onPress
+  const tap = useTap(handler)
   return (
-    <View
+    <Accessible
+      accessibilityLabel={label}
+      accessibilityRole="button"
+      accessibilityState={{ disabled }}
       gestureRecognizers={tap}
       layout={{ width: size, height: size, alignItems: 'center', justifyContent: 'center', flexShrink: 0, ...layout }}
       style={{ opacity: disabled ? 0.5 : 1, cornerRadius: theme.radius, background: active ? theme.appHoverBg : undefined }}
     >
       <Icon icon={icon} size={iconSize} color={active ? theme.barSelectedColor : theme.barTextColor} />
-    </View>
+    </Accessible>
   )
 }
 
@@ -53,14 +60,20 @@ export function IconButton({ icon, onPress, active = false, disabled = false, si
 export function KeyboardDoneButton() {
   const theme = useTheme()
   const keyboard = useKeyboardInset()
-  const tap = useTap(() => {
+  const dismiss = () => {
     void Keyboard.dismiss().catch(() => {})
-  })
+  }
+  const tap = useTap(dismiss)
   if (keyboard <= 0) return null
   return (
-    <View gestureRecognizers={tap} layout={{ height: 36, paddingHorizontal: 10, justifyContent: 'center', flexShrink: 0 }}>
+    <Accessible
+      accessibilityLabel="Done"
+      accessibilityRole="button"
+      gestureRecognizers={tap}
+      layout={{ height: 36, paddingHorizontal: 10, justifyContent: 'center', flexShrink: 0 }}
+    >
       <Text fontSize={13} fontWeight="bold" color={theme.barSelectedColor}>Done</Text>
-    </View>
+    </Accessible>
   )
 }
 
@@ -74,17 +87,21 @@ export function TextButton({ title, onPress, disabled = false, destructive = fal
   layout?: SharedViewProps['layout']
 }) {
   const theme = useTheme()
-  const tap = useTap(disabled ? undefined : onPress)
+  const handler = disabled ? undefined : onPress
+  const tap = useTap(handler)
   const color = destructive ? theme.error : theme.secondary
   return (
-    <View
+    <Accessible
+      accessibilityLabel={title}
+      accessibilityRole="button"
+      accessibilityState={{ disabled }}
       gestureRecognizers={tap}
       layout={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6, paddingHorizontal: 10, borderWidth: 1, ...layout }}
       style={{ opacity: disabled ? 0.4 : 1, background: theme.buttonBg, borderColor: theme.buttonBorder, cornerRadius: theme.radius }}
     >
       {icon === undefined ? null : <Icon icon={icon} size={12} color={color} />}
       <Text fontSize={13} fontWeight="bold" color={color}>{title}</Text>
-    </View>
+    </Accessible>
   )
 }
 

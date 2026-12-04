@@ -53,8 +53,13 @@ export async function prepareApp(options: AppOptions): Promise<AppResult> {
   const memory = readMemory<Memory>(root, 'builds', { builds: {}, installs: {} })
   const target = await buildTarget(device)
   const previous = memory.builds[target]
+  // Every run ends in a relaunch, and an install or rebuild replaces the app anyway. Stopped now, an
+  // app left open from an earlier run can't connect to the Storybook that starts meanwhile and then
+  // drop off again. A failed build leaves it stopped.
+  const knownId = previous?.id ?? await installedId(root)
+  if (knownId !== undefined) await terminateApp(device, knownId)
   if (options.skipBuild) {
-    const id = previous?.id ?? await installedId(root)
+    const id = knownId
     if (id === undefined) throw new CommandError('No build of the app yet', 'Run without --no-build once.')
     return { id, built: false, installed: false }
   }
@@ -186,6 +191,12 @@ async function install(device: Device, app: BuiltApp) {
     return
   }
   await capture([adbBinary(), '-s', device.id, 'install', '-r', app.path], { timeoutMs: 300_000 })
+}
+
+/** Stops the app on a simulator or Android device; a no-op when it isn't running, or on a physical iPhone. */
+async function terminateApp(device: Device, id: string) {
+  if (device.platform === 'ios' && device.kind === 'simulator') await capture(['xcrun', 'simctl', 'terminate', device.id, id], { allowFailure: true })
+  else if (device.platform === 'android') await capture([adbBinary(), '-s', device.id, 'shell', 'am', 'force-stop', id], { allowFailure: true })
 }
 
 /** Forwards the ports an Android device needs to reach this computer at localhost. */

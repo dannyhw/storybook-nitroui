@@ -1,6 +1,7 @@
 import { useReducer, useState } from 'react'
 import { Text, View } from 'nitro-ui-renderer'
 import { CodeEditor, Switch } from 'storybook-nitroui-controls'
+import { Accessible } from 'storybook-nitroui-containers'
 import type { ControlProps } from '../controls'
 import { Icon, type IconData } from '../icons/Icon'
 import { TextButton, useTap } from '../primitives'
@@ -112,7 +113,7 @@ export function ObjectControl(props: ControlProps) {
           {error === undefined ? null : <Text fontSize={12} color={theme.error} layout={{ marginTop: 4 }}>{error}</Text>}
         </View>
       ) : (
-        <TreeNode path={[]} name={undefined} value={props.value} root={props.value} readOnly={readOnly} onChange={props.onChange} depth={0} />
+        <TreeNode path={[]} name={undefined} spokenName={props.name} value={props.value} root={props.value} readOnly={readOnly} onChange={props.onChange} depth={0} />
       )}
     </View>
   )
@@ -132,12 +133,17 @@ const AddIcon: IconData = {
 }
 
 /** A borderless icon button for removing an entry, sized for touch. */
-function RemoveButton({ onPress, theme }: { onPress: () => void; theme: Theme }) {
+function RemoveButton({ label, onPress, theme }: { label: string; onPress: () => void; theme: Theme }) {
   const tap = useTap(onPress)
   return (
-    <View gestureRecognizers={tap} layout={{ width: 32, height: 32, alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+    <Accessible
+      accessibilityLabel={label}
+      accessibilityRole="button"
+      gestureRecognizers={tap}
+      layout={{ width: 32, height: 32, alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}
+    >
       <Icon icon={RemoveIcon} size={16} color={theme.error} />
-    </View>
+    </Accessible>
   )
 }
 
@@ -145,16 +151,23 @@ function RemoveButton({ onPress, theme }: { onPress: () => void; theme: Theme })
 function AddButton({ title, onPress, theme }: { title: string; onPress: () => void; theme: Theme }) {
   const tap = useTap(onPress)
   return (
-    <View gestureRecognizers={tap} layout={{ flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', minHeight: 32, paddingRight: 8 }}>
+    <Accessible
+      accessibilityLabel={title}
+      accessibilityRole="button"
+      gestureRecognizers={tap}
+      layout={{ flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', minHeight: 32, paddingRight: 8 }}
+    >
       <Icon icon={AddIcon} size={16} color={theme.secondary} />
       <Text fontSize={13} fontWeight="bold" color={theme.secondary}>{title}</Text>
-    </View>
+    </Accessible>
   )
 }
 
-function TreeNode({ path, name, value, root, readOnly, onChange, depth, onRemove }: {
+function TreeNode({ path, name, spokenName, value, root, readOnly, onChange, depth, onRemove }: {
   path: Path
   name: string | undefined
+  /** The accessibility name of a leaf: the arg name at the root, "parent 2" for array items, else the key. */
+  spokenName: string | undefined
   value: unknown
   root: unknown
   readOnly: boolean
@@ -169,13 +182,13 @@ function TreeNode({ path, name, value, root, readOnly, onChange, depth, onRemove
   const label = name === undefined ? null : (
     <Text fontSize={14} fontWeight="medium" color={theme.label} numberOfLines={1} layout={{ minWidth: 56, maxWidth: 120, flexShrink: 0 }}>{name}</Text>
   )
-  const remove = readOnly || onRemove === undefined ? null : <RemoveButton onPress={onRemove} theme={theme} />
+  const remove = readOnly || onRemove === undefined ? null : <RemoveButton label={`Remove ${name ?? 'item'}`} onPress={onRemove} theme={theme} />
   if (!container) {
     return (
       <View layout={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 34 }}>
         {label}
         <View layout={{ flex: 1 }}>
-          <Leaf value={value} readOnly={readOnly} onChange={(next) => onChange(setAt(root, path, next))} />
+          <Leaf name={spokenName} value={value} readOnly={readOnly} onChange={(next) => onChange(setAt(root, path, next))} />
         </View>
         {remove}
       </View>
@@ -197,11 +210,18 @@ function TreeNode({ path, name, value, root, readOnly, onChange, depth, onRemove
     <View layout={{ gap: rowGap }}>
       {nested ? (
         <View layout={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 34 }}>
-          <View gestureRecognizers={toggle} layout={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1, minHeight: 34 }}>
+          {/* A disclosure button, like web's tree toggle (`aria-expanded`): NitroUI has no expanded state, so it is in the value. */}
+          <Accessible
+            accessibilityLabel={name}
+            accessibilityValue={`${summary(value)}, ${open ? 'expanded' : 'collapsed'}`}
+            accessibilityRole="button"
+            gestureRecognizers={toggle}
+            layout={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1, minHeight: 34 }}
+          >
             <Text fontSize={12} color={theme.secondaryLabel} layout={{ width: 10 }}>{open ? '▾' : '▸'}</Text>
             {label}
             <Text fontSize={13} color={theme.secondaryLabel}>{summary(value)}</Text>
-          </View>
+          </Accessible>
           {remove}
         </View>
       ) : null}
@@ -214,6 +234,7 @@ function TreeNode({ path, name, value, root, readOnly, onChange, depth, onRemove
               key={String(key)}
               path={[...path, key]}
               name={String(key)}
+              spokenName={Array.isArray(value) && spokenName !== undefined ? `${spokenName} ${key}` : String(key)}
               value={child}
               root={root}
               readOnly={readOnly}
@@ -234,11 +255,11 @@ function structuredCloneLike(value: unknown): unknown {
 }
 
 /** A primitive in place: text and numbers in a field, booleans in a switch, the rest read-only. */
-function Leaf({ value, readOnly, onChange }: { value: unknown; readOnly: boolean; onChange: (value: unknown) => void }) {
+function Leaf({ name, value, readOnly, onChange }: { name: string | undefined; value: unknown; readOnly: boolean; onChange: (value: unknown) => void }) {
   const theme = useTheme()
   const commit = useDebouncedCommit(onChange, 250)
   const [invalid, setInvalid] = useState(false)
-  if (typeof value === 'boolean') return <Switch value={value} disabled={readOnly} onValueChange={onChange} layout={{ alignSelf: 'flex-start' }} />
+  if (typeof value === 'boolean') return <Switch value={value} disabled={readOnly} onValueChange={onChange} accessibilityLabel={name} layout={{ alignSelf: 'flex-start' }} />
   if (typeof value === 'string') return <Field text={value} disabled={readOnly} onText={commit} />
   if (typeof value === 'number') {
     return (

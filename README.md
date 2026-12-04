@@ -60,22 +60,21 @@ code changed. The web Storybook is at the address the command prints (`--open` o
 In a NitroUI app:
 
 ```sh
-bun add storybook-nitroui-controls storybook-nitroui-containers nitro-mmkv
-bun add -d storybook@11.0.1 storybook-nitroui \
-  typescript@npm:@typescript/typescript6@^6.0.2 @typescript/native@npm:typescript@7.0.2
-bunx nitro-storybook init     # adds .storybook/, package scripts and an example story
-bun run storybook:ios         # or storybook:android
+bunx storybook-nitroui@latest init   # adds .storybook/, package scripts and an example story, and installs the packages
+bun run storybook:ios                # or storybook:android
 ```
 
-`init` adds `.storybook/{main.ts,preview.tsx,index.tsx}` and the `storybook*` scripts. If the app has no
-stories yet, it also adds an example `Button` component with stories in `src/stories/`. Stories are
-`*.stories.tsx` files anywhere under `src/`.
+`init` adds `.storybook/{main.ts,preview.tsx,index.tsx}` and the `storybook*` scripts, and adds
+`storybook-static` and `*storybook.log` to the app's `.gitignore` if it has one. If the app has no stories yet, it also adds an
+example `Button` component with stories in `src/stories/`. Stories are `*.stories.tsx` files anywhere under
+`src/`. It then installs the packages at the versions this release is built for, with the package manager
+of the app's lockfile. `--skip-install` prints the install command instead.
 
 - **Native code.** `storybook-nitroui-controls`, `storybook-nitroui-containers` and `nitro-mmkv` have native
   code, so they must be direct dependencies of the app for NitroUI to link them. The first run rebuilds the
   app, which can take several minutes on a cold Xcode cache.
-- **TypeScript 6.** Docgen needs TypeScript 6's compiler API. The alias installs it as `typescript` and keeps
-  TypeScript 7 as `@typescript/native` ([setup](packages/storybook-nitroui/README.md#setup)).
+- **TypeScript.** The app keeps its `typescript`. Docgen needs a TypeScript API, which TypeScript 7.0 does not
+  have, so it uses the TypeScript 6 that `storybook-nitroui` depends on ([setup](packages/storybook-nitroui/README.md#setup)).
 - **Release builds.** Storybook stays out of them: only the dev-only `.storybook/index.tsx` entry imports it.
 
 See [packages/storybook-nitroui](packages/storybook-nitroui/README.md) for writing stories, framework

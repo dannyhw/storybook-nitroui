@@ -4,6 +4,8 @@ import { Store } from './Store'
 
 export type CanvasStatus =
   | { type: 'idle' }
+  /** Core found no story to show (web's "No Preview" page). */
+  | { type: 'noPreview' }
   | { type: 'preparing' }
   | { type: 'rendering' }
   | { type: 'main' }
@@ -33,7 +35,7 @@ export class NitroView implements View<CanvasRoot> {
   }
 
   showNoPreview() {
-    this.status.set({ type: 'idle' })
+    this.status.set({ type: 'noPreview' })
   }
 
   showPreparingStory() {

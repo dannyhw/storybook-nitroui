@@ -202,4 +202,3 @@ async function close() {
 }
 process.on('SIGTERM', close)
 process.on('SIGINT', close)
-console.log(`storybook-nitroui: device dev server on port ${options.port}. Run \`nitro-storybook ios\` or \`nitro-storybook android\`, or launch the app with -NitroUIDevServerURL http://${options.host === undefined || options.host === 'lan' ? 'localhost' : options.host}:${options.port}`)
