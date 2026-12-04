@@ -106,7 +106,11 @@ export async function hostDeviceName(device: HostDevice, local: boolean): Promis
   // A serial that adb does not list is a phone on another computer or Wi-Fi: do not borrow the only
   // listed device's name for it.
   if (!unnamed && serial !== device.label) return undefined
-  const query = serial.startsWith('emulator-') ? ['-s', serial, 'emu', 'avd', 'name'] : ['-s', serial, 'shell', 'getprop', 'ro.product.model']
+  // An emulator reached by a TCP serial (`adb connect 127.0.0.1:<port>`) has no `emu` console, so
+  // its AVD name comes from the property; a phone has none and is named by its model.
+  const query = serial.startsWith('emulator-')
+    ? ['-s', serial, 'emu', 'avd', 'name']
+    : ['-s', serial, 'shell', 'getprop ro.boot.qemu.avd_name; getprop ro.product.model']
   const { stdout } = await run(adb, query, { timeout: 5000 })
-  return stdout.split('\n')[0]?.trim() || undefined
+  return stdout.split('\n').map((line) => line.trim()).find((line) => line !== '') || undefined
 }
