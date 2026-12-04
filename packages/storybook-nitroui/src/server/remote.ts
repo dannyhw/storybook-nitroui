@@ -166,18 +166,18 @@ export async function startRemote({ router, server, options, getIndex, devServer
   })))
   router.post(`${API_PATH}/render`, guard(route(async (request, response) => {
     const { device, ...params } = await readJson(request, 'POST /render', renderFields)
-    json(response, 200, await renderOnDevice(device as string | undefined, params))
+    json(response, 200, await renderOnDevice(device as string | undefined, params, getIndex))
   })))
   router.get(`${API_PATH}/screenshot`, guard(route(async (request, response) => {
     const params = query(request)
     const storyId = params.get('storyId') ?? undefined
-    const result = await screenshot(params.get('device') ?? undefined, { scope: params.get('scope') === 'screen' ? 'screen' : 'canvas', render: { storyId } })
+    const result = await screenshot(params.get('device') ?? undefined, getIndex, { scope: params.get('scope') === 'screen' ? 'screen' : 'canvas', render: { storyId } })
     response.setHeader('Content-Type', 'image/png')
     response.end(result.png)
   })))
   router.post(`${API_PATH}/screenshot`, guard(route(async (request, response) => {
     const { device, scope, ...render } = await readJson(request, 'POST /screenshot', screenshotFields)
-    const result = await screenshot(device as string | undefined, { scope: scope === 'screen' ? 'screen' : 'canvas', render })
+    const result = await screenshot(device as string | undefined, getIndex, { scope: scope === 'screen' ? 'screen' : 'canvas', render })
     json(response, 200, { device: result.device, result: result.result, scale: result.scale, png: result.png.toString('base64') })
   })))
   router.get(`${API_PATH}/actions`, guard(route(async (request, response) => {

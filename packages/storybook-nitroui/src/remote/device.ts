@@ -70,6 +70,7 @@ type PreviewInternals = {
   }
   currentRender?: { id?: string; story?: { id: string } }
   currentSelection?: { storyId: string }
+  selectionStore: { selection?: { storyId: string } }
 }
 
 /**
@@ -359,8 +360,14 @@ export class DeviceRemote {
     return this.runtime.preview as unknown as PreviewInternals
   }
 
+  /**
+   * The selected story, as core's selection store holds it. Core moves `currentSelection` only once a
+   * story is found, so after a missing story it still names the previous one; reading it, selecting
+   * that story again would look like a no-op while the canvas shows the missing-story error.
+   */
   private currentStoryId() {
-    return this.preview().currentSelection?.storyId ?? this.runtime.manager.get().storyId
+    const preview = this.preview()
+    return preview.selectionStore.selection?.storyId ?? preview.currentSelection?.storyId ?? this.runtime.manager.get().storyId
   }
 
   // ---- socket ----
@@ -560,6 +567,10 @@ export class DeviceRemote {
     const current = this.currentStoryId()
     const storyId = params.storyId ?? current
     if (storyId === undefined) throw new Error('No story is selected. Pass a storyId.')
+    // The selected story left the index (HMR): args and globals would wait for a render that never comes.
+    if (storyId === current && params.storyId === undefined && this.runtime.manager.get().index.entries[storyId]?.type !== 'story') {
+      return { storyId, status: 'missing', errors: [{ message: `The selected story "${storyId}" is no longer in the story index. Pass a storyId.` }], durationMs: 0, canvasVisible: this.canvasFrame().visible }
+    }
     const started = performance.now()
     const store = this.preview().storyStoreValue as (PreviewInternals['storyStoreValue'] & { args: { argsByStoryId?: Record<string, unknown> } }) | undefined
     let result: RenderResult | undefined

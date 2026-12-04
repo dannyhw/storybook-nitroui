@@ -31,10 +31,10 @@ export function deviceApi(origin: string | undefined, local: { getIndex: () => P
   if (relay !== undefined) {
     return {
       devices: async () => relay.listDevices(),
-      render: renderOnDevice,
+      render: (selector, params) => renderOnDevice(selector, params, local.getIndex),
       state: deviceState,
       actions: deviceActions,
-      screenshot,
+      screenshot: (selector, options) => screenshot(selector, local.getIndex, options),
       test: ({ screenshots, updateScreenshots, ...options }) => runDeviceTests(local.getIndex, {
         ...options,
         screenshots: screenshots === true || updateScreenshots === true ? { directory: local.testScreenshotDirectory, update: updateScreenshots } : undefined,

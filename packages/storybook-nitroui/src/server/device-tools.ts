@@ -2,13 +2,22 @@
 import type { IndexEntry, StoryIndex } from 'storybook/internal/types'
 import type { DeviceSummary, RenderParams, RenderResult } from '../remote/protocol.ts'
 import { getRelay } from './relay.ts'
+import { resolveStoryId } from './requests.ts'
 import { captureScreen, cropToFrame, screenScale } from './screenshot.ts'
 
 export type DeviceSelector = string | undefined
+export type GetIndex = () => Promise<StoryIndex>
 
-export async function renderOnDevice(selector: DeviceSelector, params: RenderParams): Promise<{ device: DeviceSummary; result: RenderResult }> {
+/** `params` with its story id resolved against the index, so an unknown id never reaches the device. */
+async function resolveParams(params: RenderParams, getIndex: GetIndex): Promise<RenderParams> {
+  if (params.storyId === undefined) return params
+  return { ...params, storyId: resolveStoryId(await getIndex(), params.storyId) }
+}
+
+export async function renderOnDevice(selector: DeviceSelector, input: RenderParams, getIndex: GetIndex): Promise<{ device: DeviceSummary; result: RenderResult }> {
   const relay = getRelay()
   const device = relay.findDevice(selector)
+  const params = await resolveParams(input, getIndex)
   const result = await relay.rpc(device.id, 'render', params, (params.timeoutMs ?? 15_000) + 5_000)
   return { device, result }
 }
@@ -30,11 +39,12 @@ export async function deviceActions(selector: DeviceSelector, since?: number, cl
  * pixels. Renders `storyId` first when given. `scale` is the screen's pixels per point (dp on Android),
  * when the device reported a window that fills the screen.
  */
-export async function screenshot(selector: DeviceSelector, options: { scope?: 'canvas' | 'screen'; render?: RenderParams } = {}) {
+export async function screenshot(selector: DeviceSelector, getIndex: GetIndex, options: { scope?: 'canvas' | 'screen'; render?: RenderParams } = {}) {
   const relay = getRelay()
   const device = relay.findDevice(selector)
-  const result = options.render !== undefined
-    ? await relay.rpc(device.id, 'render', options.render, (options.render.timeoutMs ?? 15_000) + 5_000)
+  const render = options.render === undefined ? undefined : await resolveParams(options.render, getIndex)
+  const result = render !== undefined
+    ? await relay.rpc(device.id, 'render', render, (render.timeoutMs ?? 15_000) + 5_000)
     : await relay.rpc(device.id, 'render', {})
   const screen = await captureScreen(device)
   const scale = result.window === undefined ? undefined : screenScale(screen, result.window)

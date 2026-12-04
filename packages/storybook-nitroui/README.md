@@ -240,6 +240,12 @@ project's Storybook stands out. A call exits 1 when the story errored, is missin
 request was wrong (an unknown device, bad arguments), and `run-tests` also when no story matches. `warnings`,
 such as a play function the device skips, are printed but don't fail the call.
 
+A `storyId` (here, in the MCP tools and in `nitro-storybook --story`) is resolved against the story index
+before anything reaches the device, as the web manager's `selectStory` does. It can be a story id, a
+`Title/Name` path, a component title or id (its first story), or the end of exactly one story or component
+id (`button--primary`). Anything else is answered with a 404 that lists the closest ids, or a 400 when it
+names several stories.
+
 ## MCP
 
 `storybook dev` serves an MCP endpoint at `http://127.0.0.1:6006/storybook-nitroui/mcp` (`nitro-storybook
