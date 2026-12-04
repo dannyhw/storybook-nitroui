@@ -14,7 +14,8 @@ bunx storybook-nitroui@latest init
 ```
 
 `init` writes the three `.storybook` files below, adds the package scripts and adds `storybook-static` and
-`*storybook.log` to the app's `.gitignore` if it has one. In an app without stories, it also adds an example `Button` with stories in
+`*storybook.log` to the app's `.gitignore` if it has one. It adds a section for coding agents to `AGENTS.md`
+(and to a `CLAUDE.md` that doesn't import it), between markers that a later `init` refreshes. In an app without stories, it also adds an example `Button` with stories in
 `src/stories/`. Then it installs the packages with the package manager of the app's lockfile (Bun, npm, pnpm
 or Yarn). With `--skip-install` it prints the command instead. With Bun, that is:
 

@@ -6,6 +6,7 @@ import { CommandError, stream } from './exec.ts'
 import type { Output } from './run.ts'
 import { stateDirectory } from './state.ts'
 import { includeConfigDir } from './tsconfig.ts'
+import { updateAgentInstructions } from './agents.ts'
 
 const MAIN = `import type { StorybookConfig } from 'storybook-nitroui'
 
@@ -206,6 +207,8 @@ export async function initCommand(root: string, configDir: string, options: { sk
   const pin = (name: string) => `${name}@${name.startsWith('storybook-nitroui') ? version : peerDependencies[name] ?? 'latest'}`
   const has = (name: string) => manifest.dependencies?.[name] !== undefined || manifest.devDependencies?.[name] !== undefined
   const packageManager = detectPackageManager(root)
+  // What core's `storybook init` does for its skills: a section for coding agents in AGENTS.md.
+  const agents = updateAgentInstructions(root, packageManager)
   const installs = [
     { packages: DEPENDENCIES.filter((name) => !has(name)).map(pin), dev: false },
     { packages: DEV_DEPENDENCIES.filter((name) => !has(name)).map(pin), dev: true },
@@ -213,12 +216,13 @@ export async function initCommand(root: string, configDir: string, options: { sk
   const install = installs.map((command) => command.join(' '))
 
   out.event('tsconfig', tsconfig)
-  out.event('init', { created, scripts: added, gitignore: ignored, install, packageManager, skipInstall: options.skipInstall })
+  out.event('init', { created, scripts: added, gitignore: ignored, agents, install, packageManager, skipInstall: options.skipInstall })
   for (const file of created) out.log(`Created ${file}`)
   if (tsconfig.status === 'added') out.log(`Added ${tsconfig.pattern} to the tsconfig.json include`)
   if (added.length > 0) out.log(`Added scripts: ${added.join(', ')}`)
   if (ignored.length > 0) out.log(`Added to .gitignore: ${ignored.join(', ')}`)
-  const changed = created.length > 0 || tsconfig.status === 'added' || added.length > 0 || ignored.length > 0 || install.length > 0
+  for (const { file, change } of agents) out.log(`${change === 'added' ? 'Added a' : 'Updated the'} storybook-nitroui section for coding agents ${change === 'added' ? 'to' : 'in'} ${file}`)
+  const changed = created.length > 0 || tsconfig.status === 'added' || added.length > 0 || ignored.length > 0 || agents.length > 0 || install.length > 0
   if (!changed) out.log('Already set up')
   // Not a change: init left the file alone, so the user may want to add the pattern themselves.
   if (tsconfig.status === 'skipped') out.log(`Not changing tsconfig.json: ${tsconfig.reason}. To type-check Storybook's files, include ${tsconfig.pattern}`)

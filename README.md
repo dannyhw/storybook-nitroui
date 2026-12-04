@@ -74,6 +74,12 @@ of the app's lockfile. `--skip-install` prints the install command instead. The 
 `postinstall`, which runs NitroUI's code generation) goes to `.nitro/storybook-nitroui/install.log`; `--verbose`
 shows it, and a failed install prints its errors and the command to run by hand.
 
+For coding agents, `init` also adds a storybook-nitroui section to `AGENTS.md` (creating it if needed), and to
+the app's `CLAUDE.md` when that file doesn't import `AGENTS.md`, as core's `storybook init` does with its own
+section. It says how to start Storybook, drive the device (MCP or the HTTP API) and test stories, and that
+`play` functions and core's web-only skills don't apply. It sits between `<!-- BEGIN:storybook-nitroui -->`
+markers, so running `init` again refreshes it; remove the markers to keep your own edits.
+
 - **Native code.** `storybook-nitroui-controls`, `storybook-nitroui-containers` and `nitro-mmkv` have native
   code, so they must be direct dependencies of the app for NitroUI to link them. The first run rebuilds the
   app, which can take several minutes on a cold Xcode cache.
