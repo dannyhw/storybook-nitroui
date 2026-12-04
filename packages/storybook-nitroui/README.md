@@ -252,7 +252,7 @@ nitro-storybook stop
   example app holds deliberately failing stories: `--tags failing-demo`.
 - **Remounting.** Each story is remounted with its initial args.
 - **No play functions.** NitroUI has no API to query views or simulate input yet. A story with a `play` function
-  renders without running it, and passes with a "Skipped the play function" warning, which the render API
+  renders without running it, and passes with a warning that its play function does not run on the device, which the render API
   (`warnings`) and the MCP tools report too.
 
 ## Manager UI

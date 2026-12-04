@@ -95,7 +95,7 @@ async function runTests(index: StoryIndex, options: TestRunOptions, onResult?: (
       value: result.status === 'passed' ? 'status-value:success' : result.status === 'failed' ? 'status-value:error' : 'status-value:unknown',
       title: 'Device test',
       description: result.status === 'passed'
-        ? [`Rendered on ${deviceTitle(device)} in ${result.durationMs} ms`, ...result.warnings ?? []].join('\n')
+        ? [`Rendered on ${deviceTitle(device)} in ${result.durationMs} ms`, ...result.warnings ?? []].join('. ')
         : result.errors.map((error) => error.message).join('\n'),
       data: result,
     }])
