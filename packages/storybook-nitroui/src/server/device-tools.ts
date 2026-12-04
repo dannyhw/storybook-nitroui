@@ -2,7 +2,7 @@
 import type { IndexEntry, StoryIndex } from 'storybook/internal/types'
 import type { DeviceSummary, RenderParams, RenderResult } from '../remote/protocol.ts'
 import { getRelay } from './relay.ts'
-import { captureScreen, cropToFrame } from './screenshot.ts'
+import { captureScreen, cropToFrame, pngSize } from './screenshot.ts'
 
 export type DeviceSelector = string | undefined
 
@@ -26,8 +26,9 @@ export async function deviceActions(selector: DeviceSelector, since?: number, cl
 }
 
 /**
- * A PNG of the story canvas (or the whole screen) after the story has rendered natively. Renders
- * `storyId` first when given.
+ * A PNG of the story canvas (or the whole screen) after the story has rendered natively, in device
+ * pixels. Renders `storyId` first when given. `scale` is the screen's pixels per point (dp on Android),
+ * when the device reported its window.
  */
 export async function screenshot(selector: DeviceSelector, options: { scope?: 'canvas' | 'screen'; render?: RenderParams } = {}) {
   const relay = getRelay()
@@ -36,11 +37,12 @@ export async function screenshot(selector: DeviceSelector, options: { scope?: 'c
     ? await relay.rpc(device.id, 'render', options.render, (options.render.timeoutMs ?? 15_000) + 5_000)
     : await relay.rpc(device.id, 'render', {})
   const screen = await captureScreen(device)
-  if (options.scope === 'screen') return { device, result, png: screen }
+  const scale = result.window === undefined ? undefined : pngSize(screen).width / result.window.width
+  if (options.scope === 'screen') return { device, result, png: screen, scale }
   if (result.frame === undefined || result.window === undefined || !result.canvasVisible) {
     throw new Error('The story canvas is not on screen (a sheet may cover it, or a custom manager hides it). Use scope "screen", or open the story on the device.')
   }
-  return { device, result, png: cropToFrame(screen, result.frame, result.window) }
+  return { device, result, png: cropToFrame(screen, result.frame, result.window), scale }
 }
 
 export type StoryFilter = {
