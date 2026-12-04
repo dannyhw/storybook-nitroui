@@ -1,10 +1,10 @@
 import { useMemo, useSyncExternalStore } from 'react'
 import { useRootContext, useSafeAreaInsets, View } from 'nitro-ui-renderer'
-import { useStorybookState } from '../../hooks.ts'
-import { Icon } from '../icons/Icon.tsx'
-import { CloseFullscreenIcon } from '../icons/managerIcons.ts'
-import { useTap } from '../primitives.tsx'
-import { useTheme } from '../theme.ts'
+import { useStorybookState } from '../../hooks'
+import { Icon } from '../icons/Icon'
+import { CloseFullscreenIcon } from '../icons/managerIcons'
+import { useTap } from '../primitives'
+import { useTheme } from '../theme'
 
 /** The size of the manager's root view in points, following rotation and window resizes. */
 export function useRootSize() {

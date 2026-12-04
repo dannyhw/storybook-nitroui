@@ -1,4 +1,6 @@
-import './shims.ts'
+// The builder's virtual modules; an app's tsconfig does not include this package's .d.ts files.
+/// <reference path="./virtual.d.ts" />
+import './shims'
 import { Channel } from 'storybook/internal/channels'
 import { STORY_RENDERED } from 'storybook/internal/core-events'
 import { addons, composeConfigs } from 'storybook/internal/preview-api'
@@ -8,13 +10,13 @@ import { config } from 'virtual:storybook-nitroui/config'
 import { importers } from 'virtual:storybook-nitroui/importers'
 import { storyIndex } from 'virtual:storybook-nitroui/index'
 import { projectAnnotations } from 'virtual:storybook-nitroui/project-annotations'
-import type { NitroRenderer } from '../renderer/types.ts'
-import { ManagerStore } from './ManagerStore.ts'
-import { MemorySelectionStore } from './MemorySelectionStore.ts'
-import { NitroView } from './NitroView.ts'
-import { createPreview, type PreviewNitro } from './PreviewNitro.ts'
-import { startRemote } from '../remote/device.ts'
-import { deviceAnnotations } from './ui/preview/annotations.tsx'
+import type { NitroRenderer } from '../renderer/types'
+import { ManagerStore } from './ManagerStore'
+import { MemorySelectionStore } from './MemorySelectionStore'
+import { NitroView } from './NitroView'
+import { createPreview, type PreviewNitro } from './PreviewNitro'
+import { startRemote } from '../remote/device'
+import { deviceAnnotations } from './ui/preview/annotations'
 
 const startedAt = performance.now()
 

@@ -14,14 +14,14 @@ import {
   Switch,
   type Option,
 } from 'storybook-nitroui-controls'
-import type { ControlProps, ControlRegistry } from '../controls.tsx'
-import { TextButton } from '../primitives.tsx'
-import { useTheme } from '../theme.ts'
-import { optionEntries, optionKey, optionKeys, optionValue, presetColors, type OptionEntry } from './argRows.ts'
-import { toHex } from './color.ts'
-import { Field } from './Field.tsx'
-import { ObjectControl } from './ObjectControl.tsx'
-import { useDebouncedCommit } from './useDebouncedCommit.ts'
+import type { ControlProps, ControlRegistry } from '../controls'
+import { TextButton } from '../primitives'
+import { useTheme } from '../theme'
+import { optionEntries, optionKey, optionKeys, optionValue, presetColors, type OptionEntry } from './argRows'
+import { toHex } from './color'
+import { Field } from './Field'
+import { ObjectControl } from './ObjectControl'
+import { useDebouncedCommit } from './useDebouncedCommit'
 
 // Web Storybook's control types (research/01-core-storybook.md §2.2) on the platform's own widgets
 // from storybook-nitroui-controls. Values follow web semantics: dates are epoch ms, files are URLs,

@@ -1,4 +1,4 @@
-import { Store } from '../../Store.ts'
+import { Store } from '../../Store'
 
 export type CanvasInsets = { top: number; left: number; right: number; bottom: number }
 

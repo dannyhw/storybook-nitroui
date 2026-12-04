@@ -1,4 +1,4 @@
-import type { IconData } from './Icon.tsx'
+import type { IconData } from './Icon'
 
 // Icons the web manager draws inline rather than from @storybook/icons, copied 1:1.
 

@@ -50,7 +50,7 @@
     "LICENSE"
   ],
   "scripts": {
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.device.json"
   },
   "dependencies": {
     "@storybook/react": "11.0.1",
@@ -88,6 +88,7 @@
     "@typescript/native": "npm:typescript@7.0.2",
     "nitro-mmkv": "0.3.0",
     "nitro-networking": "0.3.0",
+    "nitro-ui-cli": "0.3.0",
     "nitro-ui-core": "0.3.0",
     "nitro-ui-dev": "0.3.0",
     "nitro-ui-navigation": "0.3.0",

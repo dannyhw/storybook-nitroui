@@ -1,13 +1,13 @@
 import { memo, useCallback } from 'react'
 import { Text, View } from 'nitro-ui-renderer'
 import type { Parameters, StoryId, StrictInputType } from 'storybook/internal/types'
-import { useStorybookApi, useStorybookState } from '../../hooks.ts'
-import { Control, controlType, type ControlType } from '../controls.tsx'
-import { useRenderCount } from '../perf.ts'
-import { UndoIcon } from '../icons/storybookIcons.ts'
-import { IconButton, TextButton } from '../primitives.tsx'
-import { deepEqual } from '../session.ts'
-import { useTheme } from '../theme.ts'
+import { useStorybookApi, useStorybookState } from '../../hooks'
+import { Control, controlType, type ControlType } from '../controls'
+import { useRenderCount } from '../perf'
+import { UndoIcon } from '../icons/storybookIcons'
+import { IconButton, TextButton } from '../primitives'
+import { deepEqual } from '../session'
+import { useTheme } from '../theme'
 
 /** Width of web's Name column on a phone-sized panel; the Control column takes the rest. */
 export const NAME_COLUMN = 120

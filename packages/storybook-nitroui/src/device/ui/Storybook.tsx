@@ -1,13 +1,13 @@
 import { useMemo, type ComponentType } from 'react'
 import { STORY_ARGS_UPDATED } from 'storybook/internal/core-events'
-import { getStorybook } from '../runtime.ts'
-import { installActions } from './actions/actionsStore.ts'
-import { ControlsContext, type ControlRegistry } from './controls.tsx'
-import { nativeControls } from './controls/nativeControls.tsx'
-import { DefaultManager } from './DefaultManager.tsx'
-import { installStoryGlobals } from './globals/GlobalsPanel.tsx'
-import { logRenderCountDelta } from './perf.ts'
-import { installSession } from './session.ts'
+import { getStorybook } from '../runtime'
+import { installActions } from './actions/actionsStore'
+import { ControlsContext, type ControlRegistry } from './controls'
+import { nativeControls } from './controls/nativeControls'
+import { DefaultManager } from './DefaultManager'
+import { installStoryGlobals } from './globals/GlobalsPanel'
+import { logRenderCountDelta } from './perf'
+import { installSession } from './session'
 
 export type StorybookProps = {
   /** Replaces the manager UI. Build it from the hooks, `StoryCanvas`, `StoryTree` and `ArgsPanel`. */

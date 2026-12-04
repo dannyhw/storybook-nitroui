@@ -1,11 +1,11 @@
 import { memo } from 'react'
 import { Text, View } from 'nitro-ui-renderer'
-import { useStore } from '../../Store.ts'
-import { ClearIcon } from '../icons/storybookIcons.ts'
-import { useRenderCount } from '../perf.ts'
-import { EmptyMessage, TextButton } from '../primitives.tsx'
-import { useTheme } from '../theme.ts'
-import { actionsStore, clearActions, formatArgs, type LoggedAction } from './actionsStore.ts'
+import { useStore } from '../../Store'
+import { ClearIcon } from '../icons/storybookIcons'
+import { useRenderCount } from '../perf'
+import { EmptyMessage, TextButton } from '../primitives'
+import { useTheme } from '../theme'
+import { actionsStore, clearActions, formatArgs, type LoggedAction } from './actionsStore'
 
 /**
  * The Actions panel, like web's action logger: newest first, one bordered row per call with its

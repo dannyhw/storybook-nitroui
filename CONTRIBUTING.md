@@ -52,6 +52,10 @@ Native changes need a rebuild. `nitro-storybook` rebuilds by itself when native 
 - For UI changes, describe what you checked on iOS and Android (phone and tablet), and include screenshots.
 - Prefer Storybook core behaviour over new behaviour: if web Storybook does something, the device should
   do the same.
+- Device code (`src/device`, `src/renderer`, `src/remote` and the type entry `src/index.ts`) ships as
+  TypeScript source that apps type-check under `nitro-ui-cli/tsconfig.json`: import it without `.ts`
+  extensions and use only NitroUI's globals. `tsconfig.device.json` checks this in `bun run typecheck`.
+  Node code keeps the `.ts` extensions.
 - When working around a missing NitroUI API, mark it with a `// TODO:` and list it under "NitroUI
   workarounds" in [packages/storybook-nitroui/README.md](packages/storybook-nitroui/README.md).
 

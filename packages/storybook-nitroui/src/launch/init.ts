@@ -7,7 +7,7 @@ import type { Output } from './run.ts'
 
 const MAIN = `import type { StorybookConfig } from 'storybook-nitroui'
 
-const config: StorybookConfig & { stories: string[] } = {
+const config: StorybookConfig = {
   stories: ['../src/**/*.stories.tsx'],
   framework: {
     name: 'storybook-nitroui',

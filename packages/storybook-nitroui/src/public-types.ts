@@ -12,7 +12,7 @@ import type {
   StoryAnnotations,
   StrictArgs,
 } from 'storybook/internal/types'
-import type { NitroRenderer } from './renderer/types.ts'
+import type { NitroRenderer } from './renderer/types'
 
 export type { Args, ArgTypes, Parameters, StrictArgs } from 'storybook/internal/types'
 

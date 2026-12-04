@@ -29,7 +29,7 @@ for docgen and keeps TypeScript 7 available as `@typescript/native`.
 ```ts
 import type { StorybookConfig } from 'storybook-nitroui'
 
-const config: StorybookConfig & { stories: string[] } = {
+const config: StorybookConfig = {
   stories: ['../src/**/*.stories.tsx'],
   framework: { name: 'storybook-nitroui', options: {} },
 }
@@ -58,6 +58,16 @@ const meta = { component: Button, args: { label: 'Press me' } } satisfies Meta<t
 export default meta
 export const Primary: StoryObj<typeof meta> = { args: { variant: 'primary' } }
 ```
+
+To type-check `.storybook/` with the app, add it to `tsconfig.json` (NitroUI's template includes only
+`src`, and TypeScript skips folders starting with a dot unless a pattern names them):
+
+```json
+{ "extends": "nitro-ui-cli/tsconfig.json", "include": ["src", ".storybook/**/*"] }
+```
+
+`main.ts` runs in Node, but this config types `process.env` for the NitroUI bundle (as a string). Read
+environment variables through `process.env as unknown as Record<string, string | undefined>`.
 
 ## Running
 

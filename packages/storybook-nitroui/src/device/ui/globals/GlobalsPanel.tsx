@@ -3,23 +3,23 @@ import { Text, View } from 'nitro-ui-renderer'
 import { SegmentedControl, SelectMenu, Switch, type Option } from 'storybook-nitroui-controls'
 import { GLOBALS_UPDATED } from 'storybook/internal/core-events'
 import type { Globals, GlobalTypes, InputType } from 'storybook/internal/types'
-import { useGlobals, useGlobalTypes, useParameter, useStorybookApi } from '../../hooks.ts'
-import { getStorybook } from '../../runtime.ts'
-import { Store, useStore } from '../../Store.ts'
-import { useRenderCount } from '../perf.ts'
+import { useGlobals, useGlobalTypes, useParameter, useStorybookApi } from '../../hooks'
+import { getStorybook } from '../../runtime'
+import { Store, useStore } from '../../Store'
+import { useRenderCount } from '../perf'
 import {
   backgroundOptions,
   contentSizeCategories,
   environmentGlobalNames,
   locales,
   viewportOptions,
-} from '../preview/environment.ts'
-import { NAME_COLUMN } from '../controls/ArgRow.tsx'
-import { Icon } from '../icons/Icon.tsx'
-import { LockIcon, UndoIcon } from '../icons/storybookIcons.ts'
-import { IconButton, SectionHeader } from '../primitives.tsx'
-import { deepEqual } from '../session.ts'
-import { isIOS, useTheme } from '../theme.ts'
+} from '../preview/environment'
+import { NAME_COLUMN } from '../controls/ArgRow'
+import { Icon } from '../icons/Icon'
+import { LockIcon, UndoIcon } from '../icons/storybookIcons'
+import { IconButton, SectionHeader } from '../primitives'
+import { deepEqual } from '../session'
+import { isIOS, useTheme } from '../theme'
 
 /** Globals the story pins (`globals` in CSF); the toolbar shows them locked, like web Storybook 9+. */
 const storyGlobalsStore = new Store<{ storyGlobals: Globals; initialGlobals: Globals }>({ storyGlobals: {}, initialGlobals: {} })

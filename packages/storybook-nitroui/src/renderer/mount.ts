@@ -1,5 +1,5 @@
 import type { BaseAnnotations } from 'storybook/internal/types'
-import type { NitroRenderer, StoryContext } from './types.ts'
+import type { NitroRenderer, StoryContext } from './types'
 
 // Adapted from @storybook/react 11.0.1 `mount.ts`.
 export const mount: BaseAnnotations<NitroRenderer>['mount'] = (context: StoryContext) => async (ui) => {

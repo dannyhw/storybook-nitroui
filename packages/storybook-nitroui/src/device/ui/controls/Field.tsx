@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { TextInput, View, type SharedViewProps, type TextInputRef } from 'nitro-ui-renderer'
-import { isIOS, useTheme } from '../theme.ts'
+import { isIOS, useTheme } from '../theme'
 
 /** Straight quotes and dashes instead of the iOS "smart" ones, which break JSON and code. */
 export function straightenPunctuation(text: string) {

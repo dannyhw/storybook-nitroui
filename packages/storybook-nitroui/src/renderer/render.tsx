@@ -1,5 +1,5 @@
 import type { ArgsStoryFn } from 'storybook/internal/types'
-import type { NitroRenderer } from './types.ts'
+import type { NitroRenderer } from './types'
 
 // Adapted from @storybook/react 11.0.1 `render.tsx`.
 export const render: ArgsStoryFn<NitroRenderer> = (args, context) => {

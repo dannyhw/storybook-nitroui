@@ -1,12 +1,12 @@
 import { useMemo, type ReactNode } from 'react'
 import { View } from 'nitro-ui-renderer'
 import type { StoryId } from 'storybook/internal/types'
-import { Icon } from '../icons/Icon.tsx'
-import { storybookLogo } from '../icons/managerIcons.ts'
-import { useRenderCount } from '../perf.ts'
-import { KeyboardDoneButton } from '../primitives.tsx'
-import { useTheme } from '../theme.ts'
-import { StoryTree } from './StoryTree.tsx'
+import { Icon } from '../icons/Icon'
+import { storybookLogo } from '../icons/managerIcons'
+import { useRenderCount } from '../perf'
+import { KeyboardDoneButton } from '../primitives'
+import { useTheme } from '../theme'
+import { StoryTree } from './StoryTree'
 
 /** Web's `Brand`: the Storybook logo, its wordmark in the text color (white on dark). */
 export function StorybookLogo({ width = 120 }: { width?: number }) {

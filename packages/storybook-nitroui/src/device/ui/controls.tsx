@@ -1,7 +1,7 @@
 import { createContext, useContext, useState, type ComponentType } from 'react'
 import { Text, TextInput, View } from 'nitro-ui-renderer'
 import type { Parameters, StrictInputType } from 'storybook/internal/types'
-import { useTheme } from './theme.ts'
+import { useTheme } from './theme'
 
 /** Storybook control types (web semantics, see research/01-core-storybook.md §2). */
 export type ControlType =

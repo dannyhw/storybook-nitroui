@@ -1,6 +1,6 @@
 import { Component, type FC, type ReactNode } from 'react'
 import type { RenderContext } from 'storybook/internal/types'
-import type { NitroRenderer, StoryContext } from './types.ts'
+import type { NitroRenderer, StoryContext } from './types'
 
 // Adapted from @storybook/react 11.0.1 `renderToCanvas.tsx`. react-dom's root is replaced by
 // `CanvasRoot`, a separate NitroUI root; there is no `act` environment on device.
