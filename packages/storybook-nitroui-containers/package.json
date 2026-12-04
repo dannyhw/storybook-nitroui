@@ -23,8 +23,16 @@
     "android"
   ],
   "exports": {
-    ".": "./src/index.ts",
-    "./demo": "./src/demo/ContainersDemo.tsx",
+    ".": {
+      "storybook-nitroui-source": "./src/index.ts",
+      "types": "./types/index.d.ts",
+      "default": "./src/index.ts"
+    },
+    "./demo": {
+      "storybook-nitroui-source": "./src/demo/ContainersDemo.tsx",
+      "types": "./types/demo/ContainersDemo.d.ts",
+      "default": "./src/demo/ContainersDemo.tsx"
+    },
     "./package.json": "./package.json"
   },
   "imports": {
@@ -32,6 +40,7 @@
   },
   "files": [
     "src",
+    "types",
     "Package.swift",
     "ios",
     "android",
@@ -43,7 +52,9 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "specs": "bun run --bun nitrogen",
-    "example:link": "sh example/scripts/link.sh"
+    "example:link": "sh example/scripts/link.sh",
+    "build:types": "rm -rf types && tsc -p tsconfig.build.json",
+    "prepack": "bun run build:types"
   },
   "peerDependencies": {
     "nitro-core": "1.0.0-alpha.nightly.137.gd4793c40b8b8",

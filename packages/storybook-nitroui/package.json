@@ -24,18 +24,21 @@
   ],
   "exports": {
     ".": {
-      "types": "./src/index.ts",
+      "storybook-nitroui-source": "./src/index.ts",
+      "types": "./types/index.d.ts",
       "default": "./src/index.ts"
     },
     "./preset": "./src/preset.ts",
     "./renderer-preset": "./src/renderer-preset.ts",
     "./builder": "./src/builder/index.ts",
     "./device": {
-      "types": "./src/device/index.ts",
+      "storybook-nitroui-source": "./src/device/index.ts",
+      "types": "./types/device/index.d.ts",
       "default": "./src/device/index.ts"
     },
     "./entry-preview": {
-      "types": "./src/renderer/entry-preview.ts",
+      "storybook-nitroui-source": "./src/renderer/entry-preview.ts",
+      "types": "./types/renderer/entry-preview.d.ts",
       "default": "./src/renderer/entry-preview.ts"
     },
     "./package.json": "./package.json"
@@ -46,11 +49,14 @@
   },
   "files": [
     "src",
+    "types",
     "README.md",
     "LICENSE"
   ],
   "scripts": {
-    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.device.json"
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.device.json",
+    "build:types": "rm -rf types && tsc -p tsconfig.build.json",
+    "prepack": "bun run build:types"
   },
   "dependencies": {
     "@storybook/react": "11.0.1",

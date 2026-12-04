@@ -193,6 +193,12 @@ points: `nitro-storybook test` (this project's running Storybook by default; NDJ
 launcher. Release builds never contain Storybook's JS because only `.storybook/index.tsx` imports it; the
 native view packages are still linked.
 
+The packages publish their TypeScript sources, which NitroUI's bundler and Storybook's Node side load (the
+`default` export condition), and declaration files under `types/` for the entries apps type-check against
+(the `types` condition: `storybook-nitroui`'s `.`, `./device` and `./entry-preview`, and the controls' and
+containers' `.` and `./demo`). The workspace reads the sources through the `storybook-nitroui-source`
+condition instead.
+
 ## 12. Performance
 
 Lazy, 500 story files: 2095 to 2342 ms process start to first story, 1 of 503 files evaluated; eager:

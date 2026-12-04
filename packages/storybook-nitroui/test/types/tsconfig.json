@@ -1,0 +1,13 @@
+{
+  // An app's view of the packages: NitroUI's base config plus strict extras, resolving the `types` export
+  // condition (no `storybook-nitroui-source`), and checking the declarations themselves (no skipLibCheck).
+  "extends": "nitro-ui-cli/tsconfig.json",
+  "compilerOptions": {
+    "skipLibCheck": false,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "noPropertyAccessFromIndexSignature": true,
+    "noImplicitOverride": true
+  },
+  "files": ["consumer.tsx"]
+}

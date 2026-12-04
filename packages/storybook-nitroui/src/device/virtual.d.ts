@@ -24,3 +24,10 @@ declare module 'virtual:storybook-nitroui/config' {
     remote?: { port: number; token: string }
   }
 }
+
+// Globals of the device runtime (runtime.ts, ui/perf.ts). Declared here rather than with `declare global`,
+// so they stay out of the published declarations and out of apps' global scope.
+declare var __STORYBOOK_NITROUI__: import('./runtime').StorybookRuntime | undefined
+declare var __STORYBOOK_NITROUI_HOT__: ((name: string, exports: Record<string, unknown>) => void) | undefined
+declare var __STORYBOOK_NITROUI_RENDERS__: (() => Record<string, number>) | undefined
+declare var FEATURES: Record<string, unknown> | undefined

@@ -10,7 +10,9 @@
     "allowImportingTsExtensions": true,
     "verbatimModuleSyntax": false,
     "types": ["bun", "node"],
-    "lib": ["ESNext"]
+    "lib": ["ESNext"],
+    // The sibling packages' source, not their built declarations (see tsconfig.device.json).
+    "customConditions": ["storybook-nitroui-source"]
   },
   "include": ["src"]
 }

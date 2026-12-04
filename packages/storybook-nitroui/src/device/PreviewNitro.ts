@@ -19,10 +19,10 @@ export function createPreview(options: {
   getProjectAnnotations: () => ProjectAnnotations<NitroRenderer> | Promise<ProjectAnnotations<NitroRenderer>>
   selectionStore: MemorySelectionStore
   view: NitroView
-}) {
+}): PreviewNitro {
   let index = options.index
 
-  class PreviewNitro extends PreviewWithSelection<NitroRenderer> {
+  class NitroPreview extends PreviewWithSelection<NitroRenderer> {
     private renderQueue: Promise<void> = Promise.resolve()
 
     // `initialize()` runs from the constructor, so this must be a method, not a patched property.
@@ -60,7 +60,11 @@ export function createPreview(options: {
     }
   }
 
-  return new PreviewNitro(options.importFn, options.getProjectAnnotations, options.selectionStore, options.view)
+  return new NitroPreview(options.importFn, options.getProjectAnnotations, options.selectionStore, options.view)
 }
 
-export type PreviewNitro = ReturnType<typeof createPreview>
+/** The preview `createPreview` returns. Named, so the published declarations don't spell out the class. */
+export type PreviewNitro = PreviewWithSelection<NitroRenderer> & {
+  /** Replaces the bundled index after an HMR update of the generated modules. */
+  setStoryIndex(next: StoryIndex): Promise<void>
+}

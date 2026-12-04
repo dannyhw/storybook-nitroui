@@ -1,11 +1,8 @@
+/// <reference path="../virtual.d.ts" />
 declare const __DEV__: boolean | undefined
 
 /** Renders per chrome component since launch (dev builds only). */
 export const renderCounts = new Map<string, number>()
-
-declare global {
-  var __STORYBOOK_NITROUI_RENDERS__: (() => Record<string, number>) | undefined
-}
 
 const enabled = typeof __DEV__ === 'undefined' || __DEV__ === true
 const verbose = enabled && (globalThis as { __SBNUI_LOG_RENDERS__?: boolean }).__SBNUI_LOG_RENDERS__ === true

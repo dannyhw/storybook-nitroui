@@ -77,6 +77,7 @@ of the app's lockfile. `--skip-install` prints the install command instead.
   app, which can take several minutes on a cold Xcode cache.
 - **TypeScript.** The app keeps its `typescript`. Docgen needs a TypeScript API, which TypeScript 7.0 does not
   have, so it uses the TypeScript 6 that `storybook-nitroui` depends on ([setup](packages/storybook-nitroui/README.md#setup)).
+  The packages publish declaration files, so the app's own compiler options don't apply to their internals.
 - **Release builds.** Storybook stays out of them: only the dev-only `.storybook/index.tsx` entry imports it.
 
 See [packages/storybook-nitroui](packages/storybook-nitroui/README.md) for writing stories, framework

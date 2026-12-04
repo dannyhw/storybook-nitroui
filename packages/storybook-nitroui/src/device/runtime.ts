@@ -1,4 +1,4 @@
-// The builder's virtual modules; an app's tsconfig does not include this package's .d.ts files.
+// The builder's virtual modules and the runtime's globals. They stay out of the published declarations.
 /// <reference path="./virtual.d.ts" />
 import './shims'
 import { Channel } from 'storybook/internal/channels'
@@ -43,12 +43,6 @@ let restoreSelection: ((index: StoryIndex) => InitialSelection | undefined) | un
  */
 export function setInitialSelection(restore: (index: StoryIndex) => InitialSelection | undefined) {
   restoreSelection = restore
-}
-
-declare global {
-  var __STORYBOOK_NITROUI__: StorybookRuntime | undefined
-  var __STORYBOOK_NITROUI_HOT__: ((name: string, exports: Record<string, unknown>) => void) | undefined
-  var FEATURES: Record<string, unknown> | undefined
 }
 
 function createImportFn(map: Record<string, () => unknown>, loaded: Set<string>) {
@@ -139,4 +133,3 @@ export function getStorybook(): StorybookRuntime {
   return globalThis.__STORYBOOK_NITROUI__
 }
 
-export { config as storybookConfig }

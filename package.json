@@ -7,6 +7,8 @@
   ],
   "scripts": {
     "typecheck": "bun run --filter '*' typecheck",
+    "build:types": "bun run --filter './packages/*' build:types",
+    "check:types": "bun scripts/check-types.ts",
     "changeset": "changeset",
     "version-packages": "changeset version && bun install",
     "release": "bun scripts/release.ts"

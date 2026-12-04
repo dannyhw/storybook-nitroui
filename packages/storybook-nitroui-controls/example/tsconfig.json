@@ -1,4 +1,7 @@
 {
   "extends": "nitro-ui-cli/tsconfig.json",
+  // Read the storybook-nitroui packages from source (their `storybook-nitroui-source` export condition),
+  // not from the declarations they publish in types/, which need a build and could be stale.
+  "compilerOptions": { "customConditions": ["storybook-nitroui-source"] },
   "include": ["src"]
 }

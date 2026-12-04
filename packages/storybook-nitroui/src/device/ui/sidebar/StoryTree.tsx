@@ -1,13 +1,14 @@
+/// <reference path="../../virtual.d.ts" />
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { createListDataSource, List, Text, TextInput, View, type ListRenderers, type TextInputRef } from 'nitro-ui-renderer'
 import { MultiSelect } from 'storybook-nitroui-controls'
 import type { StoryId } from 'storybook/internal/types'
+import { config } from 'virtual:storybook-nitroui/config'
 import { useSelectedStoryId, useStoryIndex } from '../../hooks'
 import { useStore } from '../../Store'
 import { Icon } from '../icons/Icon'
 import { TreeChevronIcon } from '../icons/managerIcons'
 import { BookmarkHollowIcon, CloseIcon, ComponentIcon, FilterIcon, FolderIcon, SearchIcon, SweepIcon } from '../icons/storybookIcons'
-import { storybookConfig } from '../../runtime'
 import { useRenderCount } from '../perf'
 import { Dot, IconButton, TextButton, useTap } from '../primitives'
 import { modifiedStories, readUiValue, writeUiValue } from '../session'
@@ -181,7 +182,7 @@ function EmptyTree({ filtered, onClearFilters }: { filtered: boolean; onClearFil
 
 /** The project's main config file, as the builder found it (`--config-dir`, `.js` or `.ts`). */
 export function mainConfigPath(): string {
-  return storybookConfig.mainConfig ?? '.storybook/main.ts'
+  return config.mainConfig ?? '.storybook/main.ts'
 }
 
 function Bullet({ theme, children }: { theme: Theme; children: string }) {
