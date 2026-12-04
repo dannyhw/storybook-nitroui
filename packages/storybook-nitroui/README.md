@@ -59,8 +59,10 @@ export default meta
 export const Primary: StoryObj<typeof meta> = { args: { variant: 'primary' } }
 ```
 
-To type-check `.storybook/` with the app, add it to `tsconfig.json` (NitroUI's template includes only
-`src`, and TypeScript skips folders starting with a dot unless a pattern names them):
+`init` also adds `.storybook/**/*` to the `include` in `tsconfig.json`, so the app's `typecheck` covers
+Storybook's files. NitroUI's template includes only `src`, and TypeScript skips folders that start with a
+dot unless a pattern names them, so a bare `.storybook` matches nothing. If the tsconfig has no `include`
+(TypeScript then uses its defaults), init leaves it alone and prints the pattern to add:
 
 ```json
 { "extends": "nitro-ui-cli/tsconfig.json", "include": ["src", ".storybook/**/*"] }

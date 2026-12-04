@@ -4,6 +4,7 @@ import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { CommandError } from './exec.ts'
 import type { Output } from './run.ts'
+import { includeConfigDir } from './tsconfig.ts'
 
 const MAIN = `import type { StorybookConfig } from 'storybook-nitroui'
 
@@ -131,6 +132,12 @@ export function initCommand(root: string, configDir: string, out: Output) {
     writeFileSync(path, contents)
     created.push(relative(root, path))
   }
+
+  // So the app's `typecheck` covers .storybook (create-nitro-ui's tsconfig includes only `src`).
+  const tsconfig = includeConfigDir(root, configDir)
+  out.event('tsconfig', tsconfig)
+  if (tsconfig.status === 'added') out.log(`Added ${tsconfig.pattern} to the tsconfig.json include`)
+  if (tsconfig.status === 'skipped') out.log(`Not changing tsconfig.json: ${tsconfig.reason}. To type-check Storybook's files, include ${tsconfig.pattern}`)
 
   // Only for apps without stories, so running init again or on an existing project adds nothing.
   const exampleDir = join(root, 'src', 'stories')
