@@ -128,7 +128,16 @@ function printResult(result: StoryTestResult) {
   const mark = result.status === 'passed' ? '✓' : result.status === 'failed' ? '✗' : '-'
   const shot = result.screenshot === undefined ? '' : ` [screenshot ${result.screenshot.baseline}]`
   console.log(`${mark} ${result.title} / ${result.name} (${result.storyId}) ${result.durationMs} ms${shot}`)
-  for (const error of result.errors) console.log(`    ${error.message.split('\n').join('\n    ')}`)
+  for (const error of result.errors) {
+    console.log(`    ${error.message.split('\n').join('\n    ')}`)
+    for (const frame of sourceFrames(error.stack)) console.log(`      ${frame}`)
+  }
+}
+
+/** Up to three frames the device mapped to source files; unmapped `nitro:///<hash>.js` frames say nothing. */
+function sourceFrames(stack: string | undefined): string[] {
+  if (stack === undefined) return []
+  return stack.split('\n').map((line) => line.trim()).filter((line) => line.startsWith('at ') && !line.includes('nitro:///')).slice(0, 3)
 }
 
 function startStorybook(base: URL, launches: boolean) {

@@ -30,6 +30,7 @@ import {
 } from 'storybook/internal/core-events'
 import { isJSON, parse, stringify } from 'telejson'
 import type { StorybookRuntime } from '../device/runtime'
+import { symbolicateStack } from '../device/symbolicate'
 import { canvasInsets } from '../device/ui/preview/canvasInsets'
 import { installId } from './installId'
 import {
@@ -290,7 +291,15 @@ export class DeviceRemote {
       return { message: `Uncaught error: ${serialized.message}`, stack: serialized.stack }
     })]
     // A render error arrives as both STORY_THREW_EXCEPTION and STORY_ERRORED; report it once.
-    const errors = all.filter((error, index) => all.findIndex((other) => other.message === error.message) === index)
+    const unique = all.filter((error, index) => all.findIndex((other) => other.message === error.message) === index)
+    // The API, MCP and the test runner get source locations, not hashed bundle URLs.
+    const errors = await Promise.all(unique.map(async (error) => {
+      if (error.stack === undefined) return error
+      const frames = await symbolicateStack(error.stack)
+      if (frames === undefined) return error
+      const header = error.stack.split('\n').filter((line, index, lines) => index < lines.findIndex((other) => /^\s*at /.test(other)))
+      return { ...error, stack: [...header, frames].join('\n') }
+    }))
     const { frame, visible, window: windowSize } = this.canvasFrame()
     const result: RenderResult = {
       storyId,

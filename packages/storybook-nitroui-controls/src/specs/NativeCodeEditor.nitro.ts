@@ -20,6 +20,8 @@ export declare class NativeCodeEditor extends View {
   textColor: number
   fontSize: number
   enabled: boolean
+  /** Selectable and copyable, with no keyboard, at full opacity: for text to read, such as an error stack. */
+  readOnly: boolean
   /** Replaces the callback for user edits. Programmatic `text` updates do not call it. */
   setOnTextChange(listener: ((text: string) => void) | undefined): void
 }

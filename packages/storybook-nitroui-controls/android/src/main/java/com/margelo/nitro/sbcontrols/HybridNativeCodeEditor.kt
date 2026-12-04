@@ -6,6 +6,9 @@ import android.text.Editable
 import android.text.InputType
 import android.text.TextWatcher
 import android.util.TypedValue
+import android.view.ActionMode
+import android.view.Menu
+import android.view.MenuItem
 import android.view.Gravity
 import android.view.MotionEvent
 import android.widget.EditText
@@ -69,11 +72,47 @@ private constructor(
       editor.alpha = if (value) 1f else 0.5f
     }
 
+  override var readOnly: Boolean = false
+    set(value) {
+      if (field == value) return
+      field = value
+      // TYPE_NULL keeps the keyboard away; text stays selectable (long press, Copy). TYPE_NULL makes
+      // the view single-line, so multi-line wrapping is restored after it.
+      editor.inputType = if (value) InputType.TYPE_NULL else EDITABLE_INPUT
+      editor.isSingleLine = false
+      editor.setHorizontallyScrolling(false)
+      editor.setTextIsSelectable(value)
+      editor.showSoftInputOnFocus = !value
+      // The selection menu would still offer Cut and Paste on an EditText; only Copy, Share and Select all stay.
+      editor.customSelectionActionModeCallback = if (value) ReadOnlySelection else null
+      editor.customInsertionActionModeCallback = if (value) ReadOnlySelection else null
+      if (!value) {
+        editor.isFocusableInTouchMode = true
+        editor.isFocusable = true
+      }
+      nativeState.layoutNode.markDirty()
+    }
+
   override fun setOnTextChange(listener: Callback<(text: String) -> Unit>?) {
     this.listener = listener
   }
 
+  private object ReadOnlySelection : ActionMode.Callback {
+    override fun onCreateActionMode(mode: ActionMode, menu: Menu) = true
+    override fun onPrepareActionMode(mode: ActionMode, menu: Menu): Boolean {
+      menu.removeItem(android.R.id.cut)
+      menu.removeItem(android.R.id.paste)
+      menu.removeItem(android.R.id.pasteAsPlainText)
+      return true
+    }
+    override fun onActionItemClicked(mode: ActionMode, item: MenuItem) = false
+    override fun onDestroyActionMode(mode: ActionMode) = Unit
+  }
+
   companion object : HybridNativeCodeEditorSpec.Companion {
+    private const val EDITABLE_INPUT =
+      InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+
     @SuppressLint("ClickableViewAccessibility")
     override fun constructor(): HybridNativeCodeEditor {
       val context = AndroidHost.context
@@ -82,8 +121,7 @@ private constructor(
       editor.typeface = Typeface.MONOSPACE
       editor.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
       editor.gravity = Gravity.TOP or Gravity.START
-      editor.inputType =
-        InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+      editor.inputType = EDITABLE_INPUT
       editor.setHorizontallyScrolling(false)
       editor.isVerticalScrollBarEnabled = true
       editor.minLines = 1

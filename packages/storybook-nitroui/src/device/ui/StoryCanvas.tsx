@@ -1,5 +1,6 @@
 import { useCallback, useMemo, type ComponentProps } from 'react'
-import { Text, useRootContext, View, type ViewSpec } from 'nitro-ui-renderer'
+import { ScrollView, ScrollViewContent, Text, useRootContext, View, type ViewSpec } from 'nitro-ui-renderer'
+import { CodeEditor } from 'storybook-nitroui-controls'
 import { useCanvasStatus, useStoryIndex } from '../hooks'
 import { getStorybook } from '../runtime'
 import { useStore } from '../Store'
@@ -52,11 +53,26 @@ function CanvasOverlay() {
   }
   if (status.type === 'error') {
     return (
-      <View layout={{ position: 'absolute', left: insets.left, top: insets.top, right: insets.right, bottom: insets.bottom, padding: 20 }} style={{ background: theme.appContentBg }}>
-        <View layout={{ padding: 16, gap: 8, borderWidth: 1 }} style={{ background: theme.dark ? 0x2a1610ff : 0xfff0ebff, borderColor: theme.dark ? 0xff693326 : 0xffc3adff, cornerRadius: theme.radius }}>
-          <Text fontSize={14} fontWeight="bold" color={theme.negativeText}>{status.title}</Text>
-          {status.description ? <Text fontSize={12} color={theme.textMutedColor}>{status.description}</Text> : null}
-        </View>
+      <View layout={{ position: 'absolute', left: insets.left, top: insets.top, right: insets.right, bottom: insets.bottom }} style={{ background: theme.appContentBg }}>
+        {/* Long messages and stacks scroll inside the canvas instead of running past the card. */}
+        <ScrollView layout={{ flex: 1 }}>
+          <ScrollViewContent layout={{ padding: 20 }}>
+            <View layout={{ padding: 16, gap: 8, borderWidth: 1 }} style={{ background: theme.dark ? 0x2a1610ff : 0xfff0ebff, borderColor: theme.dark ? 0xff693326 : 0xffc3adff, cornerRadius: theme.radius }}>
+              <Text fontSize={14} fontWeight="bold" color={theme.negativeText}>{status.title}</Text>
+              {/* Web's monospace `<pre>`. TODO: NitroUI's Text is neither selectable nor monospace, so the
+                  detail uses the native CodeEditor, read-only, which selects and copies like the web page. */}
+              {status.description ? (
+                <CodeEditor
+                  text={status.description}
+                  readOnly
+                  fontSize={12}
+                  textColor={theme.textMutedColor}
+                  layout={{ marginHorizontal: -10, marginVertical: -8 }}
+                />
+              ) : null}
+            </View>
+          </ScrollViewContent>
+        </ScrollView>
       </View>
     )
   }

@@ -58,7 +58,7 @@ type Option = { label: string; value: string }
            presets?={string[]} onValueChange={(v: string) => void} />
 
 <CodeEditor text={string} onTextChange={(v: string) => void} textColor?={number /* 0xRRGGBBAA */}
-            fontSize?={number} disabled? />
+            fontSize?={number} disabled? readOnly? />
 
 pickFile(opts?: { types?: string[]; multiple?: boolean }):
   Promise<{ uri: string; name: string; mimeType?: string; size?: number }[]>
@@ -99,7 +99,8 @@ Details:
   `supportsAlpha`, picked colors are made opaque. Preset swatches select a color on tap.
 - `CodeEditor`: a multiline editor for JSON and code, with autocorrection, suggestions and smart
   punctuation off. It has no background or border, so draw the frame around it. `text` is applied while
-  the editor is not focused; `onTextChange` reports user edits only.
+  the editor is not focused; `onTextChange` reports user edits only. `readOnly` shows text to read,
+  select and copy, at full opacity and without a keyboard (Cut and Paste are left out of the menu).
 - `pickFile`: resolves with an empty array when the user cancels.
 
 ## Sizing
