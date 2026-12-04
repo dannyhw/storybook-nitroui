@@ -85,9 +85,10 @@ export async function run(options: RunOptions, out: Output): Promise<number> {
 
   // 2. Storybook (reused or started) and the app build run at the same time.
   const storybook = connectStorybook(options, network, out)
-  const app = prepareApp({ root, device, rebuild: options.rebuild, skipBuild: options.skipBuild, team: options.team, json: out.json, verbose: options.verbose, log: out.log, event: out.event })
-  // A wrong --story fails as soon as Storybook answers, not after the build.
+  // A wrong --story fails as soon as Storybook answers, not after the build, and before the app is
+  // stopped, so the device stays as it was.
   const storyCheck = storybook.then((server) => options.story === undefined ? undefined : resolveStory(server.url, options.story))
+  const app = prepareApp({ root, device, rebuild: options.rebuild, skipBuild: options.skipBuild, team: options.team, json: out.json, verbose: options.verbose, log: out.log, event: out.event, beforeStop: options.story === undefined ? undefined : storyCheck })
   const [server, built, story] = await Promise.all([storybook, app, storyCheck]).catch(async (error: unknown) => {
     // Don't leave a Storybook we started running when the build failed.
     const started = await storybook.catch(() => undefined)
@@ -172,9 +173,13 @@ type Server = { url: string; info: Info; child?: ChildProcess; reused: boolean }
 /** The story id for `--story`, resolved as the MCP tools and the HTTP API resolve it. */
 async function resolveStory(url: string, wanted: string) {
   const response = await fetch(`${url}/index.json`)
-  if (!response.ok) throw new CommandError(`Storybook answered ${response.status} for its story index`)
+  if (!response.ok) {
+    // A story file that fails to index breaks the whole index; an exact id can still open.
+    if (wanted.includes('--')) return wanted.trim().toLowerCase()
+    throw new CommandError(`Storybook answered ${response.status} for its story index, so --story ${wanted} can't be resolved`, 'Fix the story file Storybook reports, or pass an exact story id (component--story).')
+  }
   try {
-    return resolveStoryId(await response.json() as StoryIndex, wanted)
+    return resolveStoryId(await response.json() as StoryIndex, wanted, '`npx storybook tools nitroui list-stories` lists them all')
   } catch (error) {
     if (error instanceof RequestError) throw new CommandError(error.message)
     throw error

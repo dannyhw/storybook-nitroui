@@ -2,16 +2,44 @@
 import type { IndexEntry, StoryIndex } from 'storybook/internal/types'
 import type { DeviceSummary, RenderParams, RenderResult } from '../remote/protocol.ts'
 import { getRelay } from './relay.ts'
-import { resolveStoryId } from './requests.ts'
+import { RequestError, requireStoryId, resolveStoryId } from './requests.ts'
 import { captureScreen, cropToFrame, screenScale } from './screenshot.ts'
 
 export type DeviceSelector = string | undefined
 export type GetIndex = () => Promise<StoryIndex>
 
-/** `params` with its story id resolved against the index, so an unknown id never reaches the device. */
+/** The last index each `getIndex` built, for when a story file stops indexing. */
+const lastIndex = new WeakMap<GetIndex, StoryIndex>()
+
+/**
+ * `params` with its story id resolved against the index, so an unknown id never reaches the device.
+ * Core can't build the index while any story file fails to index (a syntax error mid-edit), but the
+ * device still has the last good one: resolve against that, or pass an exact-looking id through as is.
+ */
 async function resolveParams(params: RenderParams, getIndex: GetIndex): Promise<RenderParams> {
   if (params.storyId === undefined) return params
-  return { ...params, storyId: resolveStoryId(await getIndex(), params.storyId) }
+  requireStoryId(params.storyId)
+  let index: StoryIndex | undefined
+  let failure: unknown
+  try {
+    index = await getIndex()
+    lastIndex.set(getIndex, index)
+  } catch (error) {
+    failure = error
+    index = lastIndex.get(getIndex)
+  }
+  const exactLooking = params.storyId.includes('--') ? params.storyId.trim().toLowerCase() : undefined
+  if (index === undefined) {
+    if (exactLooking !== undefined) return { ...params, storyId: exactLooking }
+    throw new RequestError(`The story index can't be built, so "${params.storyId}" can't be resolved: ${(failure instanceof Error ? failure.message : String(failure)).trim().replace(/\.?$/, '.')} Fix the story file, or pass an exact story id (component--story).`, 503)
+  }
+  try {
+    return { ...params, storyId: resolveStoryId(index, params.storyId) }
+  } catch (error) {
+    // A stale index may not have a story added since; the device's own index might.
+    if (failure !== undefined && exactLooking !== undefined && error instanceof RequestError && error.status === 404) return { ...params, storyId: exactLooking }
+    throw error
+  }
 }
 
 export async function renderOnDevice(selector: DeviceSelector, input: RenderParams, getIndex: GetIndex): Promise<{ device: DeviceSummary; result: RenderResult }> {
@@ -57,8 +85,10 @@ export async function screenshot(selector: DeviceSelector, getIndex: GetIndex, o
 
 export type StoryFilter = {
   /**
-   * Story ids, id prefixes (`components-button`), titles, the end of an id or title (`button`,
-   * `button--primary`, as story ids resolve), or `*` globs over ids and titles.
+   * Story ids, id prefixes (`components-button`), titles, the end of a story id from a component
+   * boundary (`eventcard--sold-out`) or of a component id or title (`eventcard`), as story ids resolve,
+   * or `*` globs over ids and titles. Only exact names, prefixes and globs count as naming a story for
+   * the test-tag rule.
    */
   include?: string[]
   /** Tags a story must have. Stories tagged `!test` (without `test`) are skipped unless named. */
@@ -66,17 +96,23 @@ export type StoryFilter = {
   excludeTags?: string[]
 }
 
-function matcher(pattern: string) {
+/** How a pattern matches a story: `named` (exact, prefix or glob), `end` (the end of an id or title), or not. */
+function matcher(pattern: string): (entry: IndexEntry) => 'named' | 'end' | undefined {
   if (pattern.includes('*')) {
     const regex = new RegExp(`^${pattern.split('*').map((part) => part.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*')}$`, 'i')
-    return (value: string) => regex.test(value)
+    return (entry) => ([entry.id, entry.title, `${entry.title}/${entry.name}`].some((value) => regex.test(value)) ? 'named' : undefined)
   }
   const lower = pattern.toLowerCase()
-  return (value: string) => {
-    const v = value.toLowerCase()
-    return v === lower || v.startsWith(lower.endsWith('-') ? lower : `${lower}-`) || v.startsWith(`${lower}--`) || v.startsWith(`${lower}/`)
-      // The end of a component or story id, or of a title, from a separator.
-      || v.endsWith(`-${lower}`) || v.includes(`-${lower}--`) || v.endsWith(`/${lower}`)
+  return (entry) => {
+    const id = entry.id.toLowerCase()
+    const title = entry.title.toLowerCase()
+    const path = `${title}/${entry.name.toLowerCase()}`
+    if ([id, title, path].includes(lower) || id.startsWith(lower.endsWith('-') ? lower : `${lower}-`) || title.startsWith(`${lower}/`)) return 'named'
+    // As story ids resolve: the end of an id from a component boundary, or the end of a component id
+    // or title. Words inside a story name don't match (`mount` is not `…--uncaught-after-mount`).
+    const component = id.slice(0, id.indexOf('--'))
+    const end = lower.includes('--') ? id.endsWith(lower.startsWith('--') ? lower : `-${lower}`) : component.endsWith(`-${lower}`) || title.endsWith(`/${lower}`)
+    return end ? 'end' : undefined
   }
 }
 
@@ -85,8 +121,9 @@ export function selectStories(index: StoryIndex, filter: StoryFilter = {}, forTe
   return Object.values(index.entries).filter((entry) => {
     if (entry.type !== 'story') return false
     const tags = entry.tags ?? []
-    const named = matchers.length > 0 && matchers.some((match) => match(entry.id) || match(entry.title) || match(`${entry.title}/${entry.name}`))
-    if (matchers.length > 0 && !named) return false
+    const matches = matchers.map((match) => match(entry))
+    if (matchers.length > 0 && !matches.some((match) => match !== undefined)) return false
+    const named = matches.includes('named')
     // Tests need the `test` tag unless the story is named or selected by an explicit tag filter.
     if (forTests && !named && filter.tags === undefined && !tags.includes('test')) return false
     if (filter.tags?.some((tag) => !tags.includes(tag))) return false

@@ -12,49 +12,73 @@ export class RequestError extends Error {
 
 const SUGGESTIONS = 5
 
+const STORY_ID_REQUIRED = 'storyId is required: pass a story id, or leave it out for the story shown on the device.'
+
+/** How the caller lists every story, for the end of a 404. */
+export const LIST_STORIES_HINT = 'nitroui-list-stories (`storybook tools nitroui list-stories`) lists them all'
+
 /**
  * The story id `wanted` names, resolved as the web manager's `api.selectStory` does, so an unknown id
  * never reaches the device:
  * - a story id;
- * - a `Title/Name` path (`Example/Button/Primary`);
+ * - a `Title/Name` path (`Example/Button/Primary`), by id or by the story's display name;
  * - a component title or id (`Example/Button`, `example-button`), which opens its first story;
- * - the end of exactly one story id, from a `-` (`button--primary`), as `nitro-storybook --story` did.
+ * - the end of exactly one story id from a component boundary (`eventcard--sold-out`, `--sold-out`), or
+ *   of one component id (`eventcard`). Words inside a story name don't match: `mount` is not
+ *   `…--uncaught-after-mount`.
  *
- * Anything else throws a {@link RequestError}: 404 with the closest ids, or 400 when it names several
- * stories or a docs page.
+ * Anything else throws a {@link RequestError}: 404 with the closest ids, or 400 when it is empty or names
+ * several stories or a docs page.
  */
-export function resolveStoryId(index: StoryIndex, wanted: string): string {
+export function resolveStoryId(index: StoryIndex, wanted: string, listHint = LIST_STORIES_HINT): string {
   const entries = Object.values(index.entries)
   const stories = entries.filter((entry) => entry.type === 'story')
   const input = wanted.trim()
+  if (input === '') throw new RequestError(STORY_ID_REQUIRED)
   // `sanitize` would fold the `--` between component and story; keep ids that have one as they are.
   const id = input.includes('--') ? input.toLowerCase() : sanitize(input)
   const exact = index.entries[input] ?? index.entries[id]
   if (exact?.type === 'story') return exact.id
-  if (exact !== undefined) throw new RequestError(`"${wanted}" is a docs page; the device renders only stories. Its stories: ${list(stories.filter((story) => story.importPath === exact.importPath).map((story) => story.id))}`)
+  if (exact !== undefined) throw docsPage(wanted, exact, stories, listHint)
 
-  // `Title/Name`: everything before the last `/` is the title, as in the sidebar.
+  // `Title/Name`: everything before the last `/` is the title, as in the sidebar. The name is the
+  // export's (`toId`) or, as in the web manager, the story's display name.
   const slash = input.lastIndexOf('/')
-  const path = slash > 0 ? toId(input.slice(0, slash), input.slice(slash + 1)) : undefined
+  const title = slash > 0 ? input.slice(0, slash) : undefined
+  const name = slash > 0 ? input.slice(slash + 1).trim().toLowerCase() : undefined
+  const path = title === undefined ? undefined : toId(title, name!)
   const byPath = stories.find((story) => story.id === path)
+    ?? stories.find((story) => title !== undefined && sanitize(story.title) === sanitize(title) && story.name.toLowerCase() === name)
   if (byPath !== undefined) return byPath.id
   // A component opens its first story, in index (sidebar) order.
   const component = stories.find((story) => componentId(story) === id)
   if (component !== undefined) return component.id
+  const docs = entries.find((entry) => entry.type === 'docs' && componentId(entry) === id)
+  if (docs !== undefined) throw docsPage(wanted, docs, stories, listHint)
 
-  // The end of one story id (`button--primary`), or of one component's id (`button`).
-  const ends = (value: string) => id.length > 0 && value.endsWith(`-${id}`)
-  const suffix = stories.filter((story) => ends(story.id))
-  const components = [...new Set(stories.filter((story) => ends(componentId(story))).map(componentId))]
-  if (suffix.length === 1 && components.length === 0) return suffix[0]!.id
-  if (suffix.length === 0 && components.length === 1) return stories.find((story) => componentId(story) === components[0])!.id
+  // The end of one story id from a component boundary, or of one component id.
+  const suffix = id.includes('--') ? stories.filter((story) => story.id.endsWith(id.startsWith('--') ? id : `-${id}`)) : []
+  const components = id.includes('--') ? [] : [...new Set(stories.map(componentId).filter((value) => value.endsWith(`-${id}`)))]
+  if (suffix.length === 1) return suffix[0]!.id
+  if (components.length === 1) return stories.find((story) => componentId(story) === components[0])!.id
   const matches = [...suffix.map((story) => story.id), ...components]
   if (matches.length > 1) throw new RequestError(`"${wanted}" matches ${matches.length} ${suffix.length > 0 ? 'stories' : 'components'}: ${list(matches)}. Pass one of these ids.`)
-  throw new RequestError(`No story "${wanted}". Closest story ids: ${list(closest(stories, path ?? id))}. nitroui-list-stories lists them all.`, 404)
+  throw new RequestError(`No story "${wanted}". Closest story ids: ${list(closest(stories, path ?? id))}. ${listHint}.`, 404)
 }
 
-function componentId(story: IndexEntry) {
-  return story.id.slice(0, story.id.indexOf('--'))
+/** Throws the 400 for an empty story id, which needs no index. */
+export function requireStoryId(wanted: string) {
+  if (wanted.trim() === '') throw new RequestError(STORY_ID_REQUIRED)
+}
+
+function docsPage(wanted: string, docs: IndexEntry, stories: IndexEntry[], listHint: string) {
+  const imports = new Set([docs.importPath, ...('storiesImports' in docs ? docs.storiesImports : [])])
+  const own = stories.filter((story) => imports.has(story.importPath) || story.title === docs.title).map((story) => story.id)
+  return new RequestError(`"${wanted}" is a docs page; the device renders only stories. ${own.length > 0 ? `Its stories: ${list(own)}.` : `It has no stories of its own; ${listHint}.`}`)
+}
+
+function componentId(entry: IndexEntry) {
+  return entry.id.slice(0, entry.id.indexOf('--'))
 }
 
 function list(ids: string[]) {
@@ -62,22 +86,32 @@ function list(ids: string[]) {
 }
 
 /**
- * The story ids nearest to `wanted`: ids that contain it first, then by edit distance to the whole id
- * or to its story part (`secundary` is close to `…--secondary`), so a typo in either part ranks the
- * right story first.
+ * The story ids nearest to `wanted`: ids that contain it first, then stories of the component it names
+ * (or the closest component id, ignoring `-`: `profile-card` is `profilecard`), then by edit distance to
+ * the story part (`secundary` is close to `…--secondary`) or the whole id.
  */
 function closest(stories: IndexEntry[], wanted: string) {
   const split = (id: string) => (id.includes('--') ? [id.slice(0, id.indexOf('--')), id.slice(id.indexOf('--') + 2)] : [undefined, id])
-  const [wantedComponent, wantedName] = split(wanted)
-  const score = (id: string) => {
-    if (wanted.length > 0 && id.includes(wanted)) return -1
-    const [component, name] = split(id)
-    // The right component with a mistyped story ranks above a near-identical story of another one.
-    const sameComponent = component === wantedComponent || (wantedComponent !== undefined && component!.endsWith(`-${wantedComponent}`))
-    return Math.min(distance(id, wanted), distance(name!, wantedName!) + (sameComponent ? 0 : 2))
+  const [namedComponent, wantedName] = split(wanted)
+  const compact = (value: string) => value.replaceAll('-', '')
+  const wantedComponent = compact(namedComponent ?? wanted)
+  // How far a component id is from the named one, comparing each of its tails from a `-` (`profilecard`
+  // of `profiles-profilecard`).
+  const componentDistance = (component: string) => Math.min(...component.split('-').map((_, index, parts) => distance(compact(parts.slice(index).join('-')), wantedComponent)))
+  const components = new Map(stories.map((story) => [componentId(story), componentDistance(componentId(story))]))
+  const best = Math.min(...components.values())
+  // Only a near miss counts as naming a component: `secundary` names none.
+  const near = best <= Math.max(1, Math.floor(wantedComponent.length / 4))
+  const key = (story: IndexEntry) => {
+    const [, name] = split(story.id)
+    return [
+      wanted.length > 0 && story.id.includes(wanted) ? 0 : 1,
+      near && components.get(componentId(story)) === best ? 0 : 1,
+      namedComponent === undefined ? Math.min(distance(story.id, wanted), distance(name!, wantedName!)) : distance(name!, wantedName!),
+    ]
   }
-  return stories.map((story) => ({ id: story.id, score: score(story.id) }))
-    .sort((a, b) => a.score - b.score)
+  return stories.map((story) => ({ id: story.id, key: key(story) }))
+    .sort((a, b) => a.key[0]! - b.key[0]! || a.key[1]! - b.key[1]! || a.key[2]! - b.key[2]!)
     .slice(0, SUGGESTIONS)
     .map(({ id }) => id)
 }

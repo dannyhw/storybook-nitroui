@@ -26,7 +26,7 @@ export type ToolsetEnvironment = {
 
 const device = v.optional(v.pipe(v.string(), v.description('Device id, key (ios:<udid>), label, name or platform. Defaults to the most recently connected device.')))
 const record = v.record(v.string(), v.unknown())
-const story = v.pipe(v.string(), v.description('A story id from nitroui-list-stories, such as `components-button--primary`. Also accepts `Title/Name`, a component title or id (its first story), or the end of one id (`button--primary`). An unknown id is an error that lists the closest ids.'))
+const story = v.pipe(v.string(), v.description('A story id from nitroui-list-stories, such as `components-button--primary`. Also accepts `Title/Name`, a component title or id (its first story), or the end of one id from a component boundary (`eventcard--sold-out`). An unknown id is an error that lists the closest ids.'))
 
 function describeRender(result: RenderResult, label: string) {
   const lines = [`Story \`${result.storyId}\` on ${label}: **${result.status}** in ${result.durationMs} ms.`]
@@ -76,7 +76,7 @@ export function createNitroToolset(env: ToolsetEnvironment) {
       },
       listStories: {
         title: 'List stories',
-        description: 'Lists stories from the story index (no device needed). Filter by id/title prefix or glob, and by tags.',
+        description: 'Lists stories from the story index (no device needed). Filter by id or title, an id or title prefix, the end of an id from a component boundary (`eventcard--sold-out`) or of a component id or title (`eventcard`), or a `*` glob; and by tags.',
         input: v.strictObject({
           query: v.optional(v.array(v.string())),
           tags: v.optional(v.array(v.string())),

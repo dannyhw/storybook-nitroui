@@ -35,6 +35,8 @@ export type AppOptions = {
   log: (message: string) => void
   /** A `--json` event. */
   event: (name: string, data: Record<string, unknown>) => void
+  /** Awaited before the running app is stopped: a check that should leave the app alone when it fails. */
+  beforeStop?: Promise<unknown>
 }
 
 export type AppResult = { id: string; built: boolean; installed: boolean; buildMs?: number }
@@ -59,6 +61,7 @@ export async function prepareApp(options: AppOptions): Promise<AppResult> {
   // app left open from an earlier run can't connect to the Storybook that starts meanwhile and then
   // drop off again. A failed build leaves it stopped.
   const knownId = previous?.id ?? await installedId(root)
+  await options.beforeStop
   if (knownId !== undefined) await terminateApp(device, knownId)
   if (options.skipBuild) {
     const id = knownId

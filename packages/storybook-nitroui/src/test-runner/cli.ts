@@ -19,7 +19,9 @@ import type { StoryTestResult, TestRunSummary } from './run.ts'
 const USAGE = `Usage: nitro-storybook test [options]
 
   --url <url>            Storybook dev server (default: this project's running one, else http://127.0.0.1:6006)
-  --stories <list>       Story ids, id prefixes, titles or globs, comma separated (default: stories tagged "test")
+  --stories <list>       Story ids, id or title prefixes, titles, globs, or the end of an id
+                         (eventcard--sold-out) or component (eventcard), comma separated
+                         (default: stories tagged "test"; ends don't run untagged stories)
   --tags <list>          Only stories with these tags
   --device <selector>    Device id, key (ios:<udid>), label, name or platform (default: most recent)
   --screenshots          Compare each canvas with .storybook/screenshots/<platform>/<id>.png
