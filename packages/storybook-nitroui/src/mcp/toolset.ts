@@ -31,6 +31,7 @@ const story = v.pipe(v.string(), v.description('A story id from nitroui-list-sto
 function describeRender(result: RenderResult, label: string) {
   const lines = [`Story \`${result.storyId}\` on ${label}: **${result.status}** in ${result.durationMs} ms.`]
   for (const error of result.errors) lines.push(`- ${error.message}`)
+  for (const rejected of result.rejected ?? []) lines.push(`- ${rejected}`)
   for (const warning of result.warnings ?? []) lines.push(`- Warning: ${warning}`)
   if (!result.canvasVisible) lines.push('The canvas is not on screen on the device (a sheet may cover it, or a custom manager hides it).')
   return lines.join('\n')
@@ -46,11 +47,11 @@ async function savePng(directory: string, name: string, png: Buffer) {
 /**
  * Whether a render call succeeded: `ok`, so the CLI's exit code and MCP's `isError`. `warnings` are
  * informational (a play function the device skips) and never fail a call; an errored, missing or timed-out
- * render does. A request that was itself wrong fails too: a bad device selector or body throws before this.
+ * render does. A request that was itself wrong fails too: a bad device selector or body throws before this,
+ * and args or globals the device rejected (an unknown name, a value outside its options) come back in
+ * `rejected` while the rest of the request is applied.
  */
-// TODO: when RenderResult reports wrong input (an unknown arg, a value outside its options) in its own
-// field (#34), fail on it here.
-const rendered = (result: RenderResult) => result.status === 'rendered'
+const rendered = (result: RenderResult) => result.status === 'rendered' && (result.rejected ?? []).length === 0
 
 export function createNitroToolset(env: ToolsetEnvironment) {
   const api = (ctx: ToolsetCtx) => deviceApi(ctx.origin, env)
@@ -109,7 +110,7 @@ export function createNitroToolset(env: ToolsetEnvironment) {
       },
       setArgs: {
         title: 'Set story args on the device',
-        description: 'Updates args of the story shown on the device (or `storyId`) and waits for the re-render. `reset` restores the initial args first.',
+        description: 'Updates args of the story shown on the device (or `storyId`) and waits for the re-render. `reset` restores the initial args first. Unknown names, actions and values that do not fit the argTypes are rejected (listed in `rejected`, and the call fails); the rest is applied. nitroui-get-state lists the argTypes.',
         input: v.strictObject({ args: v.optional(record), storyId: v.optional(story), reset: v.optional(v.boolean()), device }),
         requiresDevServer: true,
         handler: async ({ args, storyId, reset, device: selector }, ctx) => {
@@ -119,7 +120,7 @@ export function createNitroToolset(env: ToolsetEnvironment) {
       },
       setGlobals: {
         title: 'Set globals on the device',
-        description: 'Updates globals (theme, locale, text size and other toolbar globals) on the device and waits for the re-render.',
+        description: 'Updates globals on the device and waits for the re-render: colorScheme (light|dark), layoutDirection (ltr|rtl), contentSizeCategory (xs…xxxl, ax1…ax5), locale (en-US), backgrounds and viewport ({ value: <option> }), and the project\'s toolbar globals. Unknown names and values are rejected (listed in `rejected`, and the call fails); the rest is applied. nitroui-get-state lists every global and its values.',
         input: v.strictObject({ globals: record, device }),
         requiresDevServer: true,
         handler: async ({ globals, device: selector }, ctx) => {
@@ -129,7 +130,7 @@ export function createNitroToolset(env: ToolsetEnvironment) {
       },
       getState: {
         title: 'Get device state',
-        description: 'The story shown on the device, its current args, the globals and the last render result.',
+        description: 'The story shown on the device, its args and argTypes (type, options, actions), the globals and globalTypes (the values each takes), and the last render result.',
         input: v.strictObject({ device }),
         requiresDevServer: true,
         handler: async ({ device: selector }, ctx) => {
@@ -137,7 +138,9 @@ export function createNitroToolset(env: ToolsetEnvironment) {
           return { ok: true, data: { root: env.root, device: d.key, state }, markdown: [
             `\`${d.key}\` shows \`${state.storyId ?? 'no story'}\` (Storybook of ${env.root}).`,
             `args: ${JSON.stringify(state.args ?? {})}`,
+            `argTypes: ${JSON.stringify(state.argTypes ?? {})}`,
             `globals: ${JSON.stringify(state.globals)}`,
+            `globalTypes: ${JSON.stringify(state.globalTypes ?? {})}`,
           ].join('\n') }
         },
       },

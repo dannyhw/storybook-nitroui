@@ -230,6 +230,13 @@ stories or names a docs page. While a story file fails to index (a syntax error 
 against the last index that built, and an exact id (`component--story`) goes to the device as is; a 503 says
 so when neither works.
 
+`args` and `globals` are checked on the device as core checks args and globals from a URL (`mapArgsToTypes`,
+`validateOptions` and the allowed global names), without coercing types. An unknown name, an action, or a
+value outside a story's argTypes, a toolbar's items or the environment globals' values is left out and
+explained in the render result's `rejected`; the rest of the request is applied. `rejected` fails the call
+(MCP's `isError`, exit 1 from `storybook tools`); `POST /render` still answers 200 with the result, so check
+`result.rejected`.
+
 ## Agents: `storybook tools nitroui`
 
 The device tools are the `nitroui` toolset in Storybook's toolset registry, so Storybook's own
@@ -250,7 +257,8 @@ bunx storybook tools nitroui                                         # every too
 
 `list-devices`, `get-state` and the MCP instructions name the project root, so an answer from another
 project's Storybook stands out. A call exits 1 when the story errored, is missing or timed out, or when the
-request was wrong (an unknown device, bad arguments), and `run-tests` also when no story matches. `warnings`,
+request was wrong (an unknown device or story, bad arguments, args or globals the device `rejected`), and
+`run-tests` also when no story matches. `warnings`,
 such as a play function the device skips, are printed but don't fail the call.
 
 ## MCP
@@ -267,8 +275,8 @@ Tools:
 | `nitroui-list-stories` | Lists stories. Takes `query` and `tags`. |
 | `nitroui-select-story` | Renders a story with optional args and globals, and waits for the native commit. |
 | `nitroui-set-args` | Changes args on the device. |
-| `nitroui-set-globals` | Changes globals on the device. |
-| `nitroui-get-state` | Returns the current story, args and globals. |
+| `nitroui-set-globals` | Changes globals on the device (`colorScheme`, `layoutDirection`, `contentSizeCategory`, `locale`, `backgrounds`, `viewport` and toolbar globals). |
+| `nitroui-get-state` | Returns the current story, its args and argTypes, and the globals and globalTypes. |
 | `nitroui-screenshot` | Returns an image block in points (dp on Android) and saves the full-resolution PNG under `.nitro/storybook/screenshots`. |
 | `nitroui-get-actions` | Returns logged `onPress`/`fn()` calls. |
 | `nitroui-run-tests` | Runs stories as tests. |

@@ -82,6 +82,11 @@ function points(value: string | number): number | undefined {
   return Number.isFinite(parsed) && !value.endsWith('%') ? parsed : undefined
 }
 
+/** `value` when it is one of `values`, else undefined. */
+function oneOf<T>(value: unknown, values: readonly T[]): T | undefined {
+  return values.includes(value as T) ? value as T : undefined
+}
+
 /** The resolved environment for a story, from its globals and parameters. */
 export function resolveEnvironment(globals: Globals, parameters: Parameters | undefined) {
   const background = globals.backgrounds as { value?: string } | undefined
@@ -92,11 +97,13 @@ export function resolveEnvironment(globals: Globals, parameters: Parameters | un
   let width = viewportOption === undefined ? undefined : points(viewportOption.styles.width)
   let height = viewportOption === undefined ? undefined : points(viewportOption.styles.height)
   if (viewport?.isRotated === true) [width, height] = [height, width]
+  // The native container throws on a value outside its enums, and globals are saved across launches, so
+  // one bad value (from an older version, the HTTP API or `initialGlobals`) would break every story.
   return {
-    colorScheme: globals.colorScheme as 'light' | 'dark' | undefined,
-    layoutDirection: globals.layoutDirection as 'ltr' | 'rtl' | undefined,
-    contentSizeCategory: globals.contentSizeCategory as ContentSizeCategory | undefined,
-    locale: globals.locale as string | undefined,
+    colorScheme: oneOf(globals.colorScheme, ['light', 'dark'] as const),
+    layoutDirection: oneOf(globals.layoutDirection, ['ltr', 'rtl'] as const),
+    contentSizeCategory: oneOf(globals.contentSizeCategory, contentSizeCategories.map((category) => category.value)),
+    locale: typeof globals.locale === 'string' ? globals.locale : undefined,
     background: background?.value === undefined || backgroundsDisabled ? undefined : backgroundOptions(parameters)[background.value]?.value,
     width,
     height,
