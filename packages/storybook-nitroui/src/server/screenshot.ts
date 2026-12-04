@@ -64,7 +64,8 @@ export function toPoints(png: Buffer, scale: number): Buffer {
   const height = Math.max(1, Math.round(image.height / scale))
   const columns = areaWeights(image.width, width)
   const rows = areaWeights(image.height, height)
-  // Horizontal pass into floats, then a vertical pass into the output.
+  // Horizontal pass into floats, then a vertical pass into the output. Channels are averaged straight, not
+  // premultiplied: simulator and emulator screenshots are opaque, so alpha is always 255.
   const source = image.data
   const between = new Float32Array(width * image.height * 4)
   for (let y = 0; y < image.height; y++) {
@@ -130,6 +131,17 @@ function areaWeights(from: number, to: number) {
     offsets[i + 1] = indices.length
   }
   return { offsets, indices: Uint32Array.from(indices), weights: Float64Array.from(weights) }
+}
+
+/**
+ * The screen's pixels per point, or undefined when the window doesn't fill the screen (Split View, Stage
+ * Manager, Android multi-window): then the width and height ratios disagree, or the scale is implausible.
+ */
+export function screenScale(screen: Buffer, window: { width: number; height: number }): number | undefined {
+  const { width, height } = pngSize(screen)
+  const scale = width / window.width
+  const vertical = height / window.height
+  return Number.isFinite(scale) && scale >= 1 && scale <= 4 && Math.abs(scale - vertical) / scale <= 0.02 ? scale : undefined
 }
 
 /** A PNG's pixel size, read from its header without decoding it. */

@@ -140,10 +140,15 @@ export function createNitroToolset(env: ToolsetEnvironment) {
           // The model gets points: about 1/scale² of the image tokens, at the layout's own units. The saved
           // file keeps the device pixels for anyone who needs the detail.
           const image = scale === undefined ? png : toPoints(png, scale)
+          const units = scale !== undefined
+            ? ` (device pixels, ${Number(scale.toFixed(3))}x the image shown)`
+            : result.window === undefined
+              ? ' (device pixels, as is the image shown)'
+              : ' (device pixels, as is the image shown: the app window does not fill the screen, so its scale is unknown)'
           return {
             ok: result.status === 'rendered',
             data: { device: d.key, result, path, scale, image: { mimeType: 'image/png', data: image.toString('base64') } },
-            markdown: `${describeRender(result, deviceTitle(d))}\n\nScreenshot saved to ${path}${scale === undefined ? '' : ` (device pixels, ${Number(scale.toFixed(3))}x the image shown)`}`,
+            markdown: `${describeRender(result, deviceTitle(d))}\n\nScreenshot saved to ${path}${units}`,
           }
         },
       },
