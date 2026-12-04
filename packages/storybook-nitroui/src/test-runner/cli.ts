@@ -3,7 +3,7 @@
  * `storybook dev` and exits non-zero when one fails. Results also show in the web sidebar.
  *
  *   nitro-storybook test [--url http://127.0.0.1:6006] [--stories id,title*] [--tags test]
- *     [--device <id|key|label|ios|android>] [--screenshots] [--update] [--junit report.xml]
+ *     [--device <id|key|label|name|ios|android>] [--screenshots] [--update] [--junit report.xml]
  *     [--start] [--launch ios|android --bundle-id <id> [--udid <udid|booted>] [--serial <adb serial>]]
  */
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process'
@@ -11,7 +11,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { ENV } from '../frameworkOptions.ts'
-import { API_PATH } from '../remote/protocol.ts'
+import { API_PATH, deviceTitle, type DeviceInfo } from '../remote/protocol.ts'
 import { storybookUrl } from '../launch/net.ts'
 import { runningServers } from '../launch/state.ts'
 import type { StoryTestResult, TestRunSummary } from './run.ts'
@@ -21,7 +21,7 @@ const USAGE = `Usage: nitro-storybook test [options]
   --url <url>            Storybook dev server (default: this project's running one, else http://127.0.0.1:6006)
   --stories <list>       Story ids, id prefixes, titles or globs, comma separated (default: stories tagged "test")
   --tags <list>          Only stories with these tags
-  --device <selector>    Device id, key (ios:<udid>), label or platform (default: most recent)
+  --device <selector>    Device id, key (ios:<udid>), label, name or platform (default: most recent)
   --screenshots          Compare each canvas with .storybook/screenshots/<platform>/<id>.png
   --update               Write the screenshot baselines instead of comparing
   --screenshot-dir <dir> Baseline directory, relative to the project root
@@ -81,9 +81,9 @@ export async function main(argv: string[]) {
     }
 
     const waited = await fetch(`${api('/wait-for-device')}?${new URLSearchParams({ ...(device === undefined ? {} : { device }), timeout: String(wait) })}`)
-    const { device: connected, error } = await waited.json() as { device?: { key: string; label: string }; error?: string }
+    const { device: connected, error } = await waited.json() as { device?: DeviceInfo; error?: string }
     if (connected === undefined) throw new Error(error ?? 'No device connected')
-    console.log(`Testing on ${connected.key}`)
+    console.log(`Testing on ${deviceTitle(connected)} (${connected.key})`)
 
     const response = await fetch(api('/test'), {
       method: 'POST',

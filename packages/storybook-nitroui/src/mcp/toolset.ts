@@ -11,7 +11,7 @@ import type { StoryIndex } from 'storybook/internal/types'
 import { deviceActions, deviceState, renderOnDevice, screenshot, selectStories } from '../server/device-tools.ts'
 import { getRelay } from '../server/relay.ts'
 import { runDeviceTests } from '../test-runner/run.ts'
-import type { RenderResult } from '../remote/protocol.ts'
+import { deviceTitle, type RenderResult } from '../remote/protocol.ts'
 
 export type ToolsetEnvironment = {
   getIndex: () => Promise<StoryIndex>
@@ -20,7 +20,7 @@ export type ToolsetEnvironment = {
   testScreenshotDirectory: string
 }
 
-const device = v.optional(v.pipe(v.string(), v.description('Device id, key (ios:<udid>), label or platform. Defaults to the most recently connected device.')))
+const device = v.optional(v.pipe(v.string(), v.description('Device id, key (ios:<udid>), label, name or platform. Defaults to the most recently connected device.')))
 const record = v.record(v.string(), v.unknown())
 
 function describeRender(result: RenderResult, label: string) {
@@ -54,7 +54,7 @@ export function createNitroToolset(env: ToolsetEnvironment) {
             data: { devices },
             markdown: devices.length === 0
               ? 'No device is connected. Launch the NitroUI app against this Storybook.'
-              : devices.map((d) => `- \`${d.key}\` (id \`${d.id}\`, ${d.platform})${d.storyId === undefined ? '' : `: showing \`${d.storyId}\``}`).join('\n'),
+              : devices.map((d) => `- ${deviceTitle(d)}: \`${d.key}\` (id \`${d.id}\`)${d.storyId === undefined ? '' : `, showing \`${d.storyId}\``}`).join('\n'),
           }
         },
       },
@@ -88,7 +88,7 @@ export function createNitroToolset(env: ToolsetEnvironment) {
         requiresDevServer: true,
         handler: async ({ storyId, args, resetArgs, globals, device: selector }) => {
           const { device: d, result } = await renderOnDevice(selector, { storyId, args, resetArgs, globals })
-          return { ok: result.status === 'rendered', data: { device: d.key, result }, markdown: describeRender(result, d.label) }
+          return { ok: result.status === 'rendered', data: { device: d.key, result }, markdown: describeRender(result, deviceTitle(d)) }
         },
       },
       setArgs: {
@@ -98,7 +98,7 @@ export function createNitroToolset(env: ToolsetEnvironment) {
         requiresDevServer: true,
         handler: async ({ args, storyId, reset, device: selector }) => {
           const { device: d, result } = await renderOnDevice(selector, { storyId, args, resetArgs: reset })
-          return { ok: result.status === 'rendered', data: { device: d.key, result }, markdown: describeRender(result, d.label) }
+          return { ok: result.status === 'rendered', data: { device: d.key, result }, markdown: describeRender(result, deviceTitle(d)) }
         },
       },
       setGlobals: {
@@ -108,7 +108,7 @@ export function createNitroToolset(env: ToolsetEnvironment) {
         requiresDevServer: true,
         handler: async ({ globals, device: selector }) => {
           const { device: d, result } = await renderOnDevice(selector, { globals })
-          return { ok: result.status === 'rendered', data: { device: d.key, result }, markdown: describeRender(result, d.label) }
+          return { ok: result.status === 'rendered', data: { device: d.key, result }, markdown: describeRender(result, deviceTitle(d)) }
         },
       },
       getState: {
@@ -138,7 +138,7 @@ export function createNitroToolset(env: ToolsetEnvironment) {
           return {
             ok: result.status === 'rendered',
             data: { device: d.key, result, path, image: { mimeType: 'image/png', data: png.toString('base64') } },
-            markdown: `${describeRender(result, d.label)}\n\nScreenshot saved to ${path}`,
+            markdown: `${describeRender(result, deviceTitle(d))}\n\nScreenshot saved to ${path}`,
           }
         },
       },

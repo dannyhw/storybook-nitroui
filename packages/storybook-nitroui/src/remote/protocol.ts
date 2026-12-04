@@ -33,7 +33,17 @@ export type DeviceInfo = {
    * serial), else `<platform>-<id>` with a random id kept in the app's MMKV storage.
    */
   label: string
+  /**
+   * The device's name for people ("iPhone 18 Pro", an AVD name or a phone model), looked up on the
+   * host when it connects. Unset until then, or when the host cannot tell which device it is.
+   */
+  name?: string
   serverURL: string
+}
+
+/** How people see a device: `iPhone 18 Pro · iOS`, or its label when it has no name. */
+export function deviceTitle(device: Pick<DeviceInfo, 'platform' | 'label' | 'name'>) {
+  return `${device.name ?? device.label} · ${device.platform === 'ios' ? 'iOS' : 'Android'}`
 }
 
 /** The result of rendering a story on the device, once it has settled. */

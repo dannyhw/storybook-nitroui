@@ -126,14 +126,23 @@ export function proxyIframeHtml(options: { token: string }) {
 
   function escape(text) { return String(text).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]); }
 
+  // "iPhone 18 Pro · iOS", as deviceTitle() in protocol.ts; devices that share a name also show the
+  // start of their ID. The full ID is in the tooltip.
+  function deviceName(d) {
+    const name = (d.name || d.label) + ' · ' + (d.platform === 'ios' ? 'iOS' : 'Android');
+    const shared = devices.some((o) => o.id !== d.id && (o.name || o.label) === (d.name || d.label) && o.platform === d.platform);
+    return shared && d.name ? name + ' (' + d.label.slice(0, 8) + ')' : name;
+  }
+
   function render() {
     const device = devices.find((d) => d.id === bound);
     els.dot.className = 'dot' + (device ? (lastRender && lastRender.status !== 'rendered' ? ' err' : ' on') : '');
-    els.title.textContent = !open ? 'Connecting to Storybook…' : device ? 'Rendering on ' + device.label + ' (' + device.platform + ')' : 'No device connected';
+    els.title.textContent = !open ? 'Connecting to Storybook…' : device ? 'Rendering on ' + deviceName(device) : 'No device connected';
+    els.title.title = device ? device.key : '';
     els.devices.hidden = devices.length < 2;
-    els.devices.innerHTML = devices.map((d) => '<option value="' + escape(d.id) + '"' + (d.id === bound ? ' selected' : '') + '>' + escape(d.label + ' · ' + d.platform) + '</option>').join('');
+    els.devices.innerHTML = devices.map((d) => '<option value="' + escape(d.id) + '" title="' + escape(d.key) + '"' + (d.id === bound ? ' selected' : '') + '>' + escape(deviceName(d)) + '</option>').join('');
     if (device && els.mirror.checked && mirrorUrl) {
-      els.main.innerHTML = '<img alt="Story canvas on ' + escape(device.label) + '" src="' + escape(mirrorUrl) + '">';
+      els.main.innerHTML = '<img alt="Story canvas on ' + escape(deviceName(device)) + '" src="' + escape(mirrorUrl) + '">';
       return;
     }
     if (!device) {
@@ -143,7 +152,7 @@ export function proxyIframeHtml(options: { token: string }) {
     const story = lastRender ? lastRender.storyId : device.storyId;
     const errors = lastRender && lastRender.errors.length ? '<div class="errors">' + escape(lastRender.errors.map((e) => e.message).join('\\n')) + '</div>' : '';
     const status = lastRender ? (lastRender.status === 'rendered' ? 'Rendered in ' + lastRender.durationMs + ' ms' : 'Story ' + lastRender.status) : 'Waiting for the first render';
-    els.main.innerHTML = '<div class="card"><h1>This story renders on ' + escape(device.label) + '</h1><p>' + (story ? '<code>' + escape(story) + '</code>' : '') + '</p><p>' + escape(status) + '</p>' + errors + '</div>';
+    els.main.innerHTML = '<div class="card"><h1 title="' + escape(device.key) + '">This story renders on ' + escape(deviceName(device)) + '</h1><p>' + (story ? '<code>' + escape(story) + '</code>' : '') + '</p><p>' + escape(status) + '</p>' + errors + '</div>';
   }
 
   render();

@@ -14,50 +14,15 @@ import { promisify } from 'node:util'
 import pixelmatch from 'pixelmatch'
 import { PNG } from 'pngjs'
 import type { DeviceInfo, Frame } from '../remote/protocol.ts'
+import { adbBinary, androidSerialFor, simulatorFor } from './host-devices.ts'
 
 const run = promisify(execFile)
-const UDID = /^[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}$/i
-
-async function bootedSimulators(): Promise<string[]> {
-  const { stdout } = await run('xcrun', ['simctl', 'list', 'devices', 'booted', '--json'])
-  const devices = (JSON.parse(stdout) as { devices: Record<string, { udid: string; state: string }[]> }).devices
-  return Object.values(devices).flat().filter((device) => device.state === 'Booted').map((device) => device.udid)
-}
-
-/**
- * Which simulator runs this app: the UDID in the server URL (`/device/<udid>`), else the simulator
- * whose app process was launched with this server URL, else the only booted one.
- */
-async function simulatorFor(device: DeviceInfo): Promise<string> {
-  if (UDID.test(device.label)) return device.label
-  const booted = await bootedSimulators()
-  const { stdout } = await run('ps', ['-axww', '-o', 'args=']).catch(() => ({ stdout: '' }))
-  const launched = stdout.split('\n')
-    .filter((line) => line.includes(`-NitroUIDevServerURL ${device.serverURL}`))
-    .map((line) => /CoreSimulator\/Devices\/([0-9A-F-]{36})\//i.exec(line)?.[1])
-    .filter((udid): udid is string => udid !== undefined && booted.includes(udid))
-  const unique = [...new Set(launched)]
-  if (unique.length === 1) return unique[0]!
-  if (booted.length === 1) return booted[0]!
-  throw new Error(
-    `Cannot tell which of ${booted.length} booted simulators runs ${device.key}. ` +
-    'Launch the app with -NitroUIDevServerURL http://localhost:<port>/device/<simulator UDID>.',
-  )
-}
-
-async function androidSerialFor(device: DeviceInfo): Promise<string> {
-  const { stdout } = await run('adb', ['devices'])
-  const serials = stdout.split('\n').slice(1).map((line) => line.split('\t')).filter(([, state]) => state?.trim() === 'device').map(([serial]) => serial!)
-  if (serials.includes(device.label)) return device.label
-  if (serials.length === 1) return serials[0]!
-  throw new Error(`Cannot tell which of ${serials.length} Android devices runs ${device.key}. Launch the app with NitroUIDevServerURL http://localhost:<port>/device/<adb serial>.`)
-}
 
 /** A PNG of the whole device screen. */
 export async function captureScreen(device: DeviceInfo): Promise<Buffer> {
   if (device.platform === 'android') {
     const serial = await androidSerialFor(device)
-    const { stdout } = await run('adb', ['-s', serial, 'exec-out', 'screencap', '-p'], { encoding: 'buffer', maxBuffer: 64 * 1024 * 1024 })
+    const { stdout } = await run(adbBinary(), ['-s', serial, 'exec-out', 'screencap', '-p'], { encoding: 'buffer', maxBuffer: 64 * 1024 * 1024 })
     return stdout as unknown as Buffer
   }
   const udid = await simulatorFor(device)

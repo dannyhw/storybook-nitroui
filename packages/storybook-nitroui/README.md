@@ -163,9 +163,11 @@ browser Storybook. The device stays the source of truth:
 - A story picked on the web opens it on the device.
 - Arg edits on either side show on both.
 
-- **Several devices.** Each one is named by a `/device/<name>` suffix on its server URL. For example, launch
+- **Several devices.** Each one is identified by a `/device/<id>` suffix on its server URL. For example, launch
   with `-NitroUIDevServerURL http://localhost:8082/device/<simulator UDID>`, or `<adb serial>` on Android. The
-  proxy shows a device picker when more than one is connected, and it remembers the choice.
+  proxy shows a device picker when more than one is connected, and it remembers the choice. Devices show by
+  name ("iPhone 18 Pro · iOS"; the AVD name or phone model on Android), looked up on this computer when they
+  connect; two with the same name also show the start of their ID.
 - **Mirror canvas.** This proxy checkbox shows a screenshot of the native canvas after each render. It works
   only on simulators and emulators.
 - **Idle cost.** The app opens the relay socket at startup. Until a web preview, an agent or a test run attaches,
@@ -427,4 +429,5 @@ Each is marked with a `// TODO:` in the source.
 - There is no native view snapshot API, so screenshots use `simctl`/`adb` and crop to the canvas frame. They do not work on physical devices and include anything drawn over the canvas, such as the manager sheet or the error toast.
 - NitroUI's dev client reports every `console.error` in its dev error pill, with no way to log an error without a report or to remove one report. A story's render error shows in the canvas, as on web, so its logs go to the native log only (`src/device/shims.ts`, `src/renderer/storyErrors.ts`). This gives up the pill's source card and open-in-editor for story render errors; the canvas error card shows the symbolicated stack. Other console errors and build errors still show.
 - `View` has no accessibility props (label, role, state). Icon buttons, tabs and text buttons in the manager use the `Accessible` view from `storybook-nitroui-containers`, which sets them natively.
+- NitroUI has no JS API for the device's own name, so `src/server/host-devices.ts` looks it up with `simctl`, `devicectl` or `adb` from the UDID or serial in the server URL. A physical phone launched without one, for example from Xcode, shows its ID instead.
 - The web preview's browser-only addons (`@storybook/addon-*` preview annotations, such as addon-mcp's) are left out of the device bundle because they touch `window`.

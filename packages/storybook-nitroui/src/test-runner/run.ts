@@ -11,7 +11,7 @@ import { dirname, join } from 'node:path'
 import { experimental_getStatusStore, experimental_getTestProviderStore } from 'storybook/internal/core-server'
 import { logger } from 'storybook/internal/node-logger'
 import type { IndexEntry, StoryIndex } from 'storybook/internal/types'
-import type { RenderResult } from '../remote/protocol.ts'
+import { deviceTitle, type RenderResult } from '../remote/protocol.ts'
 import { selectStories, type StoryFilter } from '../server/device-tools.ts'
 import { getRelay } from '../server/relay.ts'
 import { captureScreen, cropToFrame, diffImages } from '../server/screenshot.ts'
@@ -79,9 +79,9 @@ async function runTests(index: StoryIndex, options: TestRunOptions, onResult?: (
     typeId: STATUS_TYPE_ID,
     value: 'status-value:pending',
     title: 'Device test',
-    description: `Waiting to render on ${device.label}`,
+    description: `Waiting to render on ${deviceTitle(device)}`,
   })))
-  logger.info(`storybook-nitroui: testing ${stories.length} stories on ${device.key}`)
+  logger.info(`storybook-nitroui: testing ${stories.length} stories on ${deviceTitle(device)} (${device.key})`)
 
   const results: StoryTestResult[] = []
   for (const entry of stories) {
@@ -93,7 +93,7 @@ async function runTests(index: StoryIndex, options: TestRunOptions, onResult?: (
       value: result.status === 'passed' ? 'status-value:success' : result.status === 'failed' ? 'status-value:error' : 'status-value:unknown',
       title: 'Device test',
       description: result.status === 'passed'
-        ? `Rendered on ${device.label} in ${result.durationMs} ms`
+        ? `Rendered on ${deviceTitle(device)} in ${result.durationMs} ms`
         : result.errors.map((error) => error.message).join('\n'),
       data: result,
     }])
