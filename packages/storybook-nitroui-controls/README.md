@@ -73,8 +73,8 @@ function Example() {
   const [volume, setVolume] = useState(40)
   return (
     <>
-      <Switch value={on} onValueChange={setOn} />
-      <Slider value={volume} min={0} max={100} step={5} onValueChange={setVolume} />
+      <Switch value={on} onValueChange={setOn} accessibilityLabel="Notifications" />
+      <Slider value={volume} min={0} max={100} step={5} onValueChange={setVolume} accessibilityLabel="Volume" />
     </>
   )
 }
