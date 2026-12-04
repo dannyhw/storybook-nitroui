@@ -56,6 +56,7 @@
     "@storybook/react": "11.0.1",
     "@tmcp/adapter-valibot": "^0.1.5",
     "@tmcp/transport-http": "^0.9.1",
+    "@typescript/typescript6": "^6.0.2",
     "nitro-ui-bundler": "0.3.0",
     "pixelmatch": "^7.1.0",
     "pngjs": "^7.0.0",
@@ -71,7 +72,6 @@
     "nitro-ui-renderer": "0.3.0",
     "react": "19.3.0",
     "nitro-ui-navigation": "0.3.0",
-    "typescript": ">=6",
     "nitro-mmkv": "0.3.0",
     "storybook-nitroui-containers": "workspace:^",
     "storybook-nitroui-controls": "workspace:^",
@@ -85,7 +85,6 @@
     "@types/pngjs": "^6",
     "@types/react": "19.3.0",
     "@types/ws": "^8",
-    "@typescript/native": "npm:typescript@7.0.2",
     "nitro-mmkv": "0.3.0",
     "nitro-networking": "0.3.0",
     "nitro-ui-core": "0.3.0",
@@ -96,11 +95,6 @@
     "storybook": "11.0.1",
     "storybook-nitroui-containers": "workspace:*",
     "storybook-nitroui-controls": "workspace:*",
-    "typescript": "npm:@typescript/typescript6@^6.0.2"
-  },
-  "peerDependenciesMeta": {
-    "typescript": {
-      "optional": true
-    }
+    "typescript": "7.0.2"
   }
 }

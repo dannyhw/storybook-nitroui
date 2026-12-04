@@ -1,5 +1,9 @@
+import { readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import type { PresetProperty } from 'storybook/internal/types'
+import { isTypeScriptUsableForDocgen, recommendedTypeScriptDocgenApis } from 'storybook/internal/common'
+import { SupportedRenderer, type PresetProperty } from 'storybook/internal/types'
 
 /**
  * Framework preset for `framework: 'storybook-nitroui'`.
@@ -14,6 +18,25 @@ export const core: PresetProperty<'core'> = async (existing) => ({
   renderer: fileURLToPath(import.meta.resolve('./renderer-preset.ts')),
   disableTelemetry: existing?.disableTelemetry ?? true,
 })
+
+/**
+ * Docgen uses the app's `typescript` when it can, like core. New NitroUI apps get TypeScript 7.0,
+ * which has no API, so docgen falls back to the TypeScript 6 this package depends on and the app
+ * keeps the `typescript` it chose. `typescript.docgenSpecifier` in main.ts still overrides it.
+ */
+// TODO: drop the TypeScript 6 fallback once NitroUI apps get TypeScript 7.1 (native API) or newer.
+export const typescript: PresetProperty<'typescript'> = async (existing, options) => {
+  if (existing?.docgenSpecifier !== undefined) return existing
+  try {
+    const appRequire = createRequire(join(options.configDir, 'main.js'))
+    const { version } = JSON.parse(readFileSync(appRequire.resolve('typescript/package.json'), 'utf8')) as { version: string }
+    // TypeScript 6 has the compiler API and 7.1+ the native one; 7.0 has neither.
+    if (isTypeScriptUsableForDocgen(version, recommendedTypeScriptDocgenApis(SupportedRenderer.REACT))) return existing
+  } catch {
+    // No `typescript` in the app.
+  }
+  return { ...existing, docgenSpecifier: dirname(fileURLToPath(import.meta.resolve('@typescript/typescript6/package.json'))) }
+}
 
 export const features: PresetProperty<'features'> = async (existing) => ({
   ...existing,
