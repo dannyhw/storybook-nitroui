@@ -42,8 +42,14 @@ async function savePng(directory: string, name: string, png: Buffer) {
   return path
 }
 
-/** A render worked when it rendered and nothing the caller asked for was ignored. */
-const rendered = (result: RenderResult) => result.status === 'rendered' && (result.warnings ?? []).length === 0
+/**
+ * Whether a render call succeeded: `ok`, so the CLI's exit code and MCP's `isError`. `warnings` are
+ * informational (a play function the device skips) and never fail a call; an errored, missing or timed-out
+ * render does. A request that was itself wrong fails too: a bad device selector or body throws before this.
+ */
+// TODO: when RenderResult reports wrong input (an unknown arg, a value outside its options) in its own
+// field (#34), fail on it here.
+const rendered = (result: RenderResult) => result.status === 'rendered'
 
 export function createNitroToolset(env: ToolsetEnvironment) {
   const api = (ctx: ToolsetCtx) => deviceApi(ctx.origin, env)

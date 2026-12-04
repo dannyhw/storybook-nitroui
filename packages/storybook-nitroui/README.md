@@ -236,8 +236,9 @@ bunx storybook tools nitroui                                         # every too
 ```
 
 `list-devices`, `get-state` and the MCP instructions name the project root, so an answer from another
-project's Storybook stands out. A render with warnings (an ignored arg, a play function the device skips) exits
-1, and so does `run-tests` when no story matches.
+project's Storybook stands out. A call exits 1 when the story errored, is missing or timed out, or when the
+request was wrong (an unknown device, bad arguments), and `run-tests` also when no story matches. `warnings`,
+such as a play function the device skips, are printed but don't fail the call.
 
 ## MCP
 
