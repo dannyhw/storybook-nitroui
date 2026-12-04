@@ -39,6 +39,9 @@ const FREE_CONTROLS = new Set(['text', 'number', 'range', 'color', 'date', 'obje
 /** Core's built-in boolean globals (the outline and measure tools). */
 const BOOLEAN_GLOBALS = new Set(['outline', 'measureEnabled'])
 
+/** Own properties only: an arg named `toString` is not on every object. */
+const has = (object: object, key: string) => Object.prototype.hasOwnProperty.call(object, key)
+const own = <T>(object: Record<string, T>, key: string): T | undefined => (has(object, key) ? object[key] : undefined)
 const quote = (value: unknown) => (typeof value === 'string' ? `'${value}'` : JSON.stringify(value))
 const article = (type: string) => (/^[aeiou]/.test(type) ? `an ${type}` : `a ${type}`)
 
@@ -117,8 +120,8 @@ export function checkArgs(args: Args, { known, docgen, initialArgs }: ArgsContex
   const accepted: Args = {}
   const rejected: string[] = []
   for (const [name, value] of Object.entries(args)) {
-    const argType = known[name]
-    if (argType === undefined && !(name in initialArgs)) {
+    const argType = own(known, name)
+    if (argType === undefined && !has(initialArgs, name)) {
       const takes = Object.keys(known).filter((key) => !isAction(known[key]))
       rejected.push(`Ignored unknown arg "${name}"; ${storyId} takes ${takes.length === 0 ? 'no args' : names(takes)}. nitroui-get-state lists their types.`)
       continue
@@ -135,7 +138,7 @@ export function checkArgs(args: Args, { known, docgen, initialArgs }: ArgsContex
     const control = controlOf(argType)
     // Options limit only a select-like control: with `control: 'text'` the panel takes any text, even
     // where `inferControls` copied a docgen enum into `options`.
-    const options = control !== undefined && FREE_CONTROLS.has(control) ? undefined : optionsOf(argType) ?? optionsOf(docgen[name])
+    const options = control !== undefined && FREE_CONTROLS.has(control) ? undefined : optionsOf(argType) ?? optionsOf(own(docgen, name))
     // Core accepts any value for options that aren't primitives (it logs an error instead).
     if (options !== undefined && !options.some((option) => option !== null && typeof option === 'object')) {
       const outside = outsideOptions(value, options)
@@ -146,7 +149,7 @@ export function checkArgs(args: Args, { known, docgen, initialArgs }: ArgsContex
     }
     if (argType?.mapping === undefined) {
       // The story's own type only where it can't have been inferred from an initial value.
-      const failed = mismatch(value, typeOf(name in initialArgs ? docgen[name] : argType ?? docgen[name]), name)
+      const failed = mismatch(value, typeOf(has(initialArgs, name) ? own(docgen, name) : argType ?? own(docgen, name)), name)
       if (failed !== undefined) {
         rejected.push(`Ignored ${failed}`)
         continue
@@ -229,7 +232,9 @@ export function checkGlobals(globals: Record<string, unknown>, allowed: Set<stri
       continue
     }
     const options = globalOptions(name, globalTypes)
-    const outside = options === undefined ? undefined : outsideOptions(value, options)
+    // The environment and boolean globals take one value; only args take arrays of options.
+    const scalar = has(environmentOptions, name) || BOOLEAN_GLOBALS.has(name)
+    const outside = options === undefined ? undefined : scalar && Array.isArray(value) ? value : outsideOptions(value, options)
     if (options !== undefined && outside !== undefined) {
       rejected.push(`Ignored ${name}: ${quote(outside)} is not one of ${options.map(quote).join(', ')}; null resets it.`)
       continue
