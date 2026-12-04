@@ -1,13 +1,13 @@
 import { PreviewWithSelection } from 'storybook/internal/preview-api'
-import type { ModuleImportFn, ProjectAnnotations, StoryIndex } from 'storybook/internal/types'
-import { withoutDevErrors } from '../renderer/storyErrors.ts'
+import type { ModuleImportFn, ProjectAnnotations, StoryId, StoryIndex } from 'storybook/internal/types'
+import { reportStoryError } from '../renderer/storyErrors.ts'
 import type { NitroRenderer } from '../renderer/types.ts'
 import { MemorySelectionStore } from './MemorySelectionStore.ts'
 import type { NitroView } from './NitroView.ts'
 
 type RenderArg = Parameters<PreviewWithSelection<NitroRenderer>['renderSelection']>[0]
 type TeardownRender = PreviewWithSelection<NitroRenderer>['teardownRender']
-type Base = PreviewWithSelection<NitroRenderer>
+type StorySpecifier = Parameters<PreviewWithSelection<NitroRenderer>['renderStoryLoadingException']>[0]
 
 /**
  * Core's `PreviewWithSelection`, with no DOM: an in-memory selection, a `NitroView`, and the story
@@ -44,17 +44,13 @@ export function createPreview(options: {
     }
 
     // The canvas shows story errors, as on web, so core's logs of them stay out of NitroUI's dev
-    // error pill (see `storyErrors.ts`).
-    renderException(...args: Parameters<Base['renderException']>) {
-      withoutDevErrors(() => super.renderException(...args))
+    // error pill (see `storyErrors.ts`). `renderError` logs only its "Error rendering story" line.
+    renderException(storyId: StoryId, error: Error) {
+      reportStoryError(error, () => super.renderException(storyId, error))
     }
 
-    renderError(...args: Parameters<Base['renderError']>) {
-      withoutDevErrors(() => super.renderError(...args))
-    }
-
-    renderStoryLoadingException(...args: Parameters<Base['renderStoryLoadingException']>) {
-      withoutDevErrors(() => super.renderStoryLoadingException(...args))
+    renderStoryLoadingException(storySpecifier: StorySpecifier, error: Error) {
+      reportStoryError(error, () => super.renderStoryLoadingException(storySpecifier, error))
     }
 
     // Core reloads the page when a render won't tear down. There is no page; the abort is enough.

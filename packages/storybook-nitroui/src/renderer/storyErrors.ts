@@ -6,27 +6,41 @@
  * the pill would repeat what the canvas already shows, sit over the chrome, and stay after the story
  * is left. The device console sends these logs to the native log only (see `shims.ts`), the way web
  * Storybook leaves them in the browser console. Other console errors still reach the pill.
+ *
+ * Only the logs themselves are matched: a log that includes an error a story just threw (marked from
+ * the error boundary or core's error paths until core has reported it), and core's own
+ * "Error rendering story" line.
  */
 
-const storyErrors = new WeakSet<object>()
-let quiet = 0
+// Thrown values, objects or not (`throw 'oops'`), between the throw and core's report of it.
+const pending = new Set<unknown>()
+const corePrefix = 'Error rendering story '
 
-/** Marks an error a story threw, so logs that include it stay out of the dev error pill. */
+/** Marks a value a story threw, so logs that include it stay out of the dev error pill. */
 export function markStoryError(error: unknown) {
-  if (typeof error === 'object' && error !== null) storyErrors.add(error)
+  pending.add(error)
 }
 
-/** Runs `fn` (synchronous) with its console errors kept out of the dev error pill. */
-export function withoutDevErrors<T>(fn: () => T): T {
-  quiet++
+/**
+ * Runs core's synchronous report of a story error (`renderException` and friends) with `error`
+ * marked, then drops the mark, so the same value logged later reaches the pill again.
+ */
+export function reportStoryError(error: unknown, report: () => void) {
+  pending.add(error)
   try {
-    return fn()
+    report()
   } finally {
-    quiet--
+    pending.delete(error)
   }
 }
 
-/** Whether a `console.error` call reports a story render error. */
+/** Drops marks left by a render that threw but never committed (replaced by a newer one). */
+export function clearStoryErrors() {
+  pending.clear()
+}
+
+/** Whether a `console.error` call logs a story render error. */
 export function isStoryErrorLog(args: readonly unknown[]) {
-  return quiet > 0 || args.some((arg) => typeof arg === 'object' && arg !== null && storyErrors.has(arg))
+  if (typeof args[0] === 'string' && args[0].startsWith(corePrefix)) return true
+  return pending.size > 0 && args.some((arg) => pending.has(arg))
 }

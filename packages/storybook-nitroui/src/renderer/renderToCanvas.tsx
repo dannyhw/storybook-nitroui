@@ -1,6 +1,6 @@
 import { Component, type FC, type ReactNode } from 'react'
 import type { RenderContext } from 'storybook/internal/types'
-import { markStoryError } from './storyErrors.ts'
+import { clearStoryErrors, markStoryError } from './storyErrors.ts'
 import type { NitroRenderer, StoryContext } from './types.ts'
 
 // Adapted from @storybook/react 11.0.1 `renderToCanvas.tsx`. react-dom's root is replaced by
@@ -37,6 +37,8 @@ export async function renderToCanvas(
   canvasElement: NitroRenderer['canvasElement'],
 ) {
   const Story = unboundStoryFn as FC<StoryContext>
+  // A render this one replaces may have thrown without reaching core's report; drop its mark.
+  clearStoryErrors()
   // A fresh key replaces the story subtree in one commit, so component state resets on remount
   // but not when args or globals change.
   // Unlike @storybook/react, a story that threw also gets a fresh boundary on its next render: on
