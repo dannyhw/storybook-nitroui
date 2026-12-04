@@ -1,0 +1,36 @@
+diff --git a/packages/storybook-nitroui/src/device/runtime.ts b/packages/storybook-nitroui/src/device/runtime.ts
+index 65551cf..3303d2b 100644
+--- a/packages/storybook-nitroui/src/device/runtime.ts
++++ b/packages/storybook-nitroui/src/device/runtime.ts
+@@ -1,6 +1,7 @@
+ import './shims.ts'
+ import { Channel } from 'storybook/internal/channels'
+-import { STORY_RENDERED } from 'storybook/internal/core-events'
++import { CURRENT_STORY_WAS_SET, STORY_ERRORED, STORY_RENDERED, STORY_THREW_EXCEPTION } from 'storybook/internal/core-events'
++import { DevErrors } from 'nitro-ui-dev'
+ import { addons, composeConfigs } from 'storybook/internal/preview-api'
+ import type { Args, Globals, ModuleExports, ProjectAnnotations, StoryId, StoryIndex, StrictArgTypes } from 'storybook/internal/types'
+ import { docgenArgTypes } from 'virtual:storybook-nitroui/argtypes'
+@@ -115,6 +116,22 @@ function createRuntime(): StorybookRuntime {
+     }
+   }
+ 
++  // A story's render errors also land in NitroUI's dev error pill, which would otherwise stay over
++  // the chrome on every later story. Like web, an error goes away with the story that threw it.
++  // TODO: NitroUI has no API to place the dev error pill clear of the bottom bar.
++  let erroredStoryId: StoryId | undefined
++  let currentStoryId: StoryId | undefined
++  const markErrored = () => { erroredStoryId = currentStoryId }
++  channel.on(STORY_THREW_EXCEPTION, markErrored)
++  channel.on(STORY_ERRORED, markErrored)
++  channel.on(CURRENT_STORY_WAS_SET, ({ storyId }: { storyId: StoryId }) => {
++    currentStoryId = storyId
++    if (erroredStoryId !== undefined && erroredStoryId !== storyId) {
++      erroredStoryId = undefined
++      DevErrors.hide()
++    }
++  })
++
+   const runtime = { channel, preview, manager, view, loadedStoryFiles, initialStoryId }
+   // Connects to the relay of `storybook dev`; idle until the web manager, MCP or a test run attaches.
+   startRemote(runtime, config.remote)
