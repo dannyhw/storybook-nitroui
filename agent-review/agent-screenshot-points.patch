@@ -1,0 +1,72 @@
+diff --git a/packages/storybook-nitroui/src/mcp/toolset.ts b/packages/storybook-nitroui/src/mcp/toolset.ts
+index fefb4e3..adcc2d3 100644
+--- a/packages/storybook-nitroui/src/mcp/toolset.ts
++++ b/packages/storybook-nitroui/src/mcp/toolset.ts
+@@ -11,6 +11,8 @@ import type { StoryIndex } from 'storybook/internal/types'
+ import { deviceActions, deviceState, renderOnDevice, screenshot, selectStories } from '../server/device-tools.ts'
+ import { getRelay } from '../server/relay.ts'
+ import { runDeviceTests } from '../test-runner/run.ts'
++import { PNG } from 'pngjs'
++import { downscale } from '../server/screenshot.ts'
+ import { deviceTitle, type RenderResult } from '../remote/protocol.ts'
+ 
+ export type ToolsetEnvironment = {
+@@ -130,15 +132,18 @@ export function createNitroToolset(env: ToolsetEnvironment) {
+           args: v.optional(record),
+           globals: v.optional(record),
+           scope: v.optional(v.picklist(['canvas', 'screen'])),
++          resolution: v.optional(v.pipe(v.picklist(['points', 'pixels']), v.description('The returned image in points (default; about a ninth of the pixels on a 3x iPhone) or in device pixels. The saved PNG is always in pixels.'))),
+           device,
+         }),
+         requiresDevServer: true,
+-        handler: async ({ storyId, args, globals, scope, device: selector }) => {
++        handler: async ({ storyId, args, globals, scope, resolution, device: selector }) => {
+           const { device: d, result, png } = await screenshot(selector, { scope, render: { storyId, args, globals }, getIndex: env.getIndex })
+           const path = await savePng(env.screenshotDirectory, `${result.storyId}-${d.platform}-${scope ?? 'canvas'}`, png)
++          const scale = result.window === undefined ? 1 : Math.round(PNG.sync.read(png).width / (scope === 'screen' ? result.window.width : result.frame?.width ?? result.window.width))
++          const image = resolution === 'pixels' ? png : downscale(png, scale)
+           return {
+             ok: result.status === 'rendered',
+-            data: { device: d.key, result, path, image: { mimeType: 'image/png', data: png.toString('base64') } },
++            data: { device: d.key, result, path, image: { mimeType: 'image/png', data: image.toString('base64') } },
+             markdown: `${describeRender(result, deviceTitle(d))}\n\nScreenshot saved to ${path}`,
+           }
+         },
+diff --git a/packages/storybook-nitroui/src/server/screenshot.ts b/packages/storybook-nitroui/src/server/screenshot.ts
+index 645305e..55c3d26 100644
+--- a/packages/storybook-nitroui/src/server/screenshot.ts
++++ b/packages/storybook-nitroui/src/server/screenshot.ts
+@@ -50,6 +50,33 @@ export function cropToFrame(png: Buffer, frame: Frame, window: { width: number;
+   return PNG.sync.write(out)
+ }
+ 
++/**
++ * A PNG reduced by a whole `factor` (3 turns an iPhone's pixels into points), averaging each block.
++ * An agent reads an image by its pixel count, and a screenshot at the screen's scale costs it about
++ * `factor²` times more than one in points without showing it more of the layout.
++ */
++export function downscale(png: Buffer, factor: number): Buffer {
++  if (factor <= 1) return png
++  const image = PNG.sync.read(png)
++  const width = Math.max(1, Math.floor(image.width / factor))
++  const height = Math.max(1, Math.floor(image.height / factor))
++  const out = new PNG({ width, height })
++  for (let y = 0; y < height; y++) {
++    for (let x = 0; x < width; x++) {
++      const sum = [0, 0, 0, 0]
++      for (let dy = 0; dy < factor; dy++) {
++        for (let dx = 0; dx < factor; dx++) {
++          const i = ((y * factor + dy) * image.width + (x * factor + dx)) * 4
++          for (let c = 0; c < 4; c++) sum[c]! += image.data[i + c]!
++        }
++      }
++      const o = (y * width + x) * 4
++      for (let c = 0; c < 4; c++) out.data[o + c] = Math.round(sum[c]! / (factor * factor))
++    }
++  }
++  return PNG.sync.write(out)
++}
++
+ export type ImageDiff = { mismatchedPixels: number; ratio: number; diff?: Buffer; sizeChanged: boolean }
+ 
+ /** Compares two PNGs; anti-aliasing is ignored and `threshold` is pixelmatch's colour threshold. */

@@ -1,0 +1,214 @@
+diff --git a/packages/storybook-nitroui/src/cli.ts b/packages/storybook-nitroui/src/cli.ts
+index 78bba5f..2c8db61 100755
+--- a/packages/storybook-nitroui/src/cli.ts
++++ b/packages/storybook-nitroui/src/cli.ts
+@@ -27,6 +27,15 @@ Commands
+   test                Render stories on a device as tests (nitro-storybook test --help)
+   serve [dir]         Serve a \`storybook build\` output to devices (--port, default 8083)
+ 
++Drive the device through this project's running Storybook (--json for JSON, --device to pick one)
++  story <id>          Show a story: an id, Title/Name or a unique part of an id
++                      [--args <json>] [--globals <json>] [--reset]
++  args <json>         Change the shown story's args (--reset restores the initial args first)
++  globals <json>      Change globals, e.g. '{"colorScheme":"dark"}'
++  state               The story, its args and argTypes, and the globals with their values
++  screenshot [file]   Save a PNG of the story canvas (--scope screen for the whole screen)
++  actions             Logged actions such as onPress (--since <seq>)
++
+ Options for ios and android (all optional)
+   --device <selector>   Device name, UDID, adb serial or AVD, or simulator|phone|emulator.
+                         Default: the device used last, a running simulator/emulator, a USB phone,
+@@ -99,6 +108,11 @@ async function main(): Promise<number> {
+       json: { type: 'boolean', default: false },
+       verbose: { type: 'boolean', short: 'v', default: false },
+       'skip-install': { type: 'boolean', default: false },
++      args: { type: 'string' },
++      globals: { type: 'string' },
++      reset: { type: 'boolean', default: false },
++      scope: { type: 'string' },
++      since: { type: 'string' },
+       help: { type: 'boolean', short: 'h', default: false },
+     },
+   })
+@@ -155,6 +169,15 @@ async function main(): Promise<number> {
+         const { initCommand } = await import('./launch/init.ts')
+         return await initCommand(root, configDir, { skipInstall: values['skip-install'], verbose: values.verbose }, out)
+       }
++      case 'story':
++      case 'args':
++      case 'globals':
++      case 'state':
++      case 'screenshot':
++      case 'actions': {
++        const { controlCommand } = await import('./launch/control.ts')
++        return await controlCommand(command, root, { positionals, device: values.device, args: values.args, globals: values.globals, reset: values.reset, scope: values.scope, since: number('since', values.since) }, out)
++      }
+       case 'serve': {
+         const { serveCommand } = await import('./launch/serve.ts')
+         serveCommand(positionals[0] ?? 'storybook-static', number('port', values.port) ?? 8083)
+diff --git a/packages/storybook-nitroui/src/launch/control.ts b/packages/storybook-nitroui/src/launch/control.ts
+new file mode 100644
+index 0000000..6011f65
+--- /dev/null
++++ b/packages/storybook-nitroui/src/launch/control.ts
+@@ -0,0 +1,105 @@
++/**
++ * `nitro-storybook story|args|globals|state|screenshot|actions`: drive the device through this
++ * project's running Storybook, found from its state files like `status` finds it. One command per
++ * change, no MCP session, and never another project's Storybook on a guessed port.
++ */
++import { mkdirSync, writeFileSync } from 'node:fs'
++import { join, relative } from 'node:path'
++import { API_PATH } from '../remote/protocol.ts'
++import type { DeviceState, RenderResult } from '../remote/protocol.ts'
++import { CommandError } from './exec.ts'
++import { storybookUrl } from './net.ts'
++import type { Output } from './run.ts'
++import { runningServers } from './state.ts'
++
++export const CONTROL_COMMANDS = ['story', 'args', 'globals', 'state', 'screenshot', 'actions'] as const
++export type ControlCommand = (typeof CONTROL_COMMANDS)[number]
++
++export type ControlOptions = {
++  positionals: string[]
++  device?: string
++  args?: string
++  globals?: string
++  reset: boolean
++  scope?: string
++  since?: number
++}
++
++function parseObject(flag: string, text: string | undefined): Record<string, unknown> | undefined {
++  if (text === undefined) return undefined
++  try {
++    const value = JSON.parse(text) as unknown
++    if (value !== null && typeof value === 'object' && !Array.isArray(value)) return value as Record<string, unknown>
++  } catch {
++    // Reported below.
++  }
++  throw new CommandError(`${flag} must be a JSON object, not ${text}`, `For example: ${flag} '{"label":"Save"}'`)
++}
++
++function server(root: string) {
++  const [running] = runningServers(root)
++  if (running === undefined) throw new CommandError('No Storybook running for this project', 'Start it: nitro-storybook ios --detach --json')
++  return storybookUrl(running.storybookPort)
++}
++
++async function call(url: string, init?: RequestInit) {
++  const response = await fetch(url, init)
++  if (response.headers.get('content-type')?.includes('image/png')) return response
++  const body = await response.json() as { error?: string }
++  if (!response.ok) throw new CommandError(body.error ?? `Storybook answered ${response.status}`)
++  return body
++}
++
++function describe(result: RenderResult) {
++  return [
++    `${result.storyId}: ${result.status} in ${result.durationMs} ms`,
++    ...result.errors.map((error) => `  ✗ ${error.message}`),
++    ...(result.warnings ?? []).map((warning) => `  ⚠ ${warning}`),
++  ].join('\n')
++}
++
++export async function controlCommand(command: ControlCommand, root: string, options: ControlOptions, out: Output): Promise<number> {
++  const api = `${server(root)}${API_PATH}`
++  const device = options.device
++  const render = async (params: Record<string, unknown>) => {
++    const { result } = await call(`${api}/render`, { method: 'POST', body: JSON.stringify({ ...params, device }) }) as { result: RenderResult }
++    if (out.json) out.event('render', { result })
++    else console.log(describe(result))
++    return result.status === 'rendered' && result.warnings === undefined ? 0 : 1
++  }
++
++  switch (command) {
++    case 'story': {
++      const storyId = options.positionals[0]
++      if (storyId === undefined) throw new CommandError('Which story?', 'nitro-storybook story <id, Title/Name or part of an id> [--args <json>] [--globals <json>] [--reset]')
++      return await render({ storyId, args: parseObject('--args', options.args), globals: parseObject('--globals', options.globals), resetArgs: options.reset })
++    }
++    case 'args':
++      return await render({ args: parseObject('args', options.positionals[0] ?? options.args), resetArgs: options.reset })
++    case 'globals':
++      return await render({ globals: parseObject('globals', options.positionals[0] ?? options.globals) })
++    case 'state': {
++      const { state } = await call(`${api}/state${device === undefined ? '' : `?device=${encodeURIComponent(device)}`}`) as { state: DeviceState }
++      if (out.json) out.event('state', { state })
++      else console.log(JSON.stringify({ storyId: state.storyId, args: state.args, argTypes: state.argTypes, globals: state.globals, globalTypes: state.globalTypes, lastRender: state.lastRender?.status }))
++      return 0
++    }
++    case 'screenshot': {
++      const query = new URLSearchParams({ ...(options.scope === undefined ? {} : { scope: options.scope }), ...(device === undefined ? {} : { device }) })
++      const response = await call(`${api}/screenshot?${query}`) as Response
++      const file = options.positionals[0] ?? join(root, '.nitro', 'storybook', 'screenshots', `screenshot-${Date.now()}.png`)
++      mkdirSync(join(file, '..'), { recursive: true })
++      writeFileSync(file, Buffer.from(await response.arrayBuffer()))
++      if (out.json) out.event('screenshot', { path: file })
++      else console.log(relative(process.cwd(), file))
++      return 0
++    }
++    case 'actions': {
++      const query = new URLSearchParams({ since: String(options.since ?? 0), ...(device === undefined ? {} : { device }) })
++      const { actions, last } = await call(`${api}/actions?${query}`) as { actions: { seq: number; name: string; storyId?: string; args: unknown[] }[]; last: number }
++      if (out.json) out.event('actions', { actions, last })
++      else console.log(actions.length === 0 ? `No actions since ${options.since ?? 0}.` : actions.map((a) => `#${a.seq} ${a.name} on ${a.storyId ?? '?'}: ${JSON.stringify(a.args)}`).join('\n'))
++      return 0
++    }
++  }
++}
+diff --git a/packages/storybook-nitroui/src/launch/run.ts b/packages/storybook-nitroui/src/launch/run.ts
+index a74fe11..2acc06e 100644
+--- a/packages/storybook-nitroui/src/launch/run.ts
++++ b/packages/storybook-nitroui/src/launch/run.ts
+@@ -331,7 +331,7 @@ export async function statusCommand(root: string, out: Output) {
+   }
+   if (servers.length === 0) console.log('No Storybook running for this project.')
+   for (const server of servers) {
+-    console.log(`${server.url}  pid ${server.pid}  device server :${server.devServerPort}  devices: ${server.devices.join(', ') || 'none'}`)
++    console.log(`${server.url}  pid ${server.pid}  device server :${server.devServerPort}  devices: ${server.devices.join(', ') || 'none'}  MCP: ${server.url}${MCP_PATH}`)
+   }
+   return 0
+ }
+diff --git a/packages/storybook-nitroui/src/server/remote.ts b/packages/storybook-nitroui/src/server/remote.ts
+index 01a330d..dba229f 100644
+--- a/packages/storybook-nitroui/src/server/remote.ts
++++ b/packages/storybook-nitroui/src/server/remote.ts
+@@ -15,7 +15,7 @@ import { createMcpHandler } from '../mcp/server.ts'
+ import { createNitroToolset } from '../mcp/toolset.ts'
+ import { API_PATH, MCP_PATH } from '../remote/protocol.ts'
+ import { registerTestProvider, runDeviceTests, type TestRunOptions } from '../test-runner/run.ts'
+-import { deviceActions, renderOnDevice, RequestError, screenshot } from './device-tools.ts'
++import { deviceActions, deviceState, renderOnDevice, RequestError, screenshot } from './device-tools.ts'
+ import { proxyIframeHtml } from './proxy-iframe.ts'
+ import { storybookUrl } from '../launch/net.ts'
+ import { getRelay } from './relay.ts'
+@@ -118,8 +118,27 @@ export async function startRemote({ router, server, options, getIndex, devServer
+     const device = await relay.waitForDevice(params.get('device') ?? undefined, Number(params.get('timeout') ?? 120_000))
+     json(response, 200, { device })
+   })))
++  router.get(`${API_PATH}/state`, guard(route(async (request, response) => {
++    json(response, 200, await deviceState(query(request).get('device') ?? undefined))
++  })))
++  // What each route takes, served at the API root and named in errors, so a caller can fix its request.
++  const routes = {
++    'GET /info': 'version, project root, ports and devices',
++    'GET /devices': 'connected devices',
++    'GET /state?device=': 'the shown story, its args and argTypes, the globals and their values',
++    'POST /render': '{ storyId?, args?, globals?, resetArgs?, remount?, timeoutMs?, device? }: select a story (an id, Title/Name or a unique part of an id) and change it; waits for the native render',
++    'GET /screenshot?storyId=&scope=canvas|screen&device=': 'PNG of the story canvas or screen',
++    'GET /actions?since=&device=': 'logged actions',
++    'GET /wait-for-device?device=&timeout=': 'waits until a device connects',
++    'POST /test': 'runs stories as tests (NDJSON)',
++  }
++  router.get(API_PATH, guard((_request, response) => json(response, 200, { routes, mcp: `${storybookUrl(port)}${MCP_PATH}` })))
++  const renderFields = new Set(['storyId', 'args', 'globals', 'resetArgs', 'remount', 'timeoutMs', 'device'])
+   router.post(`${API_PATH}/render`, guard(route(async (request, response) => {
+-    const { device, ...params } = await readJson(request)
++    const body = await readJson(request)
++    const unknown = Object.keys(body).filter((key) => !renderFields.has(key))
++    if (unknown.length > 0) throw new RequestError(`Unknown field${unknown.length === 1 ? '' : 's'} ${unknown.map((key) => `"${key}"`).join(', ')}; POST /render takes ${[...renderFields].join(', ')}`)
++    const { device, ...params } = body
+     json(response, 200, await renderOnDevice(device as string | undefined, params, getIndex))
+   })))
+   router.get(`${API_PATH}/screenshot`, guard(route(async (request, response) => {

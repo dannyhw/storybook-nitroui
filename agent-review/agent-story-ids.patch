@@ -1,0 +1,257 @@
+diff --git a/packages/storybook-nitroui/src/launch/run.ts b/packages/storybook-nitroui/src/launch/run.ts
+index e103952..0f15d0b 100644
+--- a/packages/storybook-nitroui/src/launch/run.ts
++++ b/packages/storybook-nitroui/src/launch/run.ts
+@@ -14,6 +14,8 @@ import { API_PATH, MCP_PATH } from '../remote/protocol.ts'
+ import { launchApp, portsReversed, prepareApp, reversePorts } from './app.ts'
+ import { bootEmulator, bootSimulator, chooseDevice, deviceKey, listDevices, needsNetwork, type Device, type Platform } from './devices.ts'
+ import { CommandError, sleep, which } from './exec.ts'
++import { RequestError, resolveStoryId } from '../server/requests.ts'
++import type { StoryIndex } from 'storybook/internal/types'
+ import { deviceHost, freePort, isLoopback, storybookUrl } from './net.ts'
+ import { isAlive, readMemory, runningServers, stateDirectory, writeMemory, type ServerState } from './state.ts'
+ 
+@@ -165,21 +167,16 @@ function describe(device: Device) {
+ 
+ type Server = { url: string; info: Info; child?: ChildProcess; reused: boolean }
+ 
+-/** The story id for `--story`: exact, or the one id that ends with or contains it. */
++/** The story id for `--story`, resolved as the MCP tools and the HTTP API resolve it. */
+ async function resolveStory(url: string, wanted: string) {
+   const response = await fetch(`${url}/index.json`)
+   if (!response.ok) throw new CommandError(`Storybook answered ${response.status} for its story index`)
+-  const ids = Object.entries(((await response.json()) as { entries: Record<string, { type: string }> }).entries)
+-    .filter(([, entry]) => entry.type === 'story').map(([id]) => id)
+-  if (ids.includes(wanted)) return wanted
+-  const needle = wanted.toLowerCase()
+-  const suffix = ids.filter((id) => id.endsWith(`-${needle}`) || id.endsWith(needle))
+-  const matches = suffix.length > 0 ? suffix : ids.filter((id) => id.includes(needle))
+-  if (matches.length === 1) return matches[0]!
+-  throw new CommandError(
+-    matches.length === 0 ? `No story "${wanted}"` : `"${wanted}" matches ${matches.length} stories`,
+-    `${matches.length === 0 ? 'Story ids look like' : 'Pick one'}: ${(matches.length === 0 ? ids : matches).slice(0, 8).join(', ')}${(matches.length === 0 ? ids : matches).length > 8 ? ', ...' : ''}`,
+-  )
++  try {
++    return resolveStoryId(await response.json() as StoryIndex, wanted)
++  } catch (error) {
++    if (error instanceof RequestError) throw new CommandError(error.message)
++    throw error
++  }
+ }
+ 
+ async function connectedDevices(api: (path: string) => string): Promise<{ id: string; key: string }[]> {
+diff --git a/packages/storybook-nitroui/src/mcp/toolset.ts b/packages/storybook-nitroui/src/mcp/toolset.ts
+index 12c9d69..a75e08b 100644
+--- a/packages/storybook-nitroui/src/mcp/toolset.ts
++++ b/packages/storybook-nitroui/src/mcp/toolset.ts
+@@ -77,7 +77,7 @@ export function createNitroToolset(env: ToolsetEnvironment) {
+       },
+       selectStory: {
+         title: 'Render a story on the device',
+-        description: 'Selects a story on the device, optionally with args and globals, and waits until it has rendered natively. Returns render errors and timing.',
++        description: 'Selects a story on the device (an id, a `Title/Name` path or a unique part of an id), optionally with args and globals, and waits until it has rendered natively. Returns render errors and timing.',
+         input: v.strictObject({
+           storyId: v.string(),
+           args: v.optional(record),
+@@ -87,7 +87,7 @@ export function createNitroToolset(env: ToolsetEnvironment) {
+         }),
+         requiresDevServer: true,
+         handler: async ({ storyId, args, resetArgs, globals, device: selector }) => {
+-          const { device: d, result } = await renderOnDevice(selector, { storyId, args, resetArgs, globals })
++          const { device: d, result } = await renderOnDevice(selector, { storyId, args, resetArgs, globals }, env.getIndex)
+           return { ok: result.status === 'rendered', data: { device: d.key, result }, markdown: describeRender(result, deviceTitle(d)) }
+         },
+       },
+@@ -97,7 +97,7 @@ export function createNitroToolset(env: ToolsetEnvironment) {
+         input: v.strictObject({ args: v.optional(record), storyId: v.optional(v.string()), reset: v.optional(v.boolean()), device }),
+         requiresDevServer: true,
+         handler: async ({ args, storyId, reset, device: selector }) => {
+-          const { device: d, result } = await renderOnDevice(selector, { storyId, args, resetArgs: reset })
++          const { device: d, result } = await renderOnDevice(selector, { storyId, args, resetArgs: reset }, env.getIndex)
+           return { ok: result.status === 'rendered', data: { device: d.key, result }, markdown: describeRender(result, deviceTitle(d)) }
+         },
+       },
+@@ -133,7 +133,7 @@ export function createNitroToolset(env: ToolsetEnvironment) {
+         }),
+         requiresDevServer: true,
+         handler: async ({ storyId, args, globals, scope, device: selector }) => {
+-          const { device: d, result, png } = await screenshot(selector, { scope, render: { storyId, args, globals } })
++          const { device: d, result, png } = await screenshot(selector, { scope, render: { storyId, args, globals }, getIndex: env.getIndex })
+           const path = await savePng(env.screenshotDirectory, `${result.storyId}-${d.platform}-${scope ?? 'canvas'}`, png)
+           return {
+             ok: result.status === 'rendered',
+diff --git a/packages/storybook-nitroui/src/remote/device.ts b/packages/storybook-nitroui/src/remote/device.ts
+index 9377892..cf47b38 100644
+--- a/packages/storybook-nitroui/src/remote/device.ts
++++ b/packages/storybook-nitroui/src/remote/device.ts
+@@ -69,6 +69,7 @@ type PreviewInternals = {
+   }
+   currentRender?: { id?: string; story?: { id: string } }
+   currentSelection?: { storyId: string }
++  selectionStore: { selection?: { storyId: string } }
+ }
+ 
+ /**
+@@ -356,8 +357,14 @@ export class DeviceRemote {
+     return this.runtime.preview as unknown as PreviewInternals
+   }
+ 
++  /**
++   * The selected story. Core leaves `currentSelection` on the previous story when the selected one is
++   * missing, so read the selection store: otherwise selecting the previous story again looks like a
++   * no-op and reports it rendered while the canvas still shows the missing-story error.
++   */
+   private currentStoryId() {
+-    return this.preview().currentSelection?.storyId ?? this.runtime.manager.get().storyId
++    const preview = this.preview()
++    return preview.selectionStore.selection?.storyId ?? preview.currentSelection?.storyId ?? this.runtime.manager.get().storyId
+   }
+ 
+   // ---- socket ----
+diff --git a/packages/storybook-nitroui/src/server/device-tools.ts b/packages/storybook-nitroui/src/server/device-tools.ts
+index 95270ad..c599db3 100644
+--- a/packages/storybook-nitroui/src/server/device-tools.ts
++++ b/packages/storybook-nitroui/src/server/device-tools.ts
+@@ -3,12 +3,22 @@ import type { IndexEntry, StoryIndex } from 'storybook/internal/types'
+ import type { DeviceSummary, RenderParams, RenderResult } from '../remote/protocol.ts'
+ import { getRelay } from './relay.ts'
+ import { captureScreen, cropToFrame } from './screenshot.ts'
++import { resolveStoryId } from './requests.ts'
++
++export { RequestError, resolveStoryId } from './requests.ts'
+ 
+ export type DeviceSelector = string | undefined
+ 
+-export async function renderOnDevice(selector: DeviceSelector, params: RenderParams): Promise<{ device: DeviceSummary; result: RenderResult }> {
++/** `params` with its story id resolved against the index, so a typo never reaches the device. */
++async function resolved(params: RenderParams, getIndex?: () => Promise<StoryIndex>): Promise<RenderParams> {
++  if (params.storyId === undefined || getIndex === undefined) return params
++  return { ...params, storyId: resolveStoryId(await getIndex(), params.storyId) }
++}
++
++export async function renderOnDevice(selector: DeviceSelector, input: RenderParams, getIndex?: () => Promise<StoryIndex>): Promise<{ device: DeviceSummary; result: RenderResult }> {
+   const relay = getRelay()
+   const device = relay.findDevice(selector)
++  const params = await resolved(input, getIndex)
+   const result = await relay.rpc(device.id, 'render', params, (params.timeoutMs ?? 15_000) + 5_000)
+   return { device, result }
+ }
+@@ -29,11 +39,12 @@ export async function deviceActions(selector: DeviceSelector, since?: number, cl
+  * A PNG of the story canvas (or the whole screen) after the story has rendered natively. Renders
+  * `storyId` first when given.
+  */
+-export async function screenshot(selector: DeviceSelector, options: { scope?: 'canvas' | 'screen'; render?: RenderParams } = {}) {
++export async function screenshot(selector: DeviceSelector, options: { scope?: 'canvas' | 'screen'; render?: RenderParams; getIndex?: () => Promise<StoryIndex> } = {}) {
+   const relay = getRelay()
+   const device = relay.findDevice(selector)
+-  const result = options.render !== undefined
+-    ? await relay.rpc(device.id, 'render', options.render, (options.render.timeoutMs ?? 15_000) + 5_000)
++  const render = options.render === undefined ? undefined : await resolved(options.render, options.getIndex)
++  const result = render !== undefined
++    ? await relay.rpc(device.id, 'render', render, (render.timeoutMs ?? 15_000) + 5_000)
+     : await relay.rpc(device.id, 'render', {})
+   const screen = await captureScreen(device)
+   if (options.scope === 'screen') return { device, result, png: screen }
+diff --git a/packages/storybook-nitroui/src/server/remote.ts b/packages/storybook-nitroui/src/server/remote.ts
+index 6abeeb2..01a330d 100644
+--- a/packages/storybook-nitroui/src/server/remote.ts
++++ b/packages/storybook-nitroui/src/server/remote.ts
+@@ -15,7 +15,7 @@ import { createMcpHandler } from '../mcp/server.ts'
+ import { createNitroToolset } from '../mcp/toolset.ts'
+ import { API_PATH, MCP_PATH } from '../remote/protocol.ts'
+ import { registerTestProvider, runDeviceTests, type TestRunOptions } from '../test-runner/run.ts'
+-import { deviceActions, renderOnDevice, screenshot } from './device-tools.ts'
++import { deviceActions, renderOnDevice, RequestError, screenshot } from './device-tools.ts'
+ import { proxyIframeHtml } from './proxy-iframe.ts'
+ import { storybookUrl } from '../launch/net.ts'
+ import { getRelay } from './relay.ts'
+@@ -35,7 +35,11 @@ function json(response: ServerResponse, status: number, body: unknown) {
+ 
+ async function readJson(request: IncomingMessage) {
+   const body = await buffer(request)
+-  return body.length === 0 ? {} : JSON.parse(body.toString()) as Record<string, unknown>
++  try {
++    return body.length === 0 ? {} : JSON.parse(body.toString()) as Record<string, unknown>
++  } catch (error) {
++    throw new RequestError(`The body is not JSON: ${error instanceof Error ? error.message : String(error)}`)
++  }
+ }
+ 
+ function query(request: Request) {
+@@ -45,7 +49,7 @@ function query(request: Request) {
+ function route(handler: (request: Request, response: ServerResponse) => Promise<void>): Handler {
+   return (request, response) => {
+     handler(request, response).catch((error: unknown) => {
+-      if (!response.headersSent) json(response, 500, { error: error instanceof Error ? error.message : String(error) })
++      if (!response.headersSent) json(response, error instanceof RequestError ? error.status : 500, { error: error instanceof Error ? error.message : String(error) })
+       else response.end()
+     })
+   }
+@@ -116,12 +120,12 @@ export async function startRemote({ router, server, options, getIndex, devServer
+   })))
+   router.post(`${API_PATH}/render`, guard(route(async (request, response) => {
+     const { device, ...params } = await readJson(request)
+-    json(response, 200, await renderOnDevice(device as string | undefined, params))
++    json(response, 200, await renderOnDevice(device as string | undefined, params, getIndex))
+   })))
+   router.get(`${API_PATH}/screenshot`, guard(route(async (request, response) => {
+     const params = query(request)
+     const storyId = params.get('storyId') ?? undefined
+-    const result = await screenshot(params.get('device') ?? undefined, { scope: params.get('scope') === 'screen' ? 'screen' : 'canvas', render: { storyId } })
++    const result = await screenshot(params.get('device') ?? undefined, { scope: params.get('scope') === 'screen' ? 'screen' : 'canvas', render: { storyId }, getIndex })
+     response.setHeader('Content-Type', 'image/png')
+     response.end(result.png)
+   })))
+diff --git a/packages/storybook-nitroui/src/server/requests.ts b/packages/storybook-nitroui/src/server/requests.ts
+new file mode 100644
+index 0000000..9348b46
+--- /dev/null
++++ b/packages/storybook-nitroui/src/server/requests.ts
+@@ -0,0 +1,47 @@
++/** Validation of agent and HTTP requests, shared with the `nitro-storybook` CLI. */
++import type { StoryIndex } from 'storybook/internal/types'
++
++/** A request the caller can fix: HTTP answers it with `status`, MCP with the message. */
++export class RequestError extends Error {
++  constructor(message: string, readonly status = 400) {
++    super(message)
++  }
++}
++
++/**
++ * The story id for `wanted`: an id, a `Title/Name` path, a component (its first story, as core's
++ * `api.selectStory`), or the one id that ends with or contains it (as `nitro-storybook --story`).
++ * Throws with the closest ids, before anything reaches the device.
++ */
++export function resolveStoryId(index: StoryIndex, wanted: string): string {
++  const stories = Object.values(index.entries).filter((entry) => entry.type === 'story')
++  if (stories.some((entry) => entry.id === wanted)) return wanted
++  const needle = wanted.trim().toLowerCase()
++  const path = needle.replace(/\s*\/\s*/g, '/')
++  const byPath = stories.find((entry) => `${entry.title}/${entry.name}`.toLowerCase() === path)
++  if (byPath !== undefined) return byPath.id
++  const component = stories.find((entry) => entry.title.toLowerCase() === path || entry.id.startsWith(`${needle}--`))
++  if (component !== undefined) return component.id
++  const ids = stories.map((entry) => entry.id)
++  const suffix = ids.filter((id) => id.endsWith(`-${needle}`) || id.endsWith(needle))
++  const matches = suffix.length > 0 ? suffix : ids.filter((id) => id.includes(needle))
++  if (matches.length === 1) return matches[0]!
++  const list = (candidates: string[]) => `${candidates.slice(0, 8).join(', ')}${candidates.length > 8 ? `, … (${candidates.length - 8} more; nitroui-list-stories lists them)` : ''}`
++  if (matches.length > 1) throw new RequestError(`"${wanted}" matches ${matches.length} stories: ${list(matches)}`)
++  const close = closestIds(ids, needle)
++  throw new RequestError(`No story "${wanted}". ${close.length > 0 ? `Did you mean ${list(close)}?` : `Story ids look like ${list(ids)}.`}`, 404)
++}
++
++/** Ids within a few edits of `wanted`, nearest first. */
++function closestIds(ids: string[], wanted: string) {
++  const distance = (a: string, b: string) => {
++    let row = Array.from({ length: b.length + 1 }, (_, i) => i)
++    for (let i = 1; i <= a.length; i++) {
++      const next = [i]
++      for (let j = 1; j <= b.length; j++) next[j] = Math.min(row[j]! + 1, next[j - 1]! + 1, row[j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1))
++      row = next
++    }
++    return row[b.length]!
++  }
++  return ids.map((id) => ({ id, d: distance(id, wanted) })).filter(({ d }) => d <= Math.max(3, Math.floor(wanted.length / 4))).sort((a, b) => a.d - b.d).map(({ id }) => id)
++}

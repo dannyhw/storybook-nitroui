@@ -1,0 +1,125 @@
+diff --git a/packages/storybook-nitroui/src/cli.ts b/packages/storybook-nitroui/src/cli.ts
+index 5dca864..78bba5f 100755
+--- a/packages/storybook-nitroui/src/cli.ts
++++ b/packages/storybook-nitroui/src/cli.ts
+@@ -106,7 +106,7 @@ async function main(): Promise<number> {
+     console.log(USAGE)
+     return 0
+   }
+-  const { output, run, devicesCommand, statusCommand, stopCommand, projectRoot } = await import('./launch/run.ts')
++  const { output, colored, run, devicesCommand, statusCommand, stopCommand, projectRoot } = await import('./launch/run.ts')
+   const out = output(values.json)
+   const root = projectRoot(values.project)
+   const configDir = resolve(root, values['config-dir'] ?? '.storybook')
+@@ -153,7 +153,7 @@ async function main(): Promise<number> {
+         return await stopCommand(root, number('port', values.port), out)
+       case 'init': {
+         const { initCommand } = await import('./launch/init.ts')
+-        return await initCommand(root, configDir, { skipInstall: values['skip-install'] }, out)
++        return await initCommand(root, configDir, { skipInstall: values['skip-install'], verbose: values.verbose }, out)
+       }
+       case 'serve': {
+         const { serveCommand } = await import('./launch/serve.ts')
+@@ -168,7 +168,7 @@ async function main(): Promise<number> {
+     const hint = error instanceof CommandError ? error.hint : undefined
+     out.event('error', { message, hint })
+     if (!values.json) {
+-      console.error(`\x1b[31mnitro-storybook: ${message}\x1b[0m`)
++      console.error(colored(process.stderr, 31, `nitro-storybook: ${message}`))
+       if (hint !== undefined) console.error(`  ${hint}`)
+     }
+     return 1
+diff --git a/packages/storybook-nitroui/src/launch/app.ts b/packages/storybook-nitroui/src/launch/app.ts
+index d4d82b9..de80222 100644
+--- a/packages/storybook-nitroui/src/launch/app.ts
++++ b/packages/storybook-nitroui/src/launch/app.ts
+@@ -33,6 +33,8 @@ export type AppOptions = {
+   /** Stream build output instead of writing it to a log file. */
+   verbose: boolean
+   log: (message: string) => void
++  /** A `--json` event on stdout. */
++  event?: (name: string, data: Record<string, unknown>) => void
+ }
+ 
+ export type AppResult = { id: string; built: boolean; installed: boolean; buildMs?: number }
+@@ -115,6 +117,8 @@ async function build(options: AppOptions, target: string): Promise<Omit<BuiltApp
+   mkdirSync(stateDirectory(root), { recursive: true })
+   writeFileSync(logFile, '')
+   if (!options.verbose) options.log(`Build log: ${logFile}`)
++  // A cold build takes minutes with nothing else on stdout; say so, so a script or agent waits.
++  options.event?.('building', { target, log: options.verbose ? undefined : logFile })
+   const step = (command: string[]) => stream(command, { cwd: root, json: options.json, log: options.verbose ? undefined : logFile })
+   const cli = nitroUiCli(root)
+   const bun = process.execPath
+diff --git a/packages/storybook-nitroui/src/launch/init.ts b/packages/storybook-nitroui/src/launch/init.ts
+index 1770804..85387d4 100644
+--- a/packages/storybook-nitroui/src/launch/init.ts
++++ b/packages/storybook-nitroui/src/launch/init.ts
+@@ -162,7 +162,7 @@ const SCRIPTS: Record<string, string> = {
+ const DEPENDENCIES = ['storybook-nitroui-controls', 'storybook-nitroui-containers', 'nitro-mmkv']
+ const DEV_DEPENDENCIES = ['storybook', 'storybook-nitroui']
+ 
+-export async function initCommand(root: string, configDir: string, options: { skipInstall: boolean }, out: Output) {
++export async function initCommand(root: string, configDir: string, options: { skipInstall: boolean; verbose?: boolean }, out: Output) {
+   const manifestPath = join(root, 'package.json')
+   if (!existsSync(join(root, 'app.json')) || !existsSync(manifestPath)) {
+     throw new CommandError(`${root} is not a NitroUI app (no app.json or package.json)`, 'Run from the app directory, or pass --project <dir>.')
+@@ -224,15 +224,24 @@ export async function initCommand(root: string, configDir: string, options: { sk
+   if (install.length > 0 && options.skipInstall) {
+     out.log(`Install the packages: ${install.join(' && ')}`)
+   } else {
++    // The installs run `nitro-ui prepare` (Nitrogen codegen) each time: kilobytes of output that
++    // only matter when an install fails, so they go to a log unless --verbose.
++    const log = options.verbose ? undefined : join(root, '.nitro', 'storybook-nitroui', 'install.log')
++    if (log !== undefined) {
++      mkdirSync(dirname(log), { recursive: true })
++      writeFileSync(log, '')
++    }
+     for (const command of installs) {
+       out.log(`Installing: ${command.join(' ')}`)
+       try {
+-        await stream(command, { cwd: root, json: out.json })
++        await stream(command, { cwd: root, json: out.json, log })
+       } catch (error) {
+         throw new CommandError(`Installing the packages failed: ${error instanceof Error ? error.message : String(error)}`, `Install them yourself: ${install.join(' && ')}`)
+       }
+     }
++    if (log !== undefined) out.log(`Installed (output in ${relative(root, log)})`)
+   }
+   out.log(`Then run: ${packageManager} run storybook:ios   (or storybook:android)`)
++  out.log(`From a script or agent: ${packageManager === 'npm' ? 'npx' : packageManager === 'bun' ? 'bunx' : `${packageManager} exec`} nitro-storybook ios --detach --json returns once the app shows Storybook (the first native build takes a few minutes)`)
+   return 0
+ }
+diff --git a/packages/storybook-nitroui/src/launch/run.ts b/packages/storybook-nitroui/src/launch/run.ts
+index 0f15d0b..a74fe11 100644
+--- a/packages/storybook-nitroui/src/launch/run.ts
++++ b/packages/storybook-nitroui/src/launch/run.ts
+@@ -27,12 +27,18 @@ export type Output = {
+   event: (name: string, data: Record<string, unknown>) => void
+ }
+ 
++/** ANSI color for a terminal only: escape codes in a pipe or log file are noise to scripts and agents. */
++export function colored(stream: NodeJS.WriteStream, code: number, text: string) {
++  const color = process.env.FORCE_COLOR !== undefined ? process.env.FORCE_COLOR !== '0' : stream.isTTY === true && process.env.NO_COLOR === undefined
++  return color ? `\x1b[${code}m${text}\x1b[0m` : text
++}
++
+ export function output(json: boolean): Output {
+   return {
+     json,
+     log: (message) => {
+       if (json) process.stderr.write(`nitro-storybook: ${message}\n`)
+-      else console.log(`\x1b[35mnitro-storybook\x1b[0m ${message}`)
++      else console.log(`${colored(process.stdout, 35, 'nitro-storybook')} ${message}`)
+     },
+     event: (name, data) => {
+       if (json) process.stdout.write(`${JSON.stringify({ event: name, ...data })}\n`)
+@@ -83,7 +89,7 @@ export async function run(options: RunOptions, out: Output): Promise<number> {
+ 
+   // 2. Storybook (reused or started) and the app build run at the same time.
+   const storybook = connectStorybook(options, network, out)
+-  const app = prepareApp({ root, device, rebuild: options.rebuild, skipBuild: options.skipBuild, team: options.team, json: out.json, verbose: options.verbose, log: out.log })
++  const app = prepareApp({ root, device, rebuild: options.rebuild, skipBuild: options.skipBuild, team: options.team, json: out.json, verbose: options.verbose, log: out.log, event: out.event })
+   // A wrong --story fails as soon as Storybook answers, not after the build.
+   const storyCheck = storybook.then((server) => options.story === undefined ? undefined : resolveStory(server.url, options.story))
+   const [server, built, story] = await Promise.all([storybook, app, storyCheck]).catch(async (error: unknown) => {

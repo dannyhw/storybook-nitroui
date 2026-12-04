@@ -1,0 +1,321 @@
+diff --git a/packages/storybook-nitroui/src/device/ui/preview/environment.ts b/packages/storybook-nitroui/src/device/ui/preview/environment.ts
+index b2db2db..20beef3 100644
+--- a/packages/storybook-nitroui/src/device/ui/preview/environment.ts
++++ b/packages/storybook-nitroui/src/device/ui/preview/environment.ts
+@@ -82,6 +82,10 @@ function points(value: string | number): number | undefined {
+   return Number.isFinite(parsed) && !value.endsWith('%') ? parsed : undefined
+ }
+ 
++function oneOf<T>(value: unknown, values: readonly T[]): T | undefined {
++  return values.includes(value as T) ? value as T : undefined
++}
++
+ /** The resolved environment for a story, from its globals and parameters. */
+ export function resolveEnvironment(globals: Globals, parameters: Parameters | undefined) {
+   const background = globals.backgrounds as { value?: string } | undefined
+@@ -92,10 +96,12 @@ export function resolveEnvironment(globals: Globals, parameters: Parameters | un
+   let width = viewportOption === undefined ? undefined : points(viewportOption.styles.width)
+   let height = viewportOption === undefined ? undefined : points(viewportOption.styles.height)
+   if (viewport?.isRotated === true) [width, height] = [height, width]
++  // The native container throws on a value outside its enum, and globals are persisted, so one bad
++  // value (from the HTTP API, an old session or a typo in `initialGlobals`) would break every story.
+   return {
+-    colorScheme: globals.colorScheme as 'light' | 'dark' | undefined,
+-    layoutDirection: globals.layoutDirection as 'ltr' | 'rtl' | undefined,
+-    contentSizeCategory: globals.contentSizeCategory as ContentSizeCategory | undefined,
++    colorScheme: oneOf(globals.colorScheme, ['light', 'dark'] as const),
++    layoutDirection: oneOf(globals.layoutDirection, ['ltr', 'rtl'] as const),
++    contentSizeCategory: oneOf(globals.contentSizeCategory, contentSizeCategories.map((category) => category.value)),
+     locale: globals.locale as string | undefined,
+     background: background?.value === undefined || backgroundsDisabled ? undefined : backgroundOptions(parameters)[background.value]?.value,
+     width,
+diff --git a/packages/storybook-nitroui/src/mcp/toolset.ts b/packages/storybook-nitroui/src/mcp/toolset.ts
+index a75e08b..fefb4e3 100644
+--- a/packages/storybook-nitroui/src/mcp/toolset.ts
++++ b/packages/storybook-nitroui/src/mcp/toolset.ts
+@@ -26,6 +26,7 @@ const record = v.record(v.string(), v.unknown())
+ function describeRender(result: RenderResult, label: string) {
+   const lines = [`Story \`${result.storyId}\` on ${label}: **${result.status}** in ${result.durationMs} ms.`]
+   for (const error of result.errors) lines.push(`- ${error.message}`)
++  for (const warning of result.warnings ?? []) lines.push(`- ⚠ ${warning}`)
+   if (!result.canvasVisible) lines.push('The canvas is not on screen on the device (a sheet may cover it, or a custom manager hides it).')
+   return lines.join('\n')
+ }
+@@ -88,7 +89,7 @@ export function createNitroToolset(env: ToolsetEnvironment) {
+         requiresDevServer: true,
+         handler: async ({ storyId, args, resetArgs, globals, device: selector }) => {
+           const { device: d, result } = await renderOnDevice(selector, { storyId, args, resetArgs, globals }, env.getIndex)
+-          return { ok: result.status === 'rendered', data: { device: d.key, result }, markdown: describeRender(result, deviceTitle(d)) }
++          return { ok: result.status === 'rendered' && result.warnings === undefined, data: { device: d.key, result }, markdown: describeRender(result, deviceTitle(d)) }
+         },
+       },
+       setArgs: {
+@@ -98,27 +99,27 @@ export function createNitroToolset(env: ToolsetEnvironment) {
+         requiresDevServer: true,
+         handler: async ({ args, storyId, reset, device: selector }) => {
+           const { device: d, result } = await renderOnDevice(selector, { storyId, args, resetArgs: reset }, env.getIndex)
+-          return { ok: result.status === 'rendered', data: { device: d.key, result }, markdown: describeRender(result, deviceTitle(d)) }
++          return { ok: result.status === 'rendered' && result.warnings === undefined, data: { device: d.key, result }, markdown: describeRender(result, deviceTitle(d)) }
+         },
+       },
+       setGlobals: {
+         title: 'Set globals on the device',
+-        description: 'Updates globals (theme, locale, text size and other toolbar globals) on the device and waits for the re-render.',
++        description: 'Updates globals on the device and waits for the re-render: colorScheme (light|dark), layoutDirection (ltr|rtl), contentSizeCategory, locale, backgrounds, viewport and the project\'s globalTypes. nitroui-get-state lists them with their values; unknown names and values are ignored with a warning.',
+         input: v.strictObject({ globals: record, device }),
+         requiresDevServer: true,
+         handler: async ({ globals, device: selector }) => {
+           const { device: d, result } = await renderOnDevice(selector, { globals })
+-          return { ok: result.status === 'rendered', data: { device: d.key, result }, markdown: describeRender(result, deviceTitle(d)) }
++          return { ok: result.status === 'rendered' && result.warnings === undefined, data: { device: d.key, result }, markdown: describeRender(result, deviceTitle(d)) }
+         },
+       },
+       getState: {
+         title: 'Get device state',
+-        description: 'The story shown on the device, its current args, the globals and the last render result.',
++        description: 'The story shown on the device, its args with their types and options, the globals with their values, and the last render result.',
+         input: v.strictObject({ device }),
+         requiresDevServer: true,
+         handler: async ({ device: selector }) => {
+           const { device: d, state } = await deviceState(selector)
+-          return { ok: true, data: { device: d.key, state }, markdown: `\`${d.key}\` shows \`${state.storyId ?? 'no story'}\`.\n\n\`\`\`json\n${JSON.stringify({ args: state.args, globals: state.globals }, null, 2)}\n\`\`\`` }
++          return { ok: true, data: { device: d.key, state }, markdown: `\`${d.key}\` shows \`${state.storyId ?? 'no story'}\`.\n\n\`\`\`json\n${JSON.stringify({ args: state.args, argTypes: state.argTypes, globals: state.globals, globalTypes: state.globalTypes })}\n\`\`\`` }
+         },
+       },
+       screenshot: {
+diff --git a/packages/storybook-nitroui/src/remote/device.ts b/packages/storybook-nitroui/src/remote/device.ts
+index cf47b38..9726895 100644
+--- a/packages/storybook-nitroui/src/remote/device.ts
++++ b/packages/storybook-nitroui/src/remote/device.ts
+@@ -28,11 +28,13 @@ import {
+   UPDATE_GLOBALS,
+   UPDATE_STORY_ARGS,
+ } from 'storybook/internal/core-events'
++import type { ArgTypes, GlobalTypes } from 'storybook/internal/types'
+ import { isJSON, parse, stringify } from 'telejson'
+ import type { StorybookRuntime } from '../device/runtime'
+ import { symbolicateStack } from '../device/symbolicate'
+ import { canvasInsets } from '../device/ui/preview/canvasInsets'
+ import { installId } from './installId'
++import { checkArgs, checkGlobals, describeArgTypes, describeGlobals } from './validate'
+ import {
+   CHANNEL_KEY,
+   RELAY_PATH,
+@@ -62,7 +64,7 @@ type NativeView = { readonly parent?: NativeView; getFrame(): Frame; getFrameInW
+ /** Internals of `PreviewWithSelection` the remote reads; they are protected in core's types. */
+ type PreviewInternals = {
+   storyStoreValue?: {
+-    userGlobals: { get(): Record<string, unknown> }
++    userGlobals: { get(): Record<string, unknown>; allowedGlobalNames?: Set<string> }
+     projectAnnotations: { globalTypes?: Record<string, unknown> }
+     args: { get(storyId: string): Record<string, unknown> }
+     getStoryContext(story: unknown): Record<string, any>
+@@ -519,6 +521,7 @@ export class DeviceRemote {
+     const storyId = this.currentStoryId()
+     const store = this.preview().storyStoreValue
+     const { frame } = this.canvasFrame()
++    const argTypes = storyId === undefined ? undefined : this.argTypesOf(storyId)
+     return {
+       storyId,
+       args: storyId === undefined ? undefined : this.safeArgs(storyId),
+@@ -526,9 +529,28 @@ export class DeviceRemote {
+       canvasStatus: this.runtime.view.status.get().type,
+       lastRender: this.lastRender,
+       frame,
++      ...(argTypes === undefined ? {} : { argTypes: describeArgTypes(argTypes) }),
++      globalTypes: describeGlobals(this.allowedGlobals(), this.globalTypes()),
+     }
+   }
+ 
++  /**
++   * The argTypes the Controls panel shows for `storyId` (the story's own, merged with the server's
++   * docgen), once the story is prepared; undefined before that.
++   */
++  private argTypesOf(storyId: string): ArgTypes | undefined {
++    return this.runtime.manager.get().stories[storyId]?.argTypes as ArgTypes | undefined
++  }
++
++  private globalTypes(): GlobalTypes {
++    return (this.preview().storyStoreValue?.projectAnnotations.globalTypes ?? {}) as GlobalTypes
++  }
++
++  private allowedGlobals(): Set<string> {
++    const globals = this.preview().storyStoreValue?.userGlobals
++    return globals?.allowedGlobalNames ?? new Set([...Object.keys(globals?.get() ?? {}), ...Object.keys(this.globalTypes())])
++  }
++
+   private safeArgs(storyId: string) {
+     try {
+       return parse(stringify(this.preview().storyStoreValue?.args.get(storyId) ?? {}, { maxDepth: 6 })) as Record<string, unknown>
+@@ -581,18 +603,23 @@ export class DeviceRemote {
+     if (params.resetArgs === true && storyId === current) {
+       result = await this.renderStep(storyId, timeoutMs, () => manager.resetArgs(storyId))
+     }
+-    // Args and globals can only be applied once the story is prepared, as in the web preview.
++    // Args and globals can only be applied once the story is prepared, as in the web preview. Like
++    // core's URL args, what doesn't fit the argTypes is dropped; the caller hears why.
++    const warnings: string[] = []
+     if (result?.status !== 'missing' && result?.status !== 'timeout' && params.args !== undefined) {
+-      const args = params.args
+-      result = await this.renderStep(storyId, timeoutMs, () => manager.updateArgs(storyId, args))
++      const argTypes = this.argTypesOf(storyId)
++      const { accepted, warnings: skipped } = argTypes === undefined ? { accepted: params.args, warnings: [] } : checkArgs(params.args, argTypes, storyId)
++      warnings.push(...skipped)
++      if (Object.keys(accepted).length > 0) result = await this.renderStep(storyId, timeoutMs, () => manager.updateArgs(storyId, accepted))
+     }
+     if (result?.status !== 'missing' && result?.status !== 'timeout' && params.globals !== undefined) {
+-      const globals = params.globals
+-      result = await this.renderStep(storyId, timeoutMs, () => manager.updateGlobals(globals))
++      const { accepted, warnings: skipped } = checkGlobals(params.globals, this.allowedGlobals(), this.globalTypes())
++      warnings.push(...skipped)
++      if (Object.keys(accepted).length > 0) result = await this.renderStep(storyId, timeoutMs, () => manager.updateGlobals(accepted))
+     }
+     // Nothing to change: report the story as it is now.
+     result ??= await this.settle(storyId, this.lastRender?.storyId === storyId ? this.lastRender.status : 'rendered')
+-    return { ...result, durationMs: Math.round(performance.now() - started) }
++    return { ...result, durationMs: Math.round(performance.now() - started), ...(warnings.length > 0 ? { warnings } : {}) }
+   }
+ 
+   /** Runs `trigger` and resolves with the next native render of `storyId` (or its failure). */
+diff --git a/packages/storybook-nitroui/src/remote/protocol.ts b/packages/storybook-nitroui/src/remote/protocol.ts
+index 6e96661..4670af3 100644
+--- a/packages/storybook-nitroui/src/remote/protocol.ts
++++ b/packages/storybook-nitroui/src/remote/protocol.ts
+@@ -59,6 +59,8 @@ export type RenderResult = {
+   window?: { width: number; height: number }
+   /** False when the canvas view is not attached (for example a custom manager is not showing it). */
+   canvasVisible: boolean
++  /** Args and globals of the request that were not applied, and why. */
++  warnings?: string[]
+ }
+ 
+ export type ActionRecord = { seq: number; time: number; storyId?: string; name: string; args: unknown[] }
+@@ -70,6 +72,10 @@ export type DeviceState = {
+   canvasStatus: string
+   lastRender?: RenderResult
+   frame?: Frame
++  /** The selected story's args: type, options and which are actions. */
++  argTypes?: Record<string, { type?: string; options?: unknown[]; action?: true }>
++  /** Every global the preview accepts, with its values when they are a fixed set. */
++  globalTypes?: Record<string, unknown[] | null>
+ }
+ 
+ export type RenderParams = {
+diff --git a/packages/storybook-nitroui/src/remote/validate.ts b/packages/storybook-nitroui/src/remote/validate.ts
+new file mode 100644
+index 0000000..3ffe16f
+--- /dev/null
++++ b/packages/storybook-nitroui/src/remote/validate.ts
+@@ -0,0 +1,112 @@
++/**
++ * Checks args and globals that agents and the HTTP API send, as core checks URL args
++ * (`mapArgsToTypes` and `validateOptions` in `ArgsStore.updateFromPersisted`) and globals
++ * (`GlobalsStore.filterAllowedGlobals`). Core drops what doesn't fit with a console warning on the
++ * device; here the warnings go back to the caller, which can fix its next call.
++ */
++import type { ArgTypes, GlobalTypes } from 'storybook/internal/types'
++import { contentSizeCategories } from '../device/ui/preview/environment'
++
++type Checked = { accepted: Record<string, unknown>; warnings: string[] }
++
++const quote = (value: unknown) => (typeof value === 'string' ? `'${value}'` : JSON.stringify(value))
++
++function typeName(argType: ArgTypes[string]): string | undefined {
++  const type = argType.type as string | { name?: string } | undefined
++  return typeof type === 'string' ? type : type?.name
++}
++
++function fits(value: unknown, type: string | undefined): boolean {
++  if (value === undefined || value === null) return true
++  switch (type) {
++    case 'boolean': return typeof value === 'boolean'
++    case 'number': return typeof value === 'number' && Number.isFinite(value)
++    case 'string': return typeof value === 'string'
++    case 'array': return Array.isArray(value)
++    case 'object': return typeof value === 'object' && !Array.isArray(value)
++    default: return true
++  }
++}
++
++/** Args of a story that fit its argTypes, and a warning for each one that doesn't. */
++export function checkArgs(args: Record<string, unknown>, argTypes: ArgTypes, storyId: string): Checked {
++  const accepted: Record<string, unknown> = {}
++  const warnings: string[] = []
++  const names = Object.keys(argTypes)
++  for (const [name, value] of Object.entries(args)) {
++    const argType = argTypes[name]
++    if (argType === undefined) {
++      warnings.push(`Ignored unknown arg "${name}"; ${storyId} takes ${names.join(', ')}.`)
++      continue
++    }
++    const options = argType.options as unknown[] | undefined
++    if (Array.isArray(options) && value !== undefined && !(Array.isArray(value) ? value.every((item) => options.includes(item)) : options.includes(value))) {
++      warnings.push(`Ignored ${name}: ${quote(value)} is not one of ${options.map(quote).join(', ')}.`)
++      continue
++    }
++    const type = typeName(argType)
++    if (type === 'function' || argType.action !== undefined) {
++      warnings.push(`Ignored ${name}: it is an action, logged by nitroui-get-actions, not a value to set.`)
++      continue
++    }
++    if (!fits(value, type)) {
++      warnings.push(`Ignored ${name}: expected a ${type}, got ${quote(value)}.`)
++      continue
++    }
++    accepted[name] = value
++  }
++  return { accepted, warnings }
++}
++
++/** Values of the built-in environment globals that the native container accepts. */
++const environmentValues: Record<string, unknown[]> = {
++  colorScheme: ['light', 'dark'],
++  layoutDirection: ['ltr', 'rtl'],
++  contentSizeCategory: contentSizeCategories.map((category) => category.value),
++}
++
++function toolbarValues(globalType: GlobalTypes[string] | undefined): unknown[] | undefined {
++  const items = (globalType as { toolbar?: { items?: (string | { value?: unknown })[] } } | undefined)?.toolbar?.items
++  return items?.map((item) => (typeof item === 'string' ? item : item.value)).filter((value) => value !== undefined)
++}
++
++/** Globals the preview knows, as `name ('a'|'b')`, for warnings and the device state. */
++export function describeGlobals(allowed: Iterable<string>, globalTypes: GlobalTypes): Record<string, unknown[] | null> {
++  const described: Record<string, unknown[] | null> = {}
++  for (const name of allowed) described[name] = environmentValues[name] ?? toolbarValues(globalTypes[name]) ?? null
++  return described
++}
++
++/** Globals the preview knows (core drops the others), with values its native container accepts. */
++export function checkGlobals(globals: Record<string, unknown>, allowed: Set<string>, globalTypes: GlobalTypes): Checked {
++  const accepted: Record<string, unknown> = {}
++  const warnings: string[] = []
++  for (const [name, value] of Object.entries(globals)) {
++    if (!allowed.has(name)) {
++      const known = Object.entries(describeGlobals(allowed, globalTypes)).map(([key, values]) => (values === null ? key : `${key} (${values.map(quote).join('|')})`))
++      warnings.push(`Ignored unknown global "${name}"; globals are ${known.join(', ')}.`)
++      continue
++    }
++    const values = environmentValues[name] ?? toolbarValues(globalTypes[name])
++    if (values !== undefined && value !== undefined && value !== null && !values.includes(value)) {
++      warnings.push(`Ignored ${name}: ${quote(value)} is not one of ${values.map(quote).join(', ')}.`)
++      continue
++    }
++    accepted[name] = value
++  }
++  return { accepted, warnings }
++}
++
++/** A short form of a story's argTypes for agents: type, options and whether it is an action. */
++export function describeArgTypes(argTypes: ArgTypes): Record<string, { type?: string; options?: unknown[]; action?: true }> {
++  const described: Record<string, { type?: string; options?: unknown[]; action?: true }> = {}
++  for (const [name, argType] of Object.entries(argTypes)) {
++    const type = typeName(argType)
++    described[name] = {
++      ...(type === undefined ? {} : { type }),
++      ...(Array.isArray(argType.options) ? { options: argType.options as unknown[] } : {}),
++      ...(type === 'function' || argType.action !== undefined ? { action: true as const } : {}),
++    }
++  }
++  return described
++}

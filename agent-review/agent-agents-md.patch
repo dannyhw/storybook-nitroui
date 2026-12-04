@@ -1,0 +1,85 @@
+diff --git a/packages/storybook-nitroui/src/launch/init.ts b/packages/storybook-nitroui/src/launch/init.ts
+index 85387d4..b7bd3e0 100644
+--- a/packages/storybook-nitroui/src/launch/init.ts
++++ b/packages/storybook-nitroui/src/launch/init.ts
+@@ -141,6 +141,47 @@ function updateGitignore(root: string): string[] {
+   return missing
+ }
+ 
++const AGENTS_BEGIN = '<!-- BEGIN:storybook-nitroui -->'
++const AGENTS_END = '<!-- END:storybook-nitroui -->'
++
++/**
++ * The AGENTS.md section, between markers so a later init replaces it, as core's `storybook init`
++ * does with its own section. Core's skills (`storybook skills`) assume a web framework (play
++ * functions, MSW, Vitest), so this says what differs on a device.
++ */
++function agentsSection(run: string) {
++  return `${AGENTS_BEGIN}
++<!-- storybook-nitroui init writes this section. Remove both markers to keep your own edits. -->
++## Storybook (storybook-nitroui)
++
++Stories render natively on an iOS simulator or Android emulator, not in a browser.
++
++- Start: \`${run} nitro-storybook ios --detach --json\` (or \`android\`). It returns once the app shows Storybook; the first native build takes a few minutes. \`${run} nitro-storybook status\` shows what runs; \`stop\` stops it.
++- Drive the device: \`${run} nitro-storybook story <id>\`, \`args '<json>'\`, \`globals '<json>'\`, \`state\`, \`screenshot [file]\`, \`actions\`. \`state\` lists the story's args with their types and options, and the globals with their values. The MCP endpoint is the URL \`status\` prints.
++- Write stories as \`*.stories.tsx\` under \`src/\`, in CSF with \`Meta\` and \`StoryObj\` from \`storybook-nitroui\`. Components are NitroUI views from \`nitro-ui-renderer\`, not DOM or React Native.
++- There is no DOM: no \`play\` functions, \`canvas\` queries or \`userEvent\`. \`${run} nitro-storybook test\` renders the stories tagged \`test\` and fails on render errors; \`--screenshots\` also compares them with baselines.
++- Where \`npx storybook skills\` or \`storybook tools\` (written for web frameworks) disagree with this section, follow this section.
++${AGENTS_END}
++`
++}
++
++/** Adds or refreshes the section in AGENTS.md; returns what it did. */
++function updateAgents(root: string, run: string): 'added' | 'updated' | undefined {
++  const path = join(root, 'AGENTS.md')
++  const section = agentsSection(run)
++  const contents = existsSync(path) ? readFileSync(path, 'utf8') : undefined
++  const start = contents?.indexOf(AGENTS_BEGIN) ?? -1
++  const end = contents?.indexOf(AGENTS_END) ?? -1
++  if (contents !== undefined && start !== -1 && end > start) {
++    const next = `${contents.slice(0, start)}${section}${contents.slice(end + AGENTS_END.length).replace(/^\r?\n/, '')}`
++    if (next === contents) return undefined
++    writeFileSync(path, next)
++    return 'updated'
++  }
++  writeFileSync(path, contents === undefined || contents.trim() === '' ? section : `${contents.trimEnd()}\n\n${section}`)
++  return 'added'
++}
++
+ function hasStories(directory: string): boolean {
+   if (!existsSync(directory)) return false
+   return readdirSync(directory, { withFileTypes: true }).some((entry) =>
+@@ -199,6 +240,8 @@ export async function initCommand(root: string, configDir: string, options: { sk
+   }
+   if (added.length > 0) writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`)
+   const ignored = updateGitignore(root)
++  const runner = (manager: string) => (manager === 'npm' ? 'npx' : manager === 'bun' ? 'bunx' : `${manager} exec`)
++  const agents = updateAgents(root, runner(detectPackageManager(root)))
+ 
+   // Exact versions: Storybook and NitroUI are pinned, and the three storybook-nitroui packages share one.
+   const { version, peerDependencies } = ownManifest()
+@@ -212,12 +255,13 @@ export async function initCommand(root: string, configDir: string, options: { sk
+   const install = installs.map((command) => command.join(' '))
+ 
+   out.event('tsconfig', tsconfig)
+-  out.event('init', { created, scripts: added, gitignore: ignored, install, packageManager, skipInstall: options.skipInstall })
++  out.event('init', { created, scripts: added, gitignore: ignored, agents, install, packageManager, skipInstall: options.skipInstall })
+   for (const file of created) out.log(`Created ${file}`)
+   if (tsconfig.status === 'added') out.log(`Added ${tsconfig.pattern} to the tsconfig.json include`)
+   if (added.length > 0) out.log(`Added scripts: ${added.join(', ')}`)
+   if (ignored.length > 0) out.log(`Added to .gitignore: ${ignored.join(', ')}`)
+-  const changed = created.length > 0 || tsconfig.status === 'added' || added.length > 0 || ignored.length > 0 || install.length > 0
++  if (agents !== undefined) out.log(`${agents === 'added' ? 'Added' : 'Updated'} the Storybook section in AGENTS.md`)
++  const changed = created.length > 0 || tsconfig.status === 'added' || added.length > 0 || ignored.length > 0 || agents !== undefined || install.length > 0
+   if (!changed) out.log('Already set up')
+   // Not a change: init left the file alone, so the user may want to add the pattern themselves.
+   if (tsconfig.status === 'skipped') out.log(`Not changing tsconfig.json: ${tsconfig.reason}. To type-check Storybook's files, include ${tsconfig.pattern}`)
+@@ -242,6 +286,6 @@ export async function initCommand(root: string, configDir: string, options: { sk
+     if (log !== undefined) out.log(`Installed (output in ${relative(root, log)})`)
+   }
+   out.log(`Then run: ${packageManager} run storybook:ios   (or storybook:android)`)
+-  out.log(`From a script or agent: ${packageManager === 'npm' ? 'npx' : packageManager === 'bun' ? 'bunx' : `${packageManager} exec`} nitro-storybook ios --detach --json returns once the app shows Storybook (the first native build takes a few minutes)`)
++  out.log(`From a script or agent: ${runner(packageManager)} nitro-storybook ios --detach --json returns once the app shows Storybook (the first native build takes a few minutes)`)
+   return 0
+ }
