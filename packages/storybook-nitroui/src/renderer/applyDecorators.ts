@@ -1,7 +1,7 @@
 import { createElement } from 'react'
 import type { DecoratorFunction, LegacyStoryFn } from 'storybook/internal/types'
 import { defaultDecorateStory } from 'storybook/preview-api'
-import type { NitroRenderer } from './types.ts'
+import type { NitroRenderer } from './types'
 
 // Adapted from @storybook/react 11.0.1 `applyDecorators.ts`.
 export const applyDecorators = (

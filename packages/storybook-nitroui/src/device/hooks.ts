@@ -1,9 +1,9 @@
 import { useCallback, useMemo } from 'react'
 import type { Args, Globals, GlobalTypes, StoryId, StoryIndex, StrictArgTypes } from 'storybook/internal/types'
-import type { ManagerState, PreparedStoryState } from './ManagerStore.ts'
-import type { CanvasStatus } from './NitroView.ts'
-import { getStorybook } from './runtime.ts'
-import { useStore } from './Store.ts'
+import type { ManagerState, PreparedStoryState } from './ManagerStore'
+import type { CanvasStatus } from './NitroView'
+import { getStorybook } from './runtime'
+import { useStore } from './Store'
 
 // Manager hooks with the same shapes as `storybook/manager-api`, so manager UI and future addon
 // panels port easily. Each hook subscribes to one slice, so a panel re-renders only when it changes.

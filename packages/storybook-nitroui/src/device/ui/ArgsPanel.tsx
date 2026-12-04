@@ -1,13 +1,13 @@
 import { Fragment, useMemo } from 'react'
 import { Text, View } from 'nitro-ui-renderer'
-import { useSelectedStoryId, useStorybookApi, useStorybookState } from '../hooks.ts'
-import { ArgRow, NAME_COLUMN } from './controls/ArgRow.tsx'
-import { controlsParameters, groupRows, visibleRowKey } from './controls/argRows.ts'
-import { UndoIcon } from './icons/storybookIcons.ts'
-import { useRenderCount } from './perf.ts'
-import { EmptyMessage, IconButton, SectionHeader } from './primitives.tsx'
-import { deepEqual } from './session.ts'
-import { useTheme } from './theme.ts'
+import { useSelectedStoryId, useStorybookApi, useStorybookState } from '../hooks'
+import { ArgRow, NAME_COLUMN } from './controls/ArgRow'
+import { controlsParameters, groupRows, visibleRowKey } from './controls/argRows'
+import { UndoIcon } from './icons/storybookIcons'
+import { useRenderCount } from './perf'
+import { EmptyMessage, IconButton, SectionHeader } from './primitives'
+import { deepEqual } from './session'
+import { useTheme } from './theme'
 
 /**
  * The Controls panel, with web Storybook's semantics: `include`/`exclude`, `table.disable`,

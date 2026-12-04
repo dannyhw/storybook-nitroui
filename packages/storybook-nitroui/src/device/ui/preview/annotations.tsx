@@ -2,9 +2,9 @@ import type { ReactNode } from 'react'
 import { useColorScheme, View } from 'nitro-ui-renderer'
 import { PreviewContainer } from 'storybook-nitroui-containers'
 import type { Globals, Parameters, StoryContext } from 'storybook/internal/types'
-import { useStore } from '../../Store.ts'
-import { canvasInsets } from './canvasInsets.ts'
-import { environmentGlobals, resolveEnvironment } from './environment.ts'
+import { useStore } from '../../Store'
+import { canvasInsets } from './canvasInsets'
+import { environmentGlobals, resolveEnvironment } from './environment'
 
 // Project annotations the device adds around the user's `.storybook/preview.tsx`. Core's own
 // annotations (actions from argTypes, `fn()` spies logged as actions, test loaders, ...) are

@@ -61,6 +61,7 @@
         "@types/ws": "^8",
         "nitro-mmkv": "0.3.0",
         "nitro-networking": "0.3.0",
+        "nitro-ui-cli": "0.3.0",
         "nitro-ui-core": "0.3.0",
         "nitro-ui-dev": "0.3.0",
         "nitro-ui-navigation": "0.3.0",

@@ -1,6 +1,6 @@
 import type { View } from 'storybook/internal/preview-api'
-import { CanvasRoot } from '../renderer/CanvasRoot.tsx'
-import { Store } from './Store.ts'
+import { CanvasRoot } from '../renderer/CanvasRoot'
+import { Store } from './Store'
 
 export type CanvasStatus =
   | { type: 'idle' }

@@ -21,7 +21,11 @@ export function installId(): string {
   }
 }
 
+// NitroUI's runtime declares no `crypto`; device/shims.ts installs `getRandomValues`.
+type Crypto = { getRandomValues<T extends ArrayBufferView>(array: T): T }
+
 function randomId(): string {
+  const { crypto } = globalThis as unknown as { crypto: Crypto }
   const bytes = crypto.getRandomValues(new Uint8Array(4))
   return [...bytes].map((byte) => byte.toString(16).padStart(2, '0')).join('')
 }

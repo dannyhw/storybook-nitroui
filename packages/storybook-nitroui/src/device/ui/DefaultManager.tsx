@@ -1,7 +1,7 @@
-import { DesktopLayout } from './layout/DesktopLayout.tsx'
-import { PhoneLayout } from './layout/PhoneLayout.tsx'
-import { useRootSize } from './layout/shared.tsx'
-import { useRenderCount } from './perf.ts'
+import { DesktopLayout } from './layout/DesktopLayout'
+import { PhoneLayout } from './layout/PhoneLayout'
+import { useRootSize } from './layout/shared'
+import { useRenderCount } from './perf'
 
 /** Below this width (points or dp) the manager uses the phone layout. */
 export const DESKTOP_MIN_WIDTH = 600

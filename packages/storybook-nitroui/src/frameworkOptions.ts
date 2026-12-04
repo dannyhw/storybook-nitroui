@@ -1,4 +1,4 @@
-import type { Options } from 'storybook/internal/types'
+import type { Options, StorybookConfig as StorybookConfigBase } from 'storybook/internal/types'
 
 /** The default port of the device dev server (`nitro-ui start` uses 8081). */
 export const DEFAULT_DEVICE_PORT = 8082
@@ -32,7 +32,8 @@ export interface FrameworkOptions {
   reactCompiler?: boolean
 }
 
-export interface StorybookConfig {
+/** `.storybook/main.ts`: core's config (stories, addons, ...) with this framework, as web frameworks type it. */
+export type StorybookConfig = Omit<StorybookConfigBase, 'framework'> & {
   framework: 'storybook-nitroui' | { name: 'storybook-nitroui'; options?: FrameworkOptions }
 }
 

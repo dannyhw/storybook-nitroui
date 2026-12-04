@@ -2,12 +2,12 @@ import { useReducer, useState } from 'react'
 import { Text, View } from 'nitro-ui-renderer'
 import { CodeEditor, Switch } from 'storybook-nitroui-controls'
 import { Accessible } from 'storybook-nitroui-containers'
-import type { ControlProps } from '../controls.tsx'
-import { Icon, type IconData } from '../icons/Icon.tsx'
-import { TextButton, useTap } from '../primitives.tsx'
-import { useTheme, type Theme } from '../theme.ts'
-import { Field, framePadding } from './Field.tsx'
-import { useDebouncedCommit } from './useDebouncedCommit.ts'
+import type { ControlProps } from '../controls'
+import { Icon, type IconData } from '../icons/Icon'
+import { TextButton, useTap } from '../primitives'
+import { useTheme, type Theme } from '../theme'
+import { Field, framePadding } from './Field'
+import { useDebouncedCommit } from './useDebouncedCommit'
 
 // The object/array control: an editable tree (expand and collapse, edit leaves in place, add and
 // remove entries) and a raw JSON mode, like web Storybook's react-editable-json-tree plus textarea.

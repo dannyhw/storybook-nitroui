@@ -13,7 +13,7 @@ import {
 } from 'storybook/internal/core-events'
 import { combineParameters, inferControls } from 'storybook/internal/preview-api'
 import type { Args, ArgTypes, Globals, GlobalTypes, Parameters, StoryId, StoryIndex, StrictArgTypes } from 'storybook/internal/types'
-import { Store } from './Store.ts'
+import { Store } from './Store'
 
 /** What the manager knows about a story once the preview has prepared it. */
 export type PreparedStoryState = {

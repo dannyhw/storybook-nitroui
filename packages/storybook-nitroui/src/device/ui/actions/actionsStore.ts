@@ -1,7 +1,7 @@
 import { CLEAR_ID, EVENT_ID, type ActionDisplay } from 'storybook/actions'
 import { CURRENT_STORY_WAS_SET } from 'storybook/internal/core-events'
-import { getStorybook } from '../../runtime.ts'
-import { Store } from '../../Store.ts'
+import { getStorybook } from '../../runtime'
+import { Store } from '../../Store'
 
 /** One row of the Actions panel; repeated identical calls fold into one row with a count, as on web. */
 export type LoggedAction = { id: string; name: string; args: unknown; count: number; time: number }

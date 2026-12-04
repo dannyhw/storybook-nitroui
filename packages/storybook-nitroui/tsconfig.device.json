@@ -1,0 +1,8 @@
+{
+  // Device code (and the public entry points) under the config NitroUI apps extend, as an app that imports
+  // `storybook-nitroui/device` type-checks it: no Bun or Node globals and no `.ts` import extensions.
+  "extends": "nitro-ui-cli/tsconfig.json",
+  "include": ["src/index.ts", "src/device", "src/renderer", "src/remote"],
+  // Apps don't include it either: runtime.ts must reach it through its `/// <reference>`.
+  "exclude": ["src/device/virtual.d.ts"]
+}

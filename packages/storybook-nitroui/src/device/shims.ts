@@ -1,7 +1,7 @@
 // Globals Storybook's preview code reads that NitroUI's Hermes runtime does not define.
 // Imported first by the device entry.
 import { Logger } from 'nitro-ui-core'
-import { isStoryErrorLog } from '../renderer/storyErrors.ts'
+import { isStoryErrorLog } from '../renderer/storyErrors'
 
 const g = globalThis as Record<string, any>
 

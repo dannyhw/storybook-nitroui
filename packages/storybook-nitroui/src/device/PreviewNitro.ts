@@ -1,9 +1,9 @@
 import { PreviewWithSelection } from 'storybook/internal/preview-api'
 import type { ModuleImportFn, ProjectAnnotations, StoryId, StoryIndex } from 'storybook/internal/types'
-import { reportStoryError } from '../renderer/storyErrors.ts'
-import type { NitroRenderer } from '../renderer/types.ts'
-import { MemorySelectionStore } from './MemorySelectionStore.ts'
-import type { NitroView } from './NitroView.ts'
+import { reportStoryError } from '../renderer/storyErrors'
+import type { NitroRenderer } from '../renderer/types'
+import { MemorySelectionStore } from './MemorySelectionStore'
+import type { NitroView } from './NitroView'
 
 type RenderArg = Parameters<PreviewWithSelection<NitroRenderer>['renderSelection']>[0]
 type TeardownRender = PreviewWithSelection<NitroRenderer>['teardownRender']

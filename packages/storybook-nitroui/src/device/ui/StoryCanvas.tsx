@@ -1,12 +1,12 @@
 import { useCallback, useMemo, type ComponentProps } from 'react'
 import { Text, useRootContext, View, type ViewSpec } from 'nitro-ui-renderer'
-import { useCanvasStatus, useStoryIndex } from '../hooks.ts'
-import { getStorybook } from '../runtime.ts'
-import { useStore } from '../Store.ts'
-import { canvasInsets } from './preview/canvasInsets.ts'
-import { EmptyMessage } from './primitives.tsx'
-import { mainConfigPath } from './sidebar/StoryTree.tsx'
-import { useTheme } from './theme.ts'
+import { useCanvasStatus, useStoryIndex } from '../hooks'
+import { getStorybook } from '../runtime'
+import { useStore } from '../Store'
+import { canvasInsets } from './preview/canvasInsets'
+import { EmptyMessage } from './primitives'
+import { mainConfigPath } from './sidebar/StoryTree'
+import { useTheme } from './theme'
 
 /**
  * Hosts the story root. The story renders into the inner view through its own React root; this

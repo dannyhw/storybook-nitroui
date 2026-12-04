@@ -1,8 +1,8 @@
 import { MMKV } from 'nitro-mmkv'
 import { CURRENT_STORY_WAS_SET, GLOBALS_UPDATED, STORY_ARGS_UPDATED, STORY_PREPARED, UPDATE_STORY_ARGS } from 'storybook/internal/core-events'
 import type { Args, ArgTypes, Globals, StoryId } from 'storybook/internal/types'
-import { getStorybook, setInitialSelection } from '../runtime.ts'
-import { Store } from '../Store.ts'
+import { getStorybook, setInitialSelection } from '../runtime'
+import { Store } from '../Store'
 
 // The manager's session in MMKV (synchronous, so the last story, its args and the globals are
 // restored before the first render): `lastStoryId`, `args:<storyId>` (delta from the story's initial

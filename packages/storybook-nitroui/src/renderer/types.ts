@@ -1,6 +1,6 @@
 import type { ComponentType, ReactElement } from 'react'
 import type { Canvas, Renderer, StoryContext as StoryContextBase } from 'storybook/internal/types'
-import type { CanvasRoot } from './CanvasRoot.tsx'
+import type { CanvasRoot } from './CanvasRoot'
 
 export type { RenderContext } from 'storybook/internal/types'
 

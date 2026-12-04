@@ -29,9 +29,9 @@ import {
   UPDATE_STORY_ARGS,
 } from 'storybook/internal/core-events'
 import { isJSON, parse, stringify } from 'telejson'
-import type { StorybookRuntime } from '../device/runtime.ts'
-import { canvasInsets } from '../device/ui/preview/canvasInsets.ts'
-import { installId } from './installId.ts'
+import type { StorybookRuntime } from '../device/runtime'
+import { canvasInsets } from '../device/ui/preview/canvasInsets'
+import { installId } from './installId'
 import {
   CHANNEL_KEY,
   RELAY_PATH,
@@ -45,7 +45,7 @@ import {
   type RelayToDevice,
   type RenderParams,
   type RenderResult,
-} from './protocol.ts'
+} from './protocol'
 
 export type RemoteConfig = { port: number; token: string }
 
@@ -168,8 +168,10 @@ function installTimerGuards() {
   }
   const original = { setTimeout: globalThis.setTimeout, setInterval: globalThis.setInterval, requestAnimationFrame: globalThis.requestAnimationFrame }
   const wrapped = {
-    setTimeout: ((callback: (...args: unknown[]) => void, ms?: number, ...rest: unknown[]) => original.setTimeout(guard(callback), ms, ...rest)) as typeof setTimeout,
-    setInterval: ((callback: (...args: unknown[]) => void, ms?: number, ...rest: unknown[]) => original.setInterval(guard(callback), ms, ...rest)) as typeof setInterval,
+    // TODO: NitroUI's setTimeout/setInterval take only (callback, ms) and drop extra arguments. The guards
+    // bind them, so they reach the callback while a render is captured; outside a capture they are still dropped.
+    setTimeout: ((callback: (...args: unknown[]) => void, ms?: number, ...rest: unknown[]) => original.setTimeout(guard(() => callback(...rest)), ms)) as typeof setTimeout,
+    setInterval: ((callback: (...args: unknown[]) => void, ms?: number, ...rest: unknown[]) => original.setInterval(guard(() => callback(...rest)), ms)) as typeof setInterval,
     requestAnimationFrame: typeof original.requestAnimationFrame === 'function'
       ? ((callback: Parameters<typeof requestAnimationFrame>[0]) => original.requestAnimationFrame(guard(callback))) as typeof requestAnimationFrame
       : original.requestAnimationFrame,

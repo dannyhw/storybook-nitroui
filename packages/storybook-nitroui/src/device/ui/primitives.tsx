@@ -1,8 +1,8 @@
 import { useMemo, useRef, type ReactNode } from 'react'
 import { Keyboard, TapGestureRecognizer, Text, useKeyboardInset, View, type SharedViewProps } from 'nitro-ui-renderer'
 import { Accessible } from 'storybook-nitroui-containers'
-import { Icon, type IconData } from './icons/Icon.tsx'
-import { useTheme } from './theme.ts'
+import { Icon, type IconData } from './icons/Icon'
+import { useTheme } from './theme'
 
 /**
  * A tap recognizer that always calls the latest handler, so the recognizer (and the native view's
