@@ -35,6 +35,11 @@ final class HybridNativeSwitch: HybridNativeSwitchSpec {
     set { view.isEnabled = newValue }
   }
 
+  var accessibilityLabel: String? {
+    get { view.accessibilityLabel }
+    set { view.accessibilityLabel = newValue }
+  }
+
   func setOnValueChange(listener: (any Callback<(Bool), Void>)?) throws {
     self.listener = listener
   }

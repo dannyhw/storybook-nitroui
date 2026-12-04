@@ -14,6 +14,8 @@ export declare class NativeSlider extends View {
   /** Snap interval. Zero or less means continuous. */
   step: number
   enabled: boolean
+  /** What VoiceOver, TalkBack and UI automation call the control, such as the arg name. */
+  accessibilityLabel: string | undefined
   /** Replaces the callback for user drags. Called at most once per distinct (snapped) value. */
   setOnValueChange(listener: ((value: number) => void) | undefined): void
   /** Replaces the callback for the end of a user drag. */

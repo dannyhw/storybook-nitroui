@@ -39,6 +39,12 @@ private constructor(
       control.isEnabled = value
     }
 
+  override var accessibilityLabel: String?
+    get() = control.contentDescription?.toString()
+    set(value) {
+      control.contentDescription = value
+    }
+
   override fun setOnValueChange(listener: Callback<(value: Boolean) -> Unit>?) {
     this.listener = listener
   }

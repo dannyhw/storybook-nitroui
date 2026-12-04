@@ -26,15 +26,16 @@ user's value while the owner answers, so an owner that updates `value` asynchron
 update after the story re-renders) does not make it jump back first. If the owner does not accept a change
 (`value` still differs 1 s after the last user change), the native widget is set back to `value`, like a
 controlled React DOM input. All values are plain JS values. Every component also accepts the shared NitroUI
-view props (`layout`, `style`, `gestureRecognizers`) and `disabled`.
+view props (`layout`, `style`, `gestureRecognizers`) and `disabled`. `Switch` and `Slider` take an
+`accessibilityLabel` for VoiceOver, TalkBack and UI automation, since nothing else names them.
 
 ```ts
 type Option = { label: string; value: string }
 
-<Switch value={boolean} onValueChange={(v: boolean) => void} disabled? />
+<Switch value={boolean} onValueChange={(v: boolean) => void} disabled? accessibilityLabel?={string} />
 
 <Slider value={number} min={number} max={number} step?={number}
-        onValueChange={(v: number) => void} onSlidingComplete?={(v: number) => void} />
+        onValueChange={(v: number) => void} onSlidingComplete?={(v: number) => void} accessibilityLabel?={string} />
 
 <Stepper value={number} min?={number} max?={number} step?={number} onValueChange={(v: number) => void} />
 

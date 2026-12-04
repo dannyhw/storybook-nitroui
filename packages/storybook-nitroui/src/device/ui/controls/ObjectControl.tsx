@@ -175,7 +175,7 @@ function TreeNode({ path, name, value, root, readOnly, onChange, depth, onRemove
       <View layout={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 34 }}>
         {label}
         <View layout={{ flex: 1 }}>
-          <Leaf value={value} readOnly={readOnly} onChange={(next) => onChange(setAt(root, path, next))} />
+          <Leaf name={name} value={value} readOnly={readOnly} onChange={(next) => onChange(setAt(root, path, next))} />
         </View>
         {remove}
       </View>
@@ -234,11 +234,11 @@ function structuredCloneLike(value: unknown): unknown {
 }
 
 /** A primitive in place: text and numbers in a field, booleans in a switch, the rest read-only. */
-function Leaf({ value, readOnly, onChange }: { value: unknown; readOnly: boolean; onChange: (value: unknown) => void }) {
+function Leaf({ name, value, readOnly, onChange }: { name: string | undefined; value: unknown; readOnly: boolean; onChange: (value: unknown) => void }) {
   const theme = useTheme()
   const commit = useDebouncedCommit(onChange, 250)
   const [invalid, setInvalid] = useState(false)
-  if (typeof value === 'boolean') return <Switch value={value} disabled={readOnly} onValueChange={onChange} layout={{ alignSelf: 'flex-start' }} />
+  if (typeof value === 'boolean') return <Switch value={value} disabled={readOnly} onValueChange={onChange} accessibilityLabel={name} layout={{ alignSelf: 'flex-start' }} />
   if (typeof value === 'string') return <Field text={value} disabled={readOnly} onText={commit} />
   if (typeof value === 'number') {
     return (

@@ -51,6 +51,12 @@ private constructor(
   override var minimumValue: Double = 0.0
   override var maximumValue: Double = 1.0
   override var step: Double = 0.0
+  override var accessibilityLabel: String?
+    get() = control.contentDescription?.toString()
+    set(value) {
+      control.contentDescription = value
+    }
+
   override var enabled: Boolean
     get() = control.isEnabled
     set(value) {

@@ -8,6 +8,7 @@ type SliderHostProps = Omit<SharedViewProps, 'children'> & {
   max: number
   step: number
   enabled: boolean
+  accessibilityLabel: string | undefined
 }
 
 declare module 'nitro-ui-renderer' {
@@ -23,6 +24,7 @@ const SliderHost = registerView('StorybookSlider', () => new NativeSlider(), {
   max: (view, max) => { view.maximumValue = max },
   step: (view, step) => { view.step = step },
   enabled: (view, enabled) => { view.enabled = enabled },
+  accessibilityLabel: (view, label) => { view.accessibilityLabel = label },
 })
 
 type SliderEvent = { kind: 'change' | 'complete'; value: number }
@@ -38,11 +40,13 @@ export interface SliderProps extends Omit<SharedViewProps, 'children'> {
   /** Called when the user lifts their finger. */
   onSlidingComplete?: (value: number) => void
   disabled?: boolean
+  /** What VoiceOver, TalkBack and UI automation call the slider, such as the value it sets. */
+  accessibilityLabel?: string
 }
 
 /** UISlider on iOS, Material 3 slider on Android. Takes the width it is given; height is intrinsic. */
 export function Slider(props: SliderProps) {
-  const { value, min, max, step = 0, onValueChange, onSlidingComplete, disabled = false, ...viewProps } = props
+  const { value, min, max, step = 0, onValueChange, onSlidingComplete, disabled = false, accessibilityLabel, ...viewProps } = props
   const [ref, shown] = useNativeControl<NativeSlider, number, SliderEvent>({
     value,
     read: (view) => view.value,
@@ -69,6 +73,7 @@ export function Slider(props: SliderProps) {
       max={max}
       step={step}
       enabled={!disabled}
+      accessibilityLabel={accessibilityLabel}
     />
   )
 }
