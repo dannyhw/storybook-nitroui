@@ -1,0 +1,8 @@
+Testing on iPhone Air · iOS (ios:AFD9AD26-164A-4276-9C5A-FE5EDDC2CAFE)
+✓ Examples/Play function / Pressed (examples-play-function--pressed) 88 ms
+    ⚠ Skipped the play function: play functions need a DOM and do not run on the device. Check the story with args, actions and screenshots instead.
+✓ Examples/Play function / Mounts In Play (examples-play-function--mounts-in-play) 313 ms
+    ⚠ Skipped the play function: play functions need a DOM and do not run on the device. Check the story with args, actions and screenshots instead.
+
+2 passed, 0 failed on ios:AFD9AD26-164A-4276-9C5A-FE5EDDC2CAFE in 0.4 s
+JUnit report: /private/tmp/claude-501/-Users-danielwilliams--t3-worktrees-storybook-nitroui-t3-654d503a-f49f18cf5d04c9a3/60bcd356-be0c-477d-8bcb-8104c121e80a/scratchpad/j.xml

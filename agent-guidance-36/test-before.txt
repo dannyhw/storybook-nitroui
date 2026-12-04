@@ -1,0 +1,6 @@
+Testing on iPhone Air · iOS (ios:AFD9AD26-164A-4276-9C5A-FE5EDDC2CAFE)
+✗ Examples/Play function / Pressed (examples-play-function--pressed) 287 ms
+    Property 'window' doesn't exist
+      at ?anon_0_render (storybook/dist/_browser-chunks/chunk-O7EWXBAZ.js:1621:9)
+
+0 passed, 1 failed on ios:AFD9AD26-164A-4276-9C5A-FE5EDDC2CAFE in 0.3 s
