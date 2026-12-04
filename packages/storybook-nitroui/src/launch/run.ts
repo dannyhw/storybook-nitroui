@@ -9,6 +9,7 @@ import { spawn, type ChildProcess } from 'node:child_process'
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join, resolve } from 'node:path'
+import { styleText } from 'node:util'
 import { ENV } from '../frameworkOptions.ts'
 import { API_PATH, MCP_PATH } from '../remote/protocol.ts'
 import { launchApp, portsReversed, prepareApp, reversePorts } from './app.ts'
@@ -30,7 +31,8 @@ export function output(json: boolean): Output {
     json,
     log: (message) => {
       if (json) process.stderr.write(`nitro-storybook: ${message}\n`)
-      else console.log(`\x1b[35mnitro-storybook\x1b[0m ${message}`)
+      // styleText colours only a terminal, and follows NO_COLOR, FORCE_COLOR and TERM=dumb.
+      else console.log(`${styleText('magenta', 'nitro-storybook', { stream: process.stdout })} ${message}`)
     },
     event: (name, data) => {
       if (json) process.stdout.write(`${JSON.stringify({ event: name, ...data })}\n`)
@@ -81,7 +83,7 @@ export async function run(options: RunOptions, out: Output): Promise<number> {
 
   // 2. Storybook (reused or started) and the app build run at the same time.
   const storybook = connectStorybook(options, network, out)
-  const app = prepareApp({ root, device, rebuild: options.rebuild, skipBuild: options.skipBuild, team: options.team, json: out.json, verbose: options.verbose, log: out.log })
+  const app = prepareApp({ root, device, rebuild: options.rebuild, skipBuild: options.skipBuild, team: options.team, json: out.json, verbose: options.verbose, log: out.log, event: out.event })
   // A wrong --story fails as soon as Storybook answers, not after the build.
   const storyCheck = storybook.then((server) => options.story === undefined ? undefined : resolveStory(server.url, options.story))
   const [server, built, story] = await Promise.all([storybook, app, storyCheck]).catch(async (error: unknown) => {
@@ -246,7 +248,11 @@ async function startStorybook(options: RunOptions, network: boolean, out: Output
   const listenHost = network || (options.host !== undefined && !isLoopback(options.host)) ? '0.0.0.0' : undefined
   // --no-version-updates: the Storybook version is pinned to this package's peer dependency, so the
   // "new version available, run storybook upgrade" message would suggest an upgrade that breaks it.
-  const args = [bin, 'dev', '--ci', '--no-version-updates', '--exact-port', '--port', String(port), '--config-dir', options.configDir, ...(listenHost === undefined ? [] : ['--host', listenHost]), ...options.storybookArgs]
+  // Detached, Storybook writes to a log file. Core's ready box colours each border character with
+  // 24-bit escapes whether or not the output is a terminal (and ignores NO_COLOR), so a preload strips
+  // escape codes from what the log receives.
+  const preload = options.detach ? ['--import', new URL('./plain-output.mjs', import.meta.url).href] : []
+  const args = [...preload, bin, 'dev', '--ci', '--no-version-updates', '--exact-port', '--port', String(port), '--config-dir', options.configDir, ...(listenHost === undefined ? [] : ['--host', listenHost]), ...options.storybookArgs]
   const env: Record<string, string | undefined> = { ...process.env, [ENV.host]: options.host, [ENV.port]: options.devicePort?.toString(), [ENV.launcher]: '1' }
 
   let log: string | undefined

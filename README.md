@@ -70,7 +70,9 @@ bun run storybook:ios                # or storybook:android
 `include`, it leaves the file alone and prints the pattern to add). If the app has no stories yet, it also adds an
 example `Button` component with stories in `src/stories/`. Stories are `*.stories.tsx` files anywhere under
 `src/`. It then installs the packages at the versions this release is built for, with the package manager
-of the app's lockfile. `--skip-install` prints the install command instead.
+of the app's lockfile. `--skip-install` prints the install command instead. The install output (the app's
+`postinstall`, which runs NitroUI's code generation) goes to `.nitro/storybook-nitroui/install.log`; `--verbose`
+shows it, and a failed install prints its errors and the command to run by hand.
 
 - **Native code.** `storybook-nitroui-controls`, `storybook-nitroui-containers` and `nitro-mmkv` have native
   code, so they must be direct dependencies of the app for NitroUI to link them. The first run rebuilds the
@@ -121,6 +123,22 @@ Other commands:
 - `nitro-storybook status` and `stop`: this project's running Storybooks.
 - `nitro-storybook test`: stories as on-device tests.
 - `nitro-storybook serve`: a static `storybook build`, served to devices.
+
+### From a script or agent
+
+```sh
+bunx nitro-storybook ios --detach --json
+```
+
+This prints one JSON event per line on stdout and returns after `ready`, which has the `storybookUrl` and
+`mcpUrl`; progress lines go to stderr. A native build first prints
+`{"event":"building","target":"ios-simulator","reason":"first run","log":"…/build-ios-simulator.log"}`, and
+nothing else reaches stdout until `built`. The first build takes several minutes (3–5 on a cold Xcode or Gradle
+cache), so give the command a timeout of 10 minutes, or run it in the background and wait for `ready`.
+`--timeout` covers starting Storybook and waiting for the device, not the build. If the command is stopped
+mid-build, run it again: it reuses the detached Storybook and continues the build from Xcode's or Gradle's cache.
+Output is plain text when it isn't a terminal (`NO_COLOR` and `FORCE_COLOR` are respected), and the detached
+Storybook's log, `.nitro/storybook-nitroui/storybook-<port>.log`, has no escape codes.
 
 ## Repository
 

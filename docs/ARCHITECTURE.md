@@ -43,7 +43,7 @@ Rule of thumb: reuse Storybook core everywhere, replace only the DOM (renderer, 
 
 Flags: `--device`, `--story`, `--port`, `--device-port`, `--host`, `--url`, `--new`, `--rebuild`, `--no-build`,
 `--team`, `--detach`, `--open`, `--verbose`, `--timeout`, `--project`, `--config-dir`, `--json` (NDJSON events:
-`device`, `storybook`, `built`, `installed`, `launched`, `connected`, `ready`, `error`) and `-- <storybook dev
+`device`, `storybook`, `building`, `built`, `installed`, `launched`, `connected`, `ready`, `error`) and `-- <storybook dev
 args>`. Ctrl+C stops what it started; `--detach` leaves Storybook running. Other commands: `devices`, `status`,
 `stop`, `init` (adds `.storybook/{main.ts,preview.tsx,index.tsx}` and scripts, adds `.storybook/**/*` to the
 app's tsconfig `include` (`launch/tsconfig.ts`) and installs the packages), `test` (section 10) and
