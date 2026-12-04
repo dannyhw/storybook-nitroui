@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Build
 import android.view.View
 import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityManager
 import android.view.accessibility.AccessibilityNodeInfo
 import com.margelo.nitro.renderer.AndroidHost
 import com.margelo.nitro.renderer.NativeView
@@ -52,6 +53,7 @@ class AccessibleLayout(context: Context) : NitroViewGroup(context) {
     private set
   private var selected = false
   private var disabled = false
+  private val accessibilityManager = context.getSystemService(Context.ACCESSIBILITY_SERVICE) as AccessibilityManager
 
   fun update(label: String?, value: String?, role: AccessibilityRole, selected: Boolean, disabled: Boolean) {
     var changes = 0
@@ -74,7 +76,9 @@ class AccessibleLayout(context: Context) : NitroViewGroup(context) {
     // TalkBack focuses an element on its own only when it is focusable.
     isFocusable = label != null
     // Tells TalkBack what changed, so it re-reads a focused element ("Tag filters" -> "1 active tag filter").
-    if (label != null && changes != 0 && isAttachedToWindow && parent != null) {
+    // Like View.sendAccessibilityEvent, it sends only while accessibility is on: requestSendAccessibilityEvent
+    // does not check, and AccessibilityManager throws "Accessibility off" whenever no service is running.
+    if (label != null && changes != 0 && isAttachedToWindow && parent != null && accessibilityManager.isEnabled) {
       val event = AccessibilityEvent.obtain(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED)
       event.contentChangeTypes = changes
       onInitializeAccessibilityEvent(event)
