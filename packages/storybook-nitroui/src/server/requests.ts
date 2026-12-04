@@ -46,12 +46,15 @@ export function resolveStoryId(index: StoryIndex, wanted: string, listHint = LIS
   const slash = input.lastIndexOf('/')
   const title = slash > 0 ? input.slice(0, slash) : undefined
   const name = slash > 0 ? input.slice(slash + 1).trim().toLowerCase() : undefined
-  const path = title === undefined ? undefined : toId(title, name!)
+  const path = title === undefined ? undefined : pathId(title, name!)
   const byPath = stories.find((story) => story.id === path)
     ?? stories.find((story) => title !== undefined && sanitize(story.title) === sanitize(title) && story.name.toLowerCase() === name)
   if (byPath !== undefined) return byPath.id
-  // A component opens its first story, in index (sidebar) order.
-  const component = stories.find((story) => componentId(story) === id)
+  // A path whose name sanitizes to nothing (`Components/Button/!!!`) names no story.
+  if (title !== undefined && path === undefined) throw notFound(wanted, stories, id, listHint)
+  // A component opens its first story, in index (sidebar) order. Its title works too where the meta
+  // sets an `id` that differs from it.
+  const component = stories.find((story) => componentId(story) === id) ?? stories.find((story) => sanitize(story.title) === id)
   if (component !== undefined) return component.id
   const docs = entries.find((entry) => entry.type === 'docs' && componentId(entry) === id)
   if (docs !== undefined) throw docsPage(wanted, docs, stories, listHint)
@@ -63,7 +66,11 @@ export function resolveStoryId(index: StoryIndex, wanted: string, listHint = LIS
   if (components.length === 1) return stories.find((story) => componentId(story) === components[0])!.id
   const matches = [...suffix.map((story) => story.id), ...components]
   if (matches.length > 1) throw new RequestError(`"${wanted}" matches ${matches.length} ${suffix.length > 0 ? 'stories' : 'components'}: ${list(matches)}. Pass one of these ids.`)
-  throw new RequestError(`No story "${wanted}". Closest story ids: ${list(closest(stories, path ?? id))}. ${listHint}.`, 404)
+  throw notFound(wanted, stories, path ?? id, listHint)
+}
+
+function notFound(wanted: string, stories: IndexEntry[], near: string, listHint: string) {
+  return new RequestError(`No story "${wanted}". Closest story ids: ${list(closest(stories, near))}. ${listHint}.`, 404)
 }
 
 /** Throws the 400 for an empty story id, which needs no index. */
@@ -75,6 +82,15 @@ function docsPage(wanted: string, docs: IndexEntry, stories: IndexEntry[], listH
   const imports = new Set([docs.importPath, ...('storiesImports' in docs ? docs.storiesImports : [])])
   const own = stories.filter((story) => imports.has(story.importPath) || story.title === docs.title).map((story) => story.id)
   return new RequestError(`"${wanted}" is a docs page; the device renders only stories. ${own.length > 0 ? `Its stories: ${list(own)}.` : `It has no stories of its own; ${listHint}.`}`)
+}
+
+/** `toId(title, name)`, or undefined where core throws (a part that sanitizes to nothing, as `!!!`). */
+function pathId(title: string, name: string) {
+  try {
+    return toId(title, name)
+  } catch {
+    return undefined
+  }
 }
 
 function componentId(entry: IndexEntry) {
