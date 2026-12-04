@@ -21,7 +21,9 @@ Commands
   devices             List simulators, emulators and phones (--platform ios|android)
   status              Show this project's running Storybooks and their connected devices
   stop                Stop this project's running Storybooks (--port to pick one)
-  init                Add .storybook/{main.ts,preview.tsx,index.tsx} and package scripts
+  init                Add .storybook/{main.ts,preview.tsx,index.tsx}, package scripts and an example
+                      story, and install the packages with the app's package manager (--skip-install
+                      to only print the command)
   test                Render stories on a device as tests (nitro-storybook test --help)
   serve [dir]         Serve a \`storybook build\` output to devices (--port, default 8083)
 
@@ -96,6 +98,7 @@ async function main(): Promise<number> {
       platform: { type: 'string' },
       json: { type: 'boolean', default: false },
       verbose: { type: 'boolean', short: 'v', default: false },
+      'skip-install': { type: 'boolean', default: false },
       help: { type: 'boolean', short: 'h', default: false },
     },
   })
@@ -150,7 +153,7 @@ async function main(): Promise<number> {
         return await stopCommand(root, number('port', values.port), out)
       case 'init': {
         const { initCommand } = await import('./launch/init.ts')
-        return initCommand(root, configDir, out)
+        return await initCommand(root, configDir, { skipInstall: values['skip-install'] }, out)
       }
       case 'serve': {
         const { serveCommand } = await import('./launch/serve.ts')
