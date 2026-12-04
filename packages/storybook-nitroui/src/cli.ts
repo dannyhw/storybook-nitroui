@@ -10,7 +10,7 @@
  *   nitro-storybook serve [dir]   Serve a `storybook build` to devices
  */
 import { resolve } from 'node:path'
-import { parseArgs } from 'node:util'
+import { parseArgs, styleText } from 'node:util'
 import { CommandError } from './launch/exec.ts'
 
 const USAGE = `Usage: nitro-storybook <command> [options]
@@ -23,7 +23,8 @@ Commands
   stop                Stop this project's running Storybooks (--port to pick one)
   init                Add .storybook/{main.ts,preview.tsx,index.tsx}, package scripts and an example
                       story, and install the packages with the app's package manager (--skip-install
-                      to only print the command)
+                      to only print the command). The install output goes to
+                      .nitro/storybook-nitroui/install.log; --verbose shows it
   test                Render stories on a device as tests (nitro-storybook test --help)
   serve [dir]         Serve a \`storybook build\` output to devices (--port, default 8083)
 
@@ -45,11 +46,12 @@ Options for ios and android (all optional)
                         (log in .nitro/storybook-nitroui/); stop it with \`nitro-storybook stop\`
   --open                Also open the web Storybook in the browser
   --verbose, -v         Show the native build output (default: .nitro/storybook-nitroui/build-*.log)
-  --timeout <s>         How long to wait for Storybook and the device (default 300)
+  --timeout <s>         How long to wait for Storybook and the device (default 300). A native build is
+                        not limited by it: a cold one takes several minutes
   --project <dir>       The NitroUI app directory (default: the current directory)
   --config-dir <dir>    Storybook config directory (default: <project>/.storybook)
-  --json                Print one JSON event per line on stdout (device, storybook, built, installed,
-                        launched, connected, ready, error); logs go to stderr
+  --json                Print one JSON event per line on stdout (device, storybook, building, built,
+                        installed, launched, connected, ready, error); logs go to stderr
   -- <args>             Passed to \`storybook dev\`
 
 Examples
@@ -153,7 +155,7 @@ async function main(): Promise<number> {
         return await stopCommand(root, number('port', values.port), out)
       case 'init': {
         const { initCommand } = await import('./launch/init.ts')
-        return await initCommand(root, configDir, { skipInstall: values['skip-install'] }, out)
+        return await initCommand(root, configDir, { skipInstall: values['skip-install'], verbose: values.verbose }, out)
       }
       case 'serve': {
         const { serveCommand } = await import('./launch/serve.ts')
@@ -168,7 +170,7 @@ async function main(): Promise<number> {
     const hint = error instanceof CommandError ? error.hint : undefined
     out.event('error', { message, hint })
     if (!values.json) {
-      console.error(`\x1b[31mnitro-storybook: ${message}\x1b[0m`)
+      console.error(styleText('red', `nitro-storybook: ${message}`, { stream: process.stderr }))
       if (hint !== undefined) console.error(`  ${hint}`)
     }
     return 1

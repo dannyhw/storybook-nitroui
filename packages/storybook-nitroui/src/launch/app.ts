@@ -33,6 +33,8 @@ export type AppOptions = {
   /** Stream build output instead of writing it to a log file. */
   verbose: boolean
   log: (message: string) => void
+  /** A `--json` event. */
+  event: (name: string, data: Record<string, unknown>) => void
 }
 
 export type AppResult = { id: string; built: boolean; installed: boolean; buildMs?: number }
@@ -69,9 +71,9 @@ export async function prepareApp(options: AppOptions): Promise<AppResult> {
   let built = false
   let buildMs: number | undefined
   if (options.rebuild || app === undefined || app.fingerprint !== fingerprint || !existsSync(app.path)) {
-    options.log(app === undefined ? 'Building the app (first run)' : options.rebuild ? 'Building the app (--rebuild)' : 'Native code changed; building the app')
+    const reason = app === undefined ? 'first run' : options.rebuild ? '--rebuild' : 'native code changed'
     const started = Date.now()
-    app = { ...(await build(options, target)), fingerprint }
+    app = { ...(await build(options, target, reason)), fingerprint }
     buildMs = Date.now() - started
     built = true
     memory.builds[target] = app
@@ -109,13 +111,17 @@ function nitroUiCli(root: string) {
   return join(dirname(manifest), bin['nitro-ui']!)
 }
 
-async function build(options: AppOptions, target: string): Promise<Omit<BuiltApp, 'fingerprint'>> {
+async function build(options: AppOptions, target: string, reason: string): Promise<Omit<BuiltApp, 'fingerprint'>> {
   const { root } = options
-  const logFile = join(stateDirectory(root), `build-${target}.log`)
+  const logFile = options.verbose ? undefined : join(stateDirectory(root), `build-${target}.log`)
   mkdirSync(stateDirectory(root), { recursive: true })
-  writeFileSync(logFile, '')
-  if (!options.verbose) options.log(`Build log: ${logFile}`)
-  const step = (command: string[]) => stream(command, { cwd: root, json: options.json, log: options.verbose ? undefined : logFile })
+  if (logFile !== undefined) writeFileSync(logFile, '')
+  // Nothing else reaches stdout until the build ends, minutes later on a cold cache: this event tells a
+  // script or agent to keep waiting and where to look. A run stopped mid-build leaves Xcode's or Gradle's
+  // cache behind, so running the same command again finishes the build sooner.
+  options.event('building', { target, reason, log: logFile })
+  options.log(`Building the app (${reason}). A first build takes several minutes; if this command is stopped, run it again to continue.${logFile === undefined ? '' : ` Log: ${logFile}`}`)
+  const step = (command: string[]) => stream(command, { cwd: root, json: options.json, log: logFile })
   const cli = nitroUiCli(root)
   const bun = process.execPath
   if (target === 'ios-simulator') {

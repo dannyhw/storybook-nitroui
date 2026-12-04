@@ -4,6 +4,7 @@ import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { CommandError, stream } from './exec.ts'
 import type { Output } from './run.ts'
+import { stateDirectory } from './state.ts'
 import { includeConfigDir } from './tsconfig.ts'
 
 const MAIN = `import type { StorybookConfig } from 'storybook-nitroui'
@@ -162,7 +163,7 @@ const SCRIPTS: Record<string, string> = {
 const DEPENDENCIES = ['storybook-nitroui-controls', 'storybook-nitroui-containers', 'nitro-mmkv']
 const DEV_DEPENDENCIES = ['storybook', 'storybook-nitroui']
 
-export async function initCommand(root: string, configDir: string, options: { skipInstall: boolean }, out: Output) {
+export async function initCommand(root: string, configDir: string, options: { skipInstall: boolean; verbose?: boolean }, out: Output) {
   const manifestPath = join(root, 'package.json')
   if (!existsSync(join(root, 'app.json')) || !existsSync(manifestPath)) {
     throw new CommandError(`${root} is not a NitroUI app (no app.json or package.json)`, 'Run from the app directory, or pass --project <dir>.')
@@ -223,15 +224,25 @@ export async function initCommand(root: string, configDir: string, options: { sk
   if (tsconfig.status === 'skipped') out.log(`Not changing tsconfig.json: ${tsconfig.reason}. To type-check Storybook's files, include ${tsconfig.pattern}`)
   if (install.length > 0 && options.skipInstall) {
     out.log(`Install the packages: ${install.join(' && ')}`)
-  } else {
+  } else if (installs.length > 0) {
+    // Each install runs the app's postinstall (`nitro-ui prepare`), whose codegen output is kilobytes
+    // that matter only when it fails. It goes to a log, as native build output does, unless --verbose;
+    // a failure still shows the error lines and the tail.
+    const log = options.verbose === true ? undefined : join(stateDirectory(root), 'install.log')
+    if (log !== undefined) {
+      mkdirSync(dirname(log), { recursive: true })
+      writeFileSync(log, '')
+    }
     for (const command of installs) {
       out.log(`Installing: ${command.join(' ')}`)
       try {
-        await stream(command, { cwd: root, json: out.json })
+        await stream(command, { cwd: root, json: out.json, log })
       } catch (error) {
-        throw new CommandError(`Installing the packages failed: ${error instanceof Error ? error.message : String(error)}`, `Install them yourself: ${install.join(' && ')}`)
+        const message = error instanceof Error ? error.message : String(error)
+        throw new CommandError(`Installing the packages failed: ${message}`, `Install them yourself: ${install.join(' && ')}${log === undefined ? '' : `\n  Full output: ${log}`}`)
       }
     }
+    if (log !== undefined) out.log(`Installed (output in ${relative(root, log)})`)
   }
   out.log(`Then run: ${packageManager} run storybook:ios   (or storybook:android)`)
   return 0
