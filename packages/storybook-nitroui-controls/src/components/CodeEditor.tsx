@@ -52,10 +52,13 @@ export function CodeEditor(props: CodeEditorProps) {
   const [, relayout] = useReducer((count: number) => count + 1, 0)
   useEffect(() => {
     const editor = view.current
-    if (editor !== null && !editor.isFocused && editor.text !== text) {
+    // A focused editor keeps what the user is typing; a read-only one (focused by a long press to
+    // select) has no edits to keep.
+    if (editor !== null && (readOnly || !editor.isFocused) && editor.text !== text) {
       editor.text = text
       relayout()
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [text])
   const ref = useCallback((editor: NativeCodeEditor | null) => {
     view.current = editor

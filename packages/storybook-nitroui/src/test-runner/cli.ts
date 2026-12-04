@@ -134,10 +134,17 @@ function printResult(result: StoryTestResult) {
   }
 }
 
-/** Up to three frames the device mapped to source files; unmapped `nitro:///<hash>.js` frames say nothing. */
+/**
+ * Up to three frames the device mapped to source files. Unmapped `nitro:///<hash>.js` frames and
+ * Hermes' `(native)` frames, all a stack has when the dev server could not map it, say nothing.
+ */
 function sourceFrames(stack: string | undefined): string[] {
   if (stack === undefined) return []
-  return stack.split('\n').map((line) => line.trim()).filter((line) => line.startsWith('at ') && !line.includes('nitro:///')).slice(0, 3)
+  return stack
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => /^at .*\(([^()]+):\d+:\d+\)$/.test(line) && !line.includes('nitro:///'))
+    .slice(0, 3)
 }
 
 function startStorybook(base: URL, launches: boolean) {

@@ -86,9 +86,12 @@ private constructor(
       // The selection menu would still offer Cut and Paste on an EditText; only Copy, Share and Select all stay.
       editor.customSelectionActionModeCallback = if (value) ReadOnlySelection else null
       editor.customInsertionActionModeCallback = if (value) ReadOnlySelection else null
+      // setTextIsSelectable(false) also clears these.
       if (!value) {
         editor.isFocusableInTouchMode = true
         editor.isFocusable = true
+        editor.isClickable = true
+        editor.isLongClickable = true
       }
       nativeState.layoutNode.markDirty()
     }

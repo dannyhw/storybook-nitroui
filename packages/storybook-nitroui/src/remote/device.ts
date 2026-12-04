@@ -264,6 +264,8 @@ export class DeviceRemote {
   }
 
   private pendingSettle: { storyId: string; status: RenderResult['status']; promise: Promise<RenderResult> } | undefined
+  /** Counts settles, so one that waited on `/symbolicate` past a newer one does not report over it. */
+  private settles = 0
 
   /**
    * Waits one native layout pass after the commit, then reports where the canvas is. Events of the
@@ -285,7 +287,11 @@ export class DeviceRemote {
     await nextFrame()
     await nextFrame()
     if (this.pendingSettle?.storyId === entry.storyId) this.pendingSettle = undefined
+    const settle = ++this.settles
     const { storyId, status } = entry
+    // Measured now: the duration and frame are the render's, not the `/symbolicate` round trip's.
+    const durationMs = Math.round(performance.now() - this.renderStarted)
+    const { frame, visible, window: windowSize } = this.canvasFrame()
     const all = [...this.renderErrors, ...uncaught.splice(0).map((error) => {
       const serialized = serializeError(error)
       return { message: `Uncaught error: ${serialized.message}`, stack: serialized.stack }
@@ -300,15 +306,20 @@ export class DeviceRemote {
       const header = error.stack.split('\n').filter((line, index, lines) => index < lines.findIndex((other) => /^\s*at /.test(other)))
       return { ...error, stack: [...header, frames].join('\n') }
     }))
-    const { frame, visible, window: windowSize } = this.canvasFrame()
     const result: RenderResult = {
       storyId,
       status: status === 'rendered' && errors.length > 0 ? 'errored' : status,
       errors,
-      durationMs: Math.round(performance.now() - this.renderStarted),
+      durationMs,
       frame,
       window: windowSize,
       canvasVisible: visible,
+    }
+    // A newer story settled while this one waited: its waiters still get it, but it is not the
+    // device's last render, and the relay and proxy keep showing the newer one.
+    if (settle !== this.settles) {
+      this.runtime.channel.emit(STORY_RENDERED_NATIVELY, result)
+      return result
     }
     this.lastRender = result
     this.runtime.channel.emit(STORY_RENDERED_NATIVELY, result)
