@@ -13,6 +13,7 @@
 import type { IncomingMessage, Server } from 'node:http'
 import type { Duplex } from 'node:stream'
 import { randomBytes, randomUUID } from 'node:crypto'
+import { networkInterfaces } from 'node:os'
 import { WebSocketServer, type WebSocket } from 'ws'
 import { logger } from 'storybook/internal/node-logger'
 import {
@@ -28,6 +29,7 @@ import {
   type RpcMethod,
   type RpcMethods,
 } from '../remote/protocol.ts'
+import { hostDeviceName } from './host-devices.ts'
 
 type DeviceConnection = {
   info: DeviceInfo
@@ -35,6 +37,8 @@ type DeviceConnection = {
   connectedAt: number
   storyId?: string
   lastRender?: RenderResult
+  /** Settles once the host has looked up the device's name. */
+  named: Promise<void>
   pending: Map<number, { resolve: (value: unknown) => void; reject: (error: Error) => void; timer: NodeJS.Timeout }>
 }
 
@@ -54,6 +58,8 @@ export class Relay {
   private readonly proxies = new Set<ProxyConnection>()
   private readonly renderListeners = new Set<RenderListener>()
   private readonly deviceListeners = new Set<() => void>()
+  /** Names found by device key, so a reload does not look them up again. */
+  private readonly names = new Map<string, string>()
   private readonly wss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 * 1024 })
   private rpcId = 0
 
@@ -68,7 +74,7 @@ export class Relay {
         return
       }
       this.wss.handleUpgrade(request, socket, head, (ws) => {
-        if (role === 'device') this.acceptDevice(ws)
+        if (role === 'device') this.acceptDevice(ws, isLocalAddress(request.socket.remoteAddress))
         else this.acceptProxy(ws)
       })
     })
@@ -88,7 +94,7 @@ export class Relay {
       .map((device) => ({ ...device.info, connectedAt: device.connectedAt, storyId: device.storyId }))
   }
 
-  /** A device by id, key, label or label prefix; with no selector, the most recently connected one. */
+  /** A device by id, key, label, name or label prefix; with no selector, the most recently connected one. */
   findDevice(selector?: string): DeviceSummary {
     const devices = this.listDevices()
     if (devices.length === 0) {
@@ -96,28 +102,47 @@ export class Relay {
     }
     if (selector === undefined || selector === '') return devices[0]!
     const found = devices.find((device) => device.id === selector || device.key === selector || device.label === selector) ??
+      this.findByName(devices, selector) ??
       devices.find((device) => device.label.startsWith(selector) || device.platform === selector)
     if (found === undefined) throw new Error(`No connected device matches "${selector}". Connected: ${devices.map((d) => d.key).join(', ')}`)
     return found
   }
 
+  /** The one device with this name; several with it are an error, so a run never picks one at random. */
+  private findByName(devices: DeviceSummary[], name: string) {
+    const named = devices.filter((device) => device.name === name)
+    if (named.length > 1) throw new AmbiguousDeviceError(`${named.length} connected devices are named "${name}". Select one by key: ${named.map((d) => d.key).join(', ')}`)
+    return named[0]
+  }
+
   async waitForDevice(selector: string | undefined, timeoutMs: number): Promise<DeviceSummary> {
     const deadline = Date.now() + timeoutMs
     for (;;) {
+      let found: DeviceSummary
       try {
-        return this.findDevice(selector)
+        found = this.findDevice(selector)
       } catch (error) {
-        if (Date.now() > deadline) throw error
+        if (error instanceof AmbiguousDeviceError || Date.now() > deadline) throw error
+        await this.deviceChange(deadline)
+        continue
       }
-      await new Promise<void>((resolve) => {
-        const timer = setTimeout(done, Math.max(0, deadline - Date.now()) + 10)
-        function done() {
-          clearTimeout(timer)
-          resolve()
-        }
-        this.deviceListeners.add(done)
-      })
+      // Callers print the device, so give the name lookup a moment (devicectl can take seconds).
+      const named = this.devices.get(found.id)?.named
+      if (named !== undefined) await Promise.race([named, new Promise((resolve) => setTimeout(resolve, 3000))])
+      return this.listDevices().find((device) => device.id === found.id) ?? found
     }
+  }
+
+  /** Resolves on the next connect or disconnect, or at the deadline. */
+  private deviceChange(deadline: number) {
+    return new Promise<void>((resolve) => {
+      const timer = setTimeout(done, Math.max(0, deadline - Date.now()) + 10)
+      function done() {
+        clearTimeout(timer)
+        resolve()
+      }
+      this.deviceListeners.add(done)
+    })
   }
 
   rpc<M extends RpcMethod>(deviceId: string, method: M, params: RpcMethods[M]['params'], timeoutMs = 60_000): Promise<RpcMethods[M]['result']> {
@@ -143,7 +168,7 @@ export class Relay {
     return () => this.renderListeners.delete(listener)
   }
 
-  private acceptDevice(socket: WebSocket) {
+  private acceptDevice(socket: WebSocket, local: boolean) {
     let device: DeviceConnection | undefined
     socket.on('message', (raw, isBinary) => {
       if (isBinary) return
@@ -156,8 +181,10 @@ export class Relay {
       const message = JSON.parse(data) as DeviceToRelay
       if (message.nitroui === 'hello') {
         if (message.token !== this.token) return socket.close()
-        const info: DeviceInfo = { ...message.device, id: randomUUID().slice(0, 8) }
-        device = { info, socket, connectedAt: Date.now(), pending: new Map() }
+        const info: DeviceInfo = { ...message.device, id: randomUUID().slice(0, 8), name: this.names.get(message.device.key) }
+        const connection: DeviceConnection = { info, socket, connectedAt: Date.now(), named: Promise.resolve(), pending: new Map() }
+        device = connection
+        if (info.name === undefined) connection.named = this.lookUpName(connection, local)
         this.devices.set(info.id, device)
         logger.info(`storybook-nitroui: device connected: ${info.key} (${info.id})`)
         this.sendDevice(device, { nitroui: 'welcome', id: info.id })
@@ -189,6 +216,16 @@ export class Relay {
       this.rebindProxies()
       this.devicesChanged()
     })
+  }
+
+  /** Names a device in the background; until then it shows as its label. */
+  private async lookUpName(device: DeviceConnection, local: boolean) {
+    const name = await hostDeviceName(device.info, local).catch(() => undefined)
+    if (name === undefined) return
+    this.names.set(device.info.key, name)
+    if (this.devices.get(device.info.id) !== device) return
+    device.info.name = name
+    this.devicesChanged()
   }
 
   private sendDevice(device: DeviceConnection, message: RelayToDevice) {
@@ -283,6 +320,17 @@ export class Relay {
   private sendProxies(deviceId: string, message: RelayToProxy) {
     for (const proxy of this.proxies) if (proxy.bound === deviceId) this.sendProxy(proxy, message)
   }
+}
+
+/** A selector that matches several devices; waiting for another device would not help. */
+class AmbiguousDeviceError extends Error {}
+
+/** A connection from this computer: a simulator, or a device through `adb reverse`. */
+function isLocalAddress(address: string | undefined) {
+  if (address === undefined) return false
+  const plain = address.replace(/^::ffff:/, '')
+  if (plain === '::1' || plain.startsWith('127.')) return true
+  return Object.values(networkInterfaces()).flat().some((entry) => entry?.address === plain)
 }
 
 let relay: Relay | undefined

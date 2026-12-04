@@ -163,8 +163,9 @@ control frames start with `{"nitroui":` (`core/remote/protocol.ts`). A device (`
 the relay sends `attach` and `snapshot`; the device replays globals and the current story to the remote
 only, then the proxy re-sends the manager's story, which wins. The manager's first `'*'` specifier is
 resolved on the device (current or first story, answered with `STORY_SPECIFIED`). Native selections reach
-the web as `SELECT_STORY`. Devices are named by `/device/<label>` (unnamed: `<platform>-<id>`, the id kept
-in MMKV); the proxy remembers the chosen key; both sides reconnect with backoff.
+the web as `SELECT_STORY`. Devices are identified by `/device/<label>` (unnamed: `<platform>-<id>`, the id kept
+in MMKV); the relay looks up a display `name` on the host (`server/host-devices.ts`: simctl, devicectl,
+`adb emu avd name` or `ro.boot.qemu.avd_name`, `ro.product.model`) when one connects; the proxy remembers the chosen key; both sides reconnect with backoff.
 
 ## 9. MCP, the rendered signal and screenshots
 
