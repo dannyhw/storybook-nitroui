@@ -68,6 +68,11 @@ dot unless a pattern names them, so a bare `.storybook` matches nothing. If the 
 { "extends": "nitro-ui-cli/tsconfig.json", "include": ["src", ".storybook/**/*"] }
 ```
 
+The package ships its TypeScript sources, as NitroUI's packages do, so the app type-checks the device code
+under its own options. NitroUI's base config (`nitro-ui-cli/tsconfig.json`) is supported. Stricter flags,
+such as `exactOptionalPropertyTypes`, `noPropertyAccessFromIndexSignature` and `noImplicitOverride`, also
+report errors inside `node_modules/storybook-nitroui`.
+
 `main.ts` runs in Node, but this config types `process.env` for the NitroUI bundle (as a string). Read
 environment variables through `process.env as unknown as Record<string, string | undefined>`.
 
@@ -383,6 +388,7 @@ Each is marked with a `// TODO:` in the source.
 - There is no API to host a second React root inside a view. `renderRoot` gets a proxy controller whose `view` is the canvas view.
 - The console formatter `JSON.stringify`s whole objects, and Storybook objects run Hermes out of memory. Console output is bounded in `src/device/shims.ts`.
 - Hermes lacks `EventTarget`, `Event`, `CustomEvent`, `crypto.getRandomValues`, `structuredClone` and an object-valued `process.env`, which Storybook's preview code needs. These are shimmed in `src/device/shims.ts`.
+- `setTimeout` and `setInterval` take only `(callback, ms)` and drop extra arguments. The timer guards in `src/remote/device.ts` bind them, so they reach the callback while a story render is captured, but not otherwise.
 - `TextInput` has no `smartQuotesType`, so raw JSON fields straighten quotes and dashes in `onBeforeTextChange`.
 - The story root lays itself out only on its own commits, not when the canvas view moves. The canvas fills the screen, and the space the bar, sheets, sidebar and panel cover is passed to the story through a store that its environment decorator reads.
 - NitroUI has no incoming URL API, so there are no deep links.

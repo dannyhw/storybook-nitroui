@@ -168,7 +168,8 @@ function installTimerGuards() {
   }
   const original = { setTimeout: globalThis.setTimeout, setInterval: globalThis.setInterval, requestAnimationFrame: globalThis.requestAnimationFrame }
   const wrapped = {
-    // NitroUI's timers take only (callback, ms), so extra arguments are bound here, as web timers pass them.
+    // TODO: NitroUI's setTimeout/setInterval take only (callback, ms) and drop extra arguments. The guards
+    // bind them, so they reach the callback while a render is captured; outside a capture they are still dropped.
     setTimeout: ((callback: (...args: unknown[]) => void, ms?: number, ...rest: unknown[]) => original.setTimeout(guard(() => callback(...rest)), ms)) as typeof setTimeout,
     setInterval: ((callback: (...args: unknown[]) => void, ms?: number, ...rest: unknown[]) => original.setInterval(guard(() => callback(...rest)), ms)) as typeof setInterval,
     requestAnimationFrame: typeof original.requestAnimationFrame === 'function'
