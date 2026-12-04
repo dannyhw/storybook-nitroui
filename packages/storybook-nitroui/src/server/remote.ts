@@ -5,7 +5,6 @@
 import type { IncomingMessage, Server, ServerResponse } from 'node:http'
 import { readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { buffer } from 'node:stream/consumers'
 import { fileURLToPath } from 'node:url'
 import { isValidHost } from 'storybook/internal/core-server'
 import { logger } from 'storybook/internal/node-logger'
@@ -13,7 +12,7 @@ import type { Options, StoryIndex } from 'storybook/internal/types'
 import { createMcpHandler } from '../mcp/server.ts'
 import { registerNitroToolset } from '../mcp/toolset.ts'
 import { API_PATH, MCP_PATH } from '../remote/protocol.ts'
-import { registerTestProvider, runDeviceTests, type TestRunOptions } from '../test-runner/run.ts'
+import { isRunning, registerTestProvider, runDeviceTests, type TestRunOptions } from '../test-runner/run.ts'
 import { deviceActions, deviceState, renderOnDevice, screenshot } from './device-tools.ts'
 import { proxyIframeHtml } from './proxy-iframe.ts'
 import { storybookUrl } from '../launch/net.ts'
@@ -33,9 +32,26 @@ function json(response: ServerResponse, status: number, body: unknown) {
   response.end(JSON.stringify(body))
 }
 
+const MAX_BODY_BYTES = 1024 * 1024
+
+/** The body, refused with a 413 once it passes `MAX_BODY_BYTES` instead of read into memory whole. */
+async function readBody(request: IncomingMessage, route: string) {
+  const tooLarge = () => new RequestError(`The body of ${route} is larger than ${MAX_BODY_BYTES / 1024 / 1024} MB`, 413)
+  if (Number(request.headers['content-length'] ?? 0) > MAX_BODY_BYTES) throw tooLarge()
+  const chunks: Buffer[] = []
+  let size = 0
+  for await (const chunk of request as AsyncIterable<Buffer>) {
+    size += chunk.length
+    // Stop buffering; the 413 is answered and Node closes the connection with the rest unread.
+    if (size > MAX_BODY_BYTES) throw tooLarge()
+    chunks.push(chunk)
+  }
+  return Buffer.concat(chunks)
+}
+
 /** The JSON object in the body; with `fields`, a field it does not list is a 400 naming them. */
 async function readJson(request: IncomingMessage, route: string, fields?: readonly string[]) {
-  const body = await buffer(request)
+  const body = await readBody(request, route)
   if (body.length === 0) return {}
   let value: unknown
   try {
@@ -121,6 +137,8 @@ export async function startRemote({ router, server, options, getIndex, devServer
   const mcpUrl = `${storybookUrl(port)}${MCP_PATH}`
   // What each route takes. GET /storybook-nitroui/api serves it, and request errors point to it.
   const renderFields = ['storyId', 'args', 'globals', 'resetArgs', 'remount', 'timeoutMs', 'device'] as const
+  const screenshotFields = ['storyId', 'args', 'globals', 'resetArgs', 'timeoutMs', 'scope', 'device'] as const
+  const actionsFields = ['since', 'clear', 'device'] as const
   const testFields = ['include', 'tags', 'excludeTags', 'device', 'timeoutMs', 'screenshotsEnabled', 'updateScreenshots', 'screenshotDirectory', 'screenshots'] as const
   const routes = {
     'GET /info': 'Version, project root, ports and connected devices',
@@ -128,7 +146,9 @@ export async function startRemote({ router, server, options, getIndex, devServer
     'GET /state?device=': 'The story shown on the device, its args, the globals and the last render',
     'POST /render': `Select a story and/or change it, then wait for the native render. JSON body: { ${renderFields.join(', ')} }, all optional`,
     'GET /screenshot?storyId=&scope=canvas|screen&device=': 'PNG of the story canvas (or the whole screen) after it rendered',
-    'GET /actions?since=&clear=&device=': 'Logged actions (onPress and other handlers) after seq `since`; `clear=true` empties the log',
+    'POST /screenshot': `Renders like POST /render, then captures it. JSON body: { ${screenshotFields.join(', ')} }; answers { device, result, scale, png } with the PNG in base64`,
+    'GET /actions?since=&device=': 'Logged actions (onPress and other handlers) after seq `since`',
+    'POST /actions': `The same, and \`clear: true\` empties the log after reading it. JSON body: { ${actionsFields.join(', ')} }`,
     'GET /wait-for-device?device=&timeout=': 'Waits until a device connects (timeout in ms, default 120000)',
     'POST /test': `Renders stories as tests and streams NDJSON results. JSON body: { ${testFields.join(', ')} }`,
   }
@@ -155,9 +175,19 @@ export async function startRemote({ router, server, options, getIndex, devServer
     response.setHeader('Content-Type', 'image/png')
     response.end(result.png)
   })))
+  router.post(`${API_PATH}/screenshot`, guard(route(async (request, response) => {
+    const { device, scope, ...render } = await readJson(request, 'POST /screenshot', screenshotFields)
+    const result = await screenshot(device as string | undefined, { scope: scope === 'screen' ? 'screen' : 'canvas', render })
+    json(response, 200, { device: result.device, result: result.result, scale: result.scale, png: result.png.toString('base64') })
+  })))
   router.get(`${API_PATH}/actions`, guard(route(async (request, response) => {
     const params = query(request)
-    json(response, 200, await deviceActions(params.get('device') ?? undefined, Number(params.get('since') ?? 0), params.get('clear') === 'true'))
+    json(response, 200, await deviceActions(params.get('device') ?? undefined, Number(params.get('since') ?? 0)))
+  })))
+  // Clearing changes state, so it takes a POST: a page can make the browser send a GET (an <img>) without an Origin.
+  router.post(`${API_PATH}/actions`, guard(route(async (request, response) => {
+    const { device, since, clear } = await readJson(request, 'POST /actions', actionsFields)
+    json(response, 200, await deviceActions(device as string | undefined, Number(since ?? 0), clear === true))
   })))
   router.post(`${API_PATH}/test`, guard(route(async (request, response) => {
     const body = await readJson(request, 'POST /test', testFields) as TestRunOptions & { screenshotDirectory?: string; updateScreenshots?: boolean; screenshotsEnabled?: boolean }
@@ -171,6 +201,9 @@ export async function startRemote({ router, server, options, getIndex, devServer
         ? { directory: resolve(root, body.screenshotDirectory ?? join('.storybook', 'screenshots')), update: body.updateScreenshots, threshold: body.screenshots?.threshold, maxDiffRatio: body.screenshots?.maxDiffRatio }
         : undefined,
     }
+    // Refuse before the 200 and the stream start, so these errors keep their status.
+    if (isRunning()) throw new RequestError('A device test run is already in progress.', 409)
+    getRelay().findDevice(options.device)
     response.statusCode = 200
     response.setHeader('Content-Type', 'application/x-ndjson')
     const write = (line: unknown) => response.write(`${JSON.stringify(line)}\n`)

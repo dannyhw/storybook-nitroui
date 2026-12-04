@@ -208,12 +208,14 @@ routes and what each takes:
 
 - `GET /info`, `GET /devices`, `GET /state?device=`
 - `POST /render` with `{ storyId, args, globals, resetArgs, remount, timeoutMs, device }`
-- `GET /screenshot?storyId=…[&scope=screen]`, `GET /actions?since=…[&clear=true]`
+- `GET /screenshot?storyId=…[&scope=screen]` (PNG), or `POST /screenshot` with the render fields and `scope`
+  (JSON with the render result and the PNG in base64)
+- `GET /actions?since=…`, or `POST /actions` with `{ since, clear, device }` to also empty the log
 - `GET /wait-for-device`, `POST /test` (NDJSON)
 
 Errors are JSON `{ error }` that say what to fix: 400 for a body that is not JSON or has a field the route does
-not take, 404 for a device selector that matches nothing, 409 while a test run is in progress, and 503 when no
-device is connected.
+not take, 413 for a body over 1 MB, 404 for a device selector that matches nothing, 409 while a test run is in
+progress, and 503 when no device is connected. `POST /test` answers these before its NDJSON stream starts.
 
 ## Agents: `storybook tools nitroui`
 
@@ -233,7 +235,9 @@ bunx storybook tools nitroui get-actions --since 0
 bunx storybook tools nitroui                                         # every tool and its arguments
 ```
 
-Answers name the project root, so an answer from another project's Storybook stands out.
+`list-devices`, `get-state` and the MCP instructions name the project root, so an answer from another
+project's Storybook stands out. A render with warnings (an ignored arg, a play function the device skips) exits
+1, and so does `run-tests` when no story matches.
 
 ## MCP
 

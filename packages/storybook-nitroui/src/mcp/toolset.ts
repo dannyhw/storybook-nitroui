@@ -193,6 +193,9 @@ export function createNitroToolset(env: ToolsetEnvironment) {
         handler: async ({ stories, tags, screenshots, updateScreenshots, device: selector }, ctx) => {
           const summary = await api(ctx).test({ include: stories, tags, device: selector, screenshots, updateScreenshots })
           const failed = summary.results.filter((result) => result.status === 'failed')
+          if (summary.results.length === 0) {
+            return { ok: false, data: summary, markdown: `No stories to test${stories === undefined && tags === undefined ? ' (none is tagged `test`)' : ' match the filter'}. \`nitroui list-stories\` lists the story ids.` }
+          }
           return {
             ok: summary.failed === 0,
             data: summary,

@@ -60,10 +60,20 @@ export function runDeviceTests(getIndex: () => Promise<StoryIndex>, options: Tes
   if (running !== undefined) return Promise.reject(new RequestError('A device test run is already in progress.', 409))
   const store = experimental_getTestProviderStore(TEST_PROVIDER_ID)
   let summary: TestRunSummary | undefined
+  let failure: unknown
   const run = store.runWithState(async () => {
-    summary = await runTests(await getIndex(), options, onResult)
+    try {
+      summary = await runTests(await getIndex(), options, onResult)
+    } catch (error) {
+      failure = error
+      throw error
+    }
     // runWithState marks the provider crashed only when this throws, so failures are statuses.
-  }).then(() => summary!)
+  }).then(() => {
+    // runWithState swallows what the run threw (no device, an unknown selector): rethrow it.
+    if (summary === undefined) throw failure ?? new Error('The test run ended without a summary')
+    return summary
+  })
   running = run.finally(() => {
     running = undefined
   })

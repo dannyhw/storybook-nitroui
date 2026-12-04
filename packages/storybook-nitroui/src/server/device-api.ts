@@ -65,18 +65,14 @@ export function httpDeviceApi(origin: string): DeviceApi {
     return response
   }
   const post = (path: string, body: unknown) => call(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
-  const render = async (device: Selector, params: RenderParams) => await (await post('/render', { ...params, device })).json() as { device: DeviceSummary; result: RenderResult }
-
   return {
     devices: async () => ((await (await call('/devices')).json()) as { devices: DeviceSummary[] }).devices,
-    render,
+    render: async (device, params) => await (await post('/render', { ...params, device })).json() as { device: DeviceSummary; result: RenderResult },
     state: async (device) => await (await call('/state', { query: { device } })).json() as { device: DeviceSummary; state: DeviceState },
-    actions: async (device, since, clear) => await (await call('/actions', { query: { device, since, clear } })).json() as { device: DeviceSummary; actions: ActionRecord[]; last: number },
+    actions: async (device, since, clear) => await (await post('/actions', { device, since, clear })).json() as { device: DeviceSummary; actions: ActionRecord[]; last: number },
     screenshot: async (selector, { scope, render: params }) => {
-      // Render first (an empty render reports the shown story), then capture that device.
-      const { device, result } = await render(selector, params ?? {})
-      const png = Buffer.from(await (await call('/screenshot', { query: { device: device.key, scope } })).arrayBuffer())
-      return { device, result, png }
+      const { device, result, png, scale } = await (await post('/screenshot', { ...params, scope, device: selector })).json() as { device: DeviceSummary; result: RenderResult; png: string; scale?: number }
+      return { device, result, png: Buffer.from(png, 'base64'), scale }
     },
     test: async ({ screenshots, updateScreenshots, ...options }) => {
       const response = await post('/test', { ...options, screenshotsEnabled: screenshots, updateScreenshots })
