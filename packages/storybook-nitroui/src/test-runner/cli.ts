@@ -132,6 +132,7 @@ function printResult(result: StoryTestResult) {
     console.log(`    ${error.message.split('\n').join('\n    ')}`)
     for (const frame of sourceFrames(error.stack)) console.log(`      ${frame}`)
   }
+  for (const warning of result.warnings ?? []) console.log(`    ⚠ ${warning}`)
 }
 
 /**
@@ -225,7 +226,8 @@ function junit(summary: TestRunSummary) {
     const body = result.status === 'failed'
       ? `<failure message="${xml(result.errors[0]?.message ?? 'failed')}">${xml(result.errors.map((error) => error.stack ?? error.message).join('\n\n'))}</failure>`
       : result.status === 'skipped' ? '<skipped/>' : ''
-    return `    <testcase classname="${xml(result.title)}" name="${xml(result.name)}" time="${(result.durationMs / 1000).toFixed(3)}">${body}</testcase>`
+    const warnings = result.warnings === undefined ? '' : `<system-out>${xml(result.warnings.map((warning) => `Warning: ${warning}`).join('\n'))}</system-out>`
+    return `    <testcase classname="${xml(result.title)}" name="${xml(result.name)}" time="${(result.durationMs / 1000).toFixed(3)}">${body}${warnings}</testcase>`
   })
   return `<?xml version="1.0" encoding="UTF-8"?>
 <testsuites>

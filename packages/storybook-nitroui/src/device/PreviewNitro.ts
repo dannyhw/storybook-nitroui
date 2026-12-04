@@ -21,6 +21,29 @@ export function createPreview(options: {
   view: NitroView
 }): PreviewNitro {
   let index = options.index
+  let preview: NitroPreview | undefined
+  /** Stories prepared with a play function, recorded per render so a quickly replaced one keeps its warning. */
+  const withPlay = new Set<StoryId>()
+
+  // Core runs a story's play function only when the render's `renderOptions.autoplay` is on (web
+  // turns it off in embed mode). Its play phase starts with `window?.addEventListener(...)`, which
+  // throws "Property 'window' doesn't exist" on Hermes, and `canvas` and `userEvent` need a DOM, so
+  // the device turns autoplay off and renders the story, as @storybook/react-native does unless its
+  // experimental `playFn` flag is on. The remote reports it (`hasSkippedPlayFunction`).
+  // TODO: run play functions once NitroUI can query views and simulate input.
+  // `prepareForStory` is the last call before core starts the render it just made current.
+  const { view } = options
+  view.onPrepareForStory = (story) => {
+    const render = preview?.currentRender as unknown as StoryRenderInternals | undefined
+    if (render?.type === 'story' && render.story === story) {
+      render.renderOptions.autoplay = false
+      // A play function that destructures `mount` would otherwise be what mounts the story.
+      if (story.playFunction !== undefined) story.usesMount = false
+    }
+    // Kept per story: an HMR update that removes the play function clears it.
+    if (story.playFunction !== undefined) withPlay.add(story.id)
+    else withPlay.delete(story.id)
+  }
 
   class NitroPreview extends PreviewWithSelection<NitroRenderer> {
     private renderQueue: Promise<void> = Promise.resolve()
@@ -28,6 +51,10 @@ export function createPreview(options: {
     // `initialize()` runs from the constructor, so this must be a method, not a patched property.
     async getStoryIndexFromServer() {
       return index
+    }
+
+    hasSkippedPlayFunction(storyId: StoryId) {
+      return withPlay.has(storyId)
     }
 
     /** Replaces the bundled index after an HMR update of the generated modules. */
@@ -60,11 +87,23 @@ export function createPreview(options: {
     }
   }
 
-  return new NitroPreview(options.importFn, options.getProjectAnnotations, options.selectionStore, options.view)
+  preview = new NitroPreview(options.importFn, options.getProjectAnnotations, options.selectionStore, view)
+  return preview
 }
+
+/** The parts of core's `StoryRender` (not exported) the device changes. */
+type StoryRenderInternals = { type: string; story?: unknown; renderOptions: { autoplay: boolean } }
+
+/**
+ * The warning a render result carries for a story with a play function. It holds for every render of
+ * the story (core runs `play` only on a fresh render or a remount, even on web), not only the first.
+ */
+export const PLAY_FUNCTION_SKIPPED = 'This story has a play function, which does not run on the device: play functions need a DOM. Check the story with args, actions and screenshots instead.'
 
 /** The preview `createPreview` returns. Named, so the published declarations don't spell out the class. */
 export type PreviewNitro = PreviewWithSelection<NitroRenderer> & {
   /** Replaces the bundled index after an HMR update of the generated modules. */
   setStoryIndex(next: StoryIndex): Promise<void>
+  /** Whether the story was last prepared with a play function, which the device does not run. */
+  hasSkippedPlayFunction(storyId: StoryId): boolean
 }

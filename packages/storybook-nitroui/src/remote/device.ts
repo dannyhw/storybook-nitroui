@@ -30,6 +30,7 @@ import {
 } from 'storybook/internal/core-events'
 import { isJSON, parse, stringify } from 'telejson'
 import type { StorybookRuntime } from '../device/runtime'
+import { PLAY_FUNCTION_SKIPPED } from '../device/PreviewNitro'
 import { symbolicateStack } from '../device/symbolicate'
 import { canvasInsets } from '../device/ui/preview/canvasInsets'
 import { installId } from './installId'
@@ -306,10 +307,12 @@ export class DeviceRemote {
       const header = error.stack.split('\n').filter((line, index, lines) => index < lines.findIndex((other) => /^\s*at /.test(other)))
       return { ...error, stack: [...header, frames].join('\n') }
     }))
+    const warnings = this.runtime.preview.hasSkippedPlayFunction(storyId) ? [PLAY_FUNCTION_SKIPPED] : []
     const result: RenderResult = {
       storyId,
       status: status === 'rendered' && errors.length > 0 ? 'errored' : status,
       errors,
+      ...(warnings.length > 0 ? { warnings } : {}),
       durationMs,
       frame,
       window: windowSize,

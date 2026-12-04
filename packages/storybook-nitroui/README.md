@@ -186,10 +186,11 @@ browser Storybook. The device stays the source of truth:
 After a story commits natively and two frames have passed, the device channel emits
 `storybook-nitroui/story-rendered-natively` with this payload:
 
-`{ storyId, status: 'rendered' | 'errored' | 'missing', errors, durationMs, frame, window, canvasVisible }`
+`{ storyId, status: 'rendered' | 'errored' | 'missing', errors, warnings?, durationMs, frame, window, canvasVisible }`
 
 `errors` includes render errors, `STORY_THREW_EXCEPTION`, and uncaught timer, `requestAnimationFrame` and
-promise errors. `frame` is the canvas rectangle in window points.
+promise errors. `warnings` lists problems that don't fail the render, such as a skipped `play` function. `frame`
+is the canvas rectangle in window points.
 
 Screenshots use simulator tooling (`xcrun simctl io <udid> screenshot`, or `adb exec-out screencap`) cropped
 to `frame`. The simulator is found from the `/device/<UDID>` suffix, then from the app's launch arguments, then
@@ -250,7 +251,9 @@ nitro-storybook stop
 - **Tag filters.** An explicit `--tags` filter also selects stories tagged `!test`. `Examples/Test runner` in the
   example app holds deliberately failing stories: `--tags failing-demo`.
 - **Remounting.** Each story is remounted with its initial args.
-- **No play functions.** NitroUI has no API to query views or simulate input yet.
+- **No play functions.** NitroUI has no API to query views or simulate input yet. A story with a `play` function
+  renders without running it, and passes with a warning that its play function does not run on the device, which the render API
+  (`warnings`) and the MCP tools report too.
 
 ## Manager UI
 
@@ -436,4 +439,5 @@ Each is marked with a `// TODO:` in the source.
 - NitroUI's dev client reports every `console.error` in its dev error pill, with no way to log an error without a report or to remove one report. A story's render error shows in the canvas, as on web, so its logs go to the native log only (`src/device/shims.ts`, `src/renderer/storyErrors.ts`). This gives up the pill's source card and open-in-editor for story render errors; the canvas error card shows the symbolicated stack. Other console errors and build errors still show.
 - `View` has no accessibility props (label, role, state). Icon buttons, tabs and text buttons in the manager use the `Accessible` view from `storybook-nitroui-containers`, which sets them natively.
 - NitroUI has no JS API for the device's own name, so `src/server/host-devices.ts` looks it up with `simctl`, `devicectl` or `adb` from the UDID or serial in the server URL. A physical phone launched without one, for example from Xcode, shows its ID instead.
+- NitroUI has no API to query views or simulate input, and Hermes has no `window`, which core's play phase uses. The device turns core's `autoplay` render option off (`src/device/PreviewNitro.ts`), so stories with a `play` function render without it, and the render result carries a warning.
 - The web preview's browser-only addons (`@storybook/addon-*` preview annotations, such as addon-mcp's) are left out of the device bundle because they touch `window`.
