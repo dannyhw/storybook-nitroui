@@ -164,7 +164,7 @@ export async function startRemote({ router, server, options, getIndex, devServer
   } catch (error) {
     logger.debug(`storybook-nitroui: toolset already registered: ${String(error)}`)
   }
-  const mcp = guard(createMcpHandler({ origin: `http://localhost:${port}`, version, deviceToolset: toolset }) as Handler)
+  const mcp = guard(createMcpHandler({ origin: storybookUrl(port), version, deviceToolset: toolset }) as Handler)
   router.post(MCP_PATH, mcp)
   router.get(MCP_PATH, mcp)
   router.delete(MCP_PATH, mcp)

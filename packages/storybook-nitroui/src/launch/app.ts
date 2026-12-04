@@ -53,8 +53,13 @@ export async function prepareApp(options: AppOptions): Promise<AppResult> {
   const memory = readMemory<Memory>(root, 'builds', { builds: {}, installs: {} })
   const target = await buildTarget(device)
   const previous = memory.builds[target]
+  // Every run ends in a relaunch, and an install or rebuild replaces the app anyway. Stopped now, an
+  // app left open from an earlier run can't connect to the Storybook that starts meanwhile and then
+  // drop off again. A failed build leaves it stopped.
+  const knownId = previous?.id ?? await installedId(root)
+  if (knownId !== undefined) await terminateApp(device, knownId)
   if (options.skipBuild) {
-    const id = previous?.id ?? await installedId(root)
+    const id = knownId
     if (id === undefined) throw new CommandError('No build of the app yet', 'Run without --no-build once.')
     return { id, built: false, installed: false }
   }
@@ -65,9 +70,6 @@ export async function prepareApp(options: AppOptions): Promise<AppResult> {
   let buildMs: number | undefined
   if (options.rebuild || app === undefined || app.fingerprint !== fingerprint || !existsSync(app.path)) {
     options.log(app === undefined ? 'Building the app (first run)' : options.rebuild ? 'Building the app (--rebuild)' : 'Native code changed; building the app')
-    // The install replaces a running app anyway. Stopped now, it can't connect to the Storybook that
-    // starts during the build and then drop off again when the install ends it.
-    if (app !== undefined) await terminateApp(device, app.id)
     const started = Date.now()
     app = { ...(await build(options, target)), fingerprint }
     buildMs = Date.now() - started

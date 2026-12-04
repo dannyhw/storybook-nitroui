@@ -8,7 +8,7 @@ import type { StoryIndexGenerator } from 'storybook/internal/core-server'
 import { logger } from 'storybook/internal/node-logger'
 import type { Builder, Options, StoryIndex } from 'storybook/internal/types'
 import { DEFAULT_DEVICE_PORT, ENV, getFrameworkOptions, type FrameworkOptions } from '../frameworkOptions.ts'
-import { freePort, isPortFree } from '../launch/net.ts'
+import { freePort, isPortFree, lanAddress } from '../launch/net.ts'
 import { removeServerState, writeServerState } from '../launch/state.ts'
 import {
   argTypesCode,
@@ -138,7 +138,7 @@ export const start: NitroBuilder['start'] = async ({ options, startTime, router,
   })
   cleanup = () => removeServerState(root, storybookPort, process.pid)
 
-  const devServerURL = `http://${host === undefined || host === 'lan' ? 'localhost' : host}:${port}`
+  const devServerURL = `http://${host === undefined ? 'localhost' : host === 'lan' ? lanAddress() ?? 'localhost' : host}:${port}`
   // `nitro-storybook ios|android` launches the app itself; after a bare `storybook dev`, say how.
   logger.info(process.env[ENV.launcher] === '1'
     ? `storybook-nitroui: NitroUI dev server on ${devServerURL}`

@@ -2,7 +2,7 @@
  * `nitro-storybook test`: renders stories on a simulator or emulator through a running
  * `storybook dev` and exits non-zero when one fails. Results also show in the web sidebar.
  *
- *   nitro-storybook test [--url http://localhost:6006] [--stories id,title*] [--tags test]
+ *   nitro-storybook test [--url http://127.0.0.1:6006] [--stories id,title*] [--tags test]
  *     [--device <id|key|label|ios|android>] [--screenshots] [--update] [--junit report.xml]
  *     [--start] [--launch ios|android --bundle-id <id> [--udid <udid|booted>] [--serial <adb serial>]]
  */
@@ -10,13 +10,15 @@ import { execFileSync, spawn, type ChildProcess } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
+import { ENV } from '../frameworkOptions.ts'
 import { API_PATH } from '../remote/protocol.ts'
+import { storybookUrl } from '../launch/net.ts'
 import { runningServers } from '../launch/state.ts'
 import type { StoryTestResult, TestRunSummary } from './run.ts'
 
 const USAGE = `Usage: nitro-storybook test [options]
 
-  --url <url>            Storybook dev server (default: this project's running one, else http://localhost:6006)
+  --url <url>            Storybook dev server (default: this project's running one, else http://127.0.0.1:6006)
   --stories <list>       Story ids, id prefixes, titles or globs, comma separated (default: stories tagged "test")
   --tags <list>          Only stories with these tags
   --device <selector>    Device id, key (ios:<udid>), label or platform (default: most recent)
@@ -62,13 +64,13 @@ export async function main(argv: string[]) {
   }
   const list = (items: string[] | undefined) => items?.flatMap((item) => item.split(',')).map((item) => item.trim()).filter(Boolean)
   const running = runningServers(process.cwd())[0]
-  const base = new URL(values.url ?? (running === undefined ? 'http://localhost:6006' : `http://localhost:${running.storybookPort}`))
+  const base = new URL(values.url ?? storybookUrl(running?.storybookPort ?? 6006))
   const api = (path: string) => new URL(`${API_PATH}${path}`, base).href
   const wait = Number(values.wait)
   let storybook: ChildProcess | undefined
 
   try {
-    if (values.start) storybook = startStorybook(base)
+    if (values.start) storybook = startStorybook(base, values.launch !== undefined)
     const info = await waitForStorybook(api('/info'), wait, storybook)
 
     let device = values.device
@@ -129,10 +131,13 @@ function printResult(result: StoryTestResult) {
   for (const error of result.errors) console.log(`    ${error.message.split('\n').join('\n    ')}`)
 }
 
-function startStorybook(base: URL) {
+function startStorybook(base: URL, launches: boolean) {
   const port = base.port === '' ? '6006' : base.port
   console.log(`Starting storybook dev on port ${port}`)
-  const child = spawn('bunx', ['storybook', 'dev', '--ci', '--port', port], { stdio: ['ignore', 'inherit', 'inherit'] })
+  // As in `nitro-storybook ios|android`: no upgrade suggestion for the pinned Storybook, and no
+  // how-to-launch hint when --launch starts the app.
+  const env = launches ? { ...process.env, [ENV.launcher]: '1' } : process.env
+  const child = spawn('bunx', ['storybook', 'dev', '--ci', '--no-version-updates', '--port', port], { stdio: ['ignore', 'inherit', 'inherit'], env })
   return child
 }
 
