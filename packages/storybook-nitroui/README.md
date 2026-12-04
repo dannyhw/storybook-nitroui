@@ -217,6 +217,12 @@ Errors are JSON `{ error }` that say what to fix: 400 for a body that is not JSO
 not take, 413 for a body over 1 MB, 404 for a device selector that matches nothing, 409 while a test run is in
 progress, and 503 when no device is connected. `POST /test` answers these before its NDJSON stream starts.
 
+A `storyId` (here, in the device tools and in `nitro-storybook --story`) is resolved against the story index
+before anything reaches the device, as the web manager's `selectStory` does. It can be a story id, a
+`Title/Name` path, a component title or id (its first story), or the end of exactly one story or component
+id (`button--primary`). Anything else is answered with a 404 that lists the closest ids, or a 400 when it
+names several stories.
+
 ## Agents: `storybook tools nitroui`
 
 The device tools are the `nitroui` toolset in Storybook's toolset registry, so Storybook's own
@@ -239,12 +245,6 @@ bunx storybook tools nitroui                                         # every too
 project's Storybook stands out. A call exits 1 when the story errored, is missing or timed out, or when the
 request was wrong (an unknown device, bad arguments), and `run-tests` also when no story matches. `warnings`,
 such as a play function the device skips, are printed but don't fail the call.
-
-A `storyId` (here, in the MCP tools and in `nitro-storybook --story`) is resolved against the story index
-before anything reaches the device, as the web manager's `selectStory` does. It can be a story id, a
-`Title/Name` path, a component title or id (its first story), or the end of exactly one story or component
-id (`button--primary`). Anything else is answered with a 404 that lists the closest ids, or a 400 when it
-names several stories.
 
 ## MCP
 

@@ -11,3 +11,6 @@ nothing, and args and globals no longer wait 15 s for a story that has left the 
 
 A test of a story that is already open no longer passes when the story throws after mounting: the device
 resets its args before remounting it, so the remount's errors are the ones reported.
+
+`nitroui-list-stories` and `nitro-storybook test --stories` also match the end of an id or title, so
+`button` lists the `components-button--*` stories.

@@ -56,7 +56,10 @@ export async function screenshot(selector: DeviceSelector, getIndex: GetIndex, o
 }
 
 export type StoryFilter = {
-  /** Story ids, id prefixes (`components-button`), titles, or `*` globs over ids and titles. */
+  /**
+   * Story ids, id prefixes (`components-button`), titles, the end of an id or title (`button`,
+   * `button--primary`, as story ids resolve), or `*` globs over ids and titles.
+   */
   include?: string[]
   /** Tags a story must have. Stories tagged `!test` (without `test`) are skipped unless named. */
   tags?: string[]
@@ -69,7 +72,12 @@ function matcher(pattern: string) {
     return (value: string) => regex.test(value)
   }
   const lower = pattern.toLowerCase()
-  return (value: string) => value.toLowerCase() === lower || value.toLowerCase().startsWith(lower.endsWith('-') ? lower : `${lower}-`) || value.toLowerCase().startsWith(`${lower}--`) || value.toLowerCase().startsWith(`${lower}/`)
+  return (value: string) => {
+    const v = value.toLowerCase()
+    return v === lower || v.startsWith(lower.endsWith('-') ? lower : `${lower}-`) || v.startsWith(`${lower}--`) || v.startsWith(`${lower}/`)
+      // The end of a component or story id, or of a title, from a separator.
+      || v.endsWith(`-${lower}`) || v.includes(`-${lower}--`) || v.endsWith(`/${lower}`)
+  }
 }
 
 export function selectStories(index: StoryIndex, filter: StoryFilter = {}, forTests = false): IndexEntry[] {
