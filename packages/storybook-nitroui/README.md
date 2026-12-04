@@ -105,6 +105,21 @@ next free port; `nitro-ui start` keeps 8081). Launch the installed Debug app aga
 - On macOS the server also advertises itself over Bonjour (`_nitroui._tcp`) as "<project> Storybook", so it
   shows in the NitroUI dev launcher's server list.
 
+### Open in editor
+
+NitroUI's dev error sheet (the error pill, then the source card or a stack frame) can open the source
+in your editor, as it does under `nitro-ui start`. The device dev server opens it with
+[`launch-editor`](https://github.com/vitejs/launch-editor), the same package NitroUI and web Storybook
+use: it uses the editor in `LAUNCH_EDITOR` (for example `LAUNCH_EDITOR=cursor`), or else guesses from the
+running editors, then `VISUAL` and `EDITOR`. Set it in the environment that starts Storybook:
+
+```sh
+LAUNCH_EDITOR=code bunx nitro-storybook ios
+```
+
+The device never sends a path, only an id that `/symbolicate` handed out for a source-mapped location,
+so the server only opens files that are in the bundle.
+
 Adding, renaming or deleting a story file regenerates the index and hot-updates the device. Editing a
 story or component goes through React Refresh, and editing `preview.tsx` swaps the project annotations.
 
@@ -392,7 +407,7 @@ registerApp(() => <Storybook manager={MyManager} />)
 
 Each is marked with a `// TODO:` in the source.
 
-- NitroUI's dev server has no plugin or route hook, so `src/server/dev-server.ts` re-implements its protocol (`/client.js`, `/app.js`, `/hmr`, `/symbolicate`, `/assets`) with Storybook's virtual modules added.
+- NitroUI's dev server has no plugin or route hook, so `src/server/dev-server.ts` re-implements its protocol (`/client.js`, `/app.js`, `/hmr`, `/symbolicate`, `/open-in-editor`, `/assets`) with Storybook's virtual modules added.
 - `refreshPlugin` and `optimizeNitroReexports` are not exported from `nitro-ui-bundler`. The first is copied and the second is loaded by file path.
 - There is no API to host a second React root inside a view. `renderRoot` gets a proxy controller whose `view` is the canvas view.
 - The console formatter `JSON.stringify`s whole objects, and Storybook objects run Hermes out of memory. Console output is bounded in `src/device/shims.ts`.
