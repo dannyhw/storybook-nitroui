@@ -155,6 +155,8 @@ export function GlobalsPanel() {
                   <Switch
                     value={viewportGlobal.isRotated === true}
                     disabled={locked('viewport')}
+                    // Web's toolbar button is "Rotate viewport"; the visible "Rotate" text beside it is not tied to it.
+                    accessibilityLabel="Rotate viewport"
                     onValueChange={(isRotated) => set('viewport', { ...viewportGlobal, isRotated })}
                   />
                 </View>

@@ -10,6 +10,8 @@ export declare class NativeSwitch extends View {
   public constructor()
   value: boolean
   enabled: boolean
+  /** What VoiceOver, TalkBack and UI automation call the control, such as the arg name. */
+  accessibilityLabel: string | undefined
   /** Replaces the callback for user changes. Programmatic `value` updates do not call it. */
   setOnValueChange(listener: ((value: boolean) => void) | undefined): void
 }

@@ -113,7 +113,7 @@ export function ObjectControl(props: ControlProps) {
           {error === undefined ? null : <Text fontSize={12} color={theme.error} layout={{ marginTop: 4 }}>{error}</Text>}
         </View>
       ) : (
-        <TreeNode path={[]} name={undefined} value={props.value} root={props.value} readOnly={readOnly} onChange={props.onChange} depth={0} />
+        <TreeNode path={[]} name={undefined} spokenName={props.name} value={props.value} root={props.value} readOnly={readOnly} onChange={props.onChange} depth={0} />
       )}
     </View>
   )
@@ -163,9 +163,11 @@ function AddButton({ title, onPress, theme }: { title: string; onPress: () => vo
   )
 }
 
-function TreeNode({ path, name, value, root, readOnly, onChange, depth, onRemove }: {
+function TreeNode({ path, name, spokenName, value, root, readOnly, onChange, depth, onRemove }: {
   path: Path
   name: string | undefined
+  /** The accessibility name of a leaf: the arg name at the root, "parent 2" for array items, else the key. */
+  spokenName: string | undefined
   value: unknown
   root: unknown
   readOnly: boolean
@@ -186,7 +188,7 @@ function TreeNode({ path, name, value, root, readOnly, onChange, depth, onRemove
       <View layout={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 34 }}>
         {label}
         <View layout={{ flex: 1 }}>
-          <Leaf value={value} readOnly={readOnly} onChange={(next) => onChange(setAt(root, path, next))} />
+          <Leaf name={spokenName} value={value} readOnly={readOnly} onChange={(next) => onChange(setAt(root, path, next))} />
         </View>
         {remove}
       </View>
@@ -232,6 +234,7 @@ function TreeNode({ path, name, value, root, readOnly, onChange, depth, onRemove
               key={String(key)}
               path={[...path, key]}
               name={String(key)}
+              spokenName={Array.isArray(value) && spokenName !== undefined ? `${spokenName} ${key}` : String(key)}
               value={child}
               root={root}
               readOnly={readOnly}
@@ -252,11 +255,11 @@ function structuredCloneLike(value: unknown): unknown {
 }
 
 /** A primitive in place: text and numbers in a field, booleans in a switch, the rest read-only. */
-function Leaf({ value, readOnly, onChange }: { value: unknown; readOnly: boolean; onChange: (value: unknown) => void }) {
+function Leaf({ name, value, readOnly, onChange }: { name: string | undefined; value: unknown; readOnly: boolean; onChange: (value: unknown) => void }) {
   const theme = useTheme()
   const commit = useDebouncedCommit(onChange, 250)
   const [invalid, setInvalid] = useState(false)
-  if (typeof value === 'boolean') return <Switch value={value} disabled={readOnly} onValueChange={onChange} layout={{ alignSelf: 'flex-start' }} />
+  if (typeof value === 'boolean') return <Switch value={value} disabled={readOnly} onValueChange={onChange} accessibilityLabel={name} layout={{ alignSelf: 'flex-start' }} />
   if (typeof value === 'string') return <Field text={value} disabled={readOnly} onText={commit} />
   if (typeof value === 'number') {
     return (

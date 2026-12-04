@@ -35,6 +35,10 @@ final class HybridNativeSlider: HybridNativeSliderSpec {
   var minimumValue: Double = 0
   var maximumValue: Double = 1
   var step: Double = 0
+  var accessibilityLabel: String? {
+    get { view.accessibilityLabel }
+    set { view.accessibilityLabel = newValue }
+  }
   var enabled: Bool {
     get { view.isEnabled }
     set { view.isEnabled = newValue }
