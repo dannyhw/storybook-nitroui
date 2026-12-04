@@ -6,14 +6,15 @@ import com.margelo.nitro.renderer.LayoutNode
 /**
  * Measures a control's content view for the NitroUI layout engine, in points.
  * `ViewState(view, measure)` is public in NitroUI 0.3.0, so Android controls size themselves.
- * With [fillWidth] the control takes the width it is offered, or [defaultWidth] when unconstrained.
+ * With [fillWidth] the control takes the width it is offered. When unconstrained it takes
+ * [defaultWidth], or its own natural width when [defaultWidth] is null.
  */
-internal fun contentMeasure(content: View, fillWidth: Boolean = false, defaultWidth: Float = 200f): LayoutNode.Measure =
+internal fun contentMeasure(content: View, fillWidth: Boolean = false, defaultWidth: Float? = 200f): LayoutNode.Measure =
   LayoutNode.Measure { width, widthMode, height, heightMode ->
     val density = content.resources.displayMetrics.density
     val widthSpec =
-      if (fillWidth) {
-        val points = if (widthMode == MODE_UNDEFINED) defaultWidth else width
+      if (fillWidth && (widthMode != MODE_UNDEFINED || defaultWidth != null)) {
+        val points = if (widthMode == MODE_UNDEFINED) defaultWidth ?: 0f else width
         View.MeasureSpec.makeMeasureSpec(pixels(points, density), View.MeasureSpec.EXACTLY)
       } else {
         measureSpec(width, widthMode, density)
