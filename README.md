@@ -132,8 +132,8 @@ bunx nitro-storybook ios --detach --json
 
 This prints one JSON event per line on stdout and returns after `ready`, which has the `storybookUrl` and
 `mcpUrl`; progress lines go to stderr. A native build first prints
-`{"event":"building","target":"ios-simulator","reason":"first run","log":"…/build-ios-simulator.log"}`, and
-nothing else reaches stdout until `built`. The first build takes several minutes (3–5 on a cold Xcode or Gradle
+`{"event":"building","target":"ios-simulator","reason":"first run","log":"…/build-ios-simulator.log"}`; until
+`built`, the only other event is `storybook`, as Storybook starts alongside the build. The first build takes several minutes (3–5 on a cold Xcode or Gradle
 cache), so give the command a timeout of 10 minutes, or run it in the background and wait for `ready`.
 `--timeout` covers starting Storybook and waiting for the device, not the build. If the command is stopped
 mid-build, run it again: it reuses the detached Storybook and continues the build from Xcode's or Gradle's cache.
