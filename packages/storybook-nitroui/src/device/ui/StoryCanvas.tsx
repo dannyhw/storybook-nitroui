@@ -5,7 +5,7 @@ import { getStorybook } from '../runtime.ts'
 import { useStore } from '../Store.ts'
 import { canvasInsets } from './preview/canvasInsets.ts'
 import { EmptyMessage } from './primitives.tsx'
-import { storyEntries } from './sidebar/tree.ts'
+import { mainConfigPath } from './sidebar/StoryTree.tsx'
 import { useTheme } from './theme.ts'
 
 /**
@@ -42,7 +42,7 @@ function CanvasOverlay() {
         {empty ? (
           <EmptyMessage
             title="Your Storybook is empty"
-            description="Add a story file that matches the stories globs in .storybook/main.ts. It shows up here when you save it."
+            description={`Add a story file that matches the stories globs in ${mainConfigPath()}. It shows up here when you save it.`}
           />
         ) : (
           <EmptyMessage title="No preview" description="No story is selected. Pick one from the sidebar." />
@@ -70,8 +70,11 @@ function CanvasOverlay() {
   return null
 }
 
-/** True when the index has no stories to show (no files match, or none of them export a story). */
+/**
+ * True when the index has no entries at all (no files match, or none of them export a story). Like
+ * core's `*` selection, it counts every entry, so a project whose stories are all `!dev` still renders.
+ */
 function useStoryIndexEmpty() {
   const index = useStoryIndex()
-  return useMemo(() => storyEntries(index).length === 0, [index])
+  return useMemo(() => Object.keys(index.entries).length === 0, [index])
 }

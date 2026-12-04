@@ -7,6 +7,7 @@ import { useStore } from '../../Store.ts'
 import { Icon } from '../icons/Icon.tsx'
 import { TreeChevronIcon } from '../icons/managerIcons.ts'
 import { BookmarkHollowIcon, CloseIcon, ComponentIcon, FilterIcon, FolderIcon, SearchIcon, SweepIcon } from '../icons/storybookIcons.ts'
+import { storybookConfig } from '../../runtime.ts'
 import { useRenderCount } from '../perf.ts'
 import { Dot, IconButton, TextButton, useTap } from '../primitives.tsx'
 import { modifiedStories, readUiValue, writeUiValue } from '../session.ts'
@@ -62,8 +63,9 @@ export function StoryTree({ onSelect, highlightSelection = true, bottomPadding =
   const openByDefault = entries.length <= 60
   // Selection only changes which component is open by default; highlighting is done per row.
   const selectedForTree = expanded.size === 0 && !openByDefault ? selected : undefined
+  // With nothing to list, `EmptyTree` says why, also while searching.
   const rows = useMemo(
-    () => (query.trim() === '' ? treeRows(tree, expanded, selectedForTree, openByDefault) : searchRows(entries, query)),
+    () => (entries.length === 0 ? [] : query.trim() === '' ? treeRows(tree, expanded, selectedForTree, openByDefault) : searchRows(entries, query)),
     [tree, expanded, selectedForTree, openByDefault, entries, query],
   )
   const rowsRef = useRef(rows)
@@ -126,7 +128,7 @@ export function StoryTree({ onSelect, highlightSelection = true, bottomPadding =
         </View>
       ) : null}
       {/* Like web's sidebar, say why there is nothing to show instead of an empty list. */}
-      {entries.length === 0 && query.trim() === '' ? (
+      {entries.length === 0 ? (
         <EmptyTree
           filtered={tags.length > 0 && storyEntries(index).length > 0}
           onClearFilters={() => {
@@ -164,10 +166,15 @@ function EmptyTree({ filtered, onClearFilters }: { filtered: boolean; onClearFil
   return (
     <View layout={{ paddingHorizontal: 20, paddingVertical: 8, gap: 6 }}>
       <Text fontSize={14} color={theme.textColor}>Oh no! Your Storybook is empty. This can happen when:</Text>
-      <Bullet theme={theme}>The stories globs in .storybook/main.ts do not match any files.</Bullet>
+      <Bullet theme={theme}>{`The stories globs in ${mainConfigPath()} do not match any files.`}</Bullet>
       <Bullet theme={theme}>You have no stories defined in your story files.</Bullet>
     </View>
   )
+}
+
+/** The project's main config file, as the builder found it (`--config-dir`, `.js` or `.ts`). */
+export function mainConfigPath(): string {
+  return storybookConfig.mainConfig ?? '.storybook/main.ts'
 }
 
 function Bullet({ theme, children }: { theme: Theme; children: string }) {
