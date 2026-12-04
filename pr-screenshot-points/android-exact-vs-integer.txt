@@ -1,0 +1,3 @@
+device pixels      : 1080x2111 image, button 284x115 at (398,998) -> exact dp: button w/scale
+area-average to dp : 411x804 image, button 107x44 at (152,380)  (108 ms)
+patch, factor 3   : 360x703 image, button 94x38 at (133,333)  (265 ms)

@@ -1,0 +1,8 @@
+text: Story `components-button--primary` on iPhone 18 Pro · iOS: **rendered** in 25 ms. | Screenshot saved to /Users/danielwilliams/.t3/worktrees/storybook-nitroui/t3-7851a436-bf17e6116d5a2eaf/apps/example/.nitro/storybook/screenshots/components-button--primary-ios-canvas.png (device pixels, 3x the image 
+image: 402x737, base64 6 KB, ~395 image tokens (API resize to 402x737), tool call 928 ms
+text: Story `components-button--primary` on iPhone 18 Pro · iOS: **rendered** in 30 ms. | Screenshot saved to /Users/danielwilliams/.t3/worktrees/storybook-nitroui/t3-7851a436-bf17e6116d5a2eaf/apps/example/.nitro/storybook/screenshots/components-button--primary-ios-screen.png (device pixels, 3x the image 
+image: 402x874, base64 18 KB, ~468 image tokens (API resize to 402x874), tool call 783 ms
+text: Story `components-button--primary` on nitroui_b · Android: **rendered** in 464 ms. | Screenshot saved to /Users/danielwilliams/.t3/worktrees/storybook-nitroui/t3-7851a436-bf17e6116d5a2eaf/apps/example/.nitro/storybook/screenshots/components-button--primary-android-canvas.png (device pixels, 2.625x t
+image: 411x804, base64 7 KB, ~441 image tokens (API resize to 411x804), tool call 1439 ms
+text: Story `components-button--primary` on nitroui_b · Android: **rendered** in 47 ms. | Screenshot saved to /Users/danielwilliams/.t3/worktrees/storybook-nitroui/t3-7851a436-bf17e6116d5a2eaf/apps/example/.nitro/storybook/screenshots/components-button--primary-android-screen.png (device pixels, 2.625x th
+image: 411x923, base64 18 KB, ~506 image tokens (API resize to 411x923), tool call 539 ms

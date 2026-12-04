@@ -1,0 +1,4 @@
+text: Story `components-button--primary` on iPhone 18 Pro · iOS: **rendered** in 159 ms. | Screenshot saved to /Users/danielwilliams/.t3/worktrees/storybook-nitroui/t3-7851a436-bf17e6116d5a2eaf/apps/example/.nitro/storybook/screenshots/components-button--primary-ios-canvas.png
+image: 1206x2211, base64 27 KB, ~1533 image tokens (API resize to 792x1452), tool call 944 ms
+text: Story `components-button--primary` on iPhone 18 Pro · iOS: **rendered** in 21 ms. | Screenshot saved to /Users/danielwilliams/.t3/worktrees/storybook-nitroui/t3-7851a436-bf17e6116d5a2eaf/apps/example/.nitro/storybook/screenshots/components-button--primary-ios-screen.png
+image: 1206x2622, base64 122 KB, ~1507 image tokens (API resize to 721x1568), tool call 469 ms
