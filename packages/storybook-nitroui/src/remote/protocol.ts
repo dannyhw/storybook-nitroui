@@ -52,6 +52,8 @@ export type RenderResult = {
   status: 'rendered' | 'errored' | 'missing' | 'timeout'
   /** Render errors, exceptions thrown while rendering, and uncaught errors during the render. */
   errors: { message: string; stack?: string }[]
+  /** Non-fatal problems, such as a play function the device skipped. */
+  warnings?: string[]
   durationMs: number
   /** Story canvas in window points, after the native layout pass. */
   frame?: Frame

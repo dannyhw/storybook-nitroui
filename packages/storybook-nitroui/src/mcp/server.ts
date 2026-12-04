@@ -79,6 +79,7 @@ export function createMcpHandler(options: { origin: string; version: string; dev
           'nitroui-screenshot to look at it, nitroui-set-args / nitroui-set-globals to change it,',
           'nitroui-get-actions to read handler calls, and nitroui-run-tests to render many stories as tests.',
           'Use the docs tools for component APIs before writing stories.',
+          'There is no DOM: play functions, canvas queries and userEvent do not run on the device, so check behaviour with args, actions and screenshots.',
         ].join(' '),
         capabilities: { tools: { listChanged: false } },
       },

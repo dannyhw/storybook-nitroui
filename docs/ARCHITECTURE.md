@@ -170,7 +170,7 @@ in MMKV); the relay looks up a display `name` on the host (`server/host-devices.
 ## 9. MCP, the rendered signal and screenshots
 
 After `STORY_RENDERED` and two frames, the device emits `storybook-nitroui/story-rendered-natively`
-with `{ storyId, status, errors, durationMs, frame, window, canvasVisible }`. RPCs over the relay:
+with `{ storyId, status, errors, warnings?, durationMs, frame, window, canvasVisible }`. RPCs over the relay:
 `render`, `state`, `actions`. `/storybook-nitroui/mcp` (tmcp, streamable HTTP) serves the `nitroui`
 toolset (`list-devices`, `list-stories`, `select-story`, `set-args`, `set-globals`, `get-state`,
 `screenshot`, `get-actions`, `run-tests`) plus core's `docs` toolset. Screenshots use `simctl`/`adb`
@@ -216,7 +216,8 @@ services, a separate MCP endpoint, the story tree's cold first `List` bind warni
 
 ## 14. Known issues and limitations
 
-- No play functions or interaction tests: NitroUI cannot query views or simulate input.
+- No play functions or interaction tests: NitroUI cannot query views or simulate input. `PreviewNitro` turns
+  core's `autoplay` off, so a story with a `play` function renders without it and reports a warning.
 - No docs pages on device; docs stay available in the web UI and the MCP `docs` tools.
 - NitroUI's own `Text` and `View` ignore per-subtree colour scheme, text size and RTL; stories adapt with
   `usePreviewEnvironment()`. Locale has no per-view mechanism.

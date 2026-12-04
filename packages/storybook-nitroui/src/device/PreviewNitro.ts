@@ -21,6 +21,24 @@ export function createPreview(options: {
   view: NitroView
 }): PreviewNitro {
   let index = options.index
+  let preview: NitroPreview | undefined
+
+  // Core runs a story's play function only when the render's `renderOptions.autoplay` is on (web
+  // turns it off in embed mode). Its play phase starts with `window?.addEventListener(...)`, which
+  // throws "Property 'window' doesn't exist" on Hermes, and `canvas` and `userEvent` need a DOM, so
+  // the device turns autoplay off and renders the story, as @storybook/react-native does unless its
+  // experimental `playFn` flag is on. The remote reports the skip (`playFunctionSkipped`).
+  // TODO: run play functions once NitroUI can query views and simulate input.
+  // `prepareForStory` is the last call before core starts the render it just made current.
+  const { view } = options
+  view.onPrepareForStory = (story) => {
+    const render = preview?.currentRender as unknown as StoryRenderInternals | undefined
+    if (render?.type === 'story' && render.story === story) {
+      render.renderOptions.autoplay = false
+      // A play function that destructures `mount` would otherwise be what mounts the story.
+      if (story.playFunction !== undefined) story.usesMount = false
+    }
+  }
 
   class NitroPreview extends PreviewWithSelection<NitroRenderer> {
     private renderQueue: Promise<void> = Promise.resolve()
@@ -60,7 +78,20 @@ export function createPreview(options: {
     }
   }
 
-  return new NitroPreview(options.importFn, options.getProjectAnnotations, options.selectionStore, options.view)
+  preview = new NitroPreview(options.importFn, options.getProjectAnnotations, options.selectionStore, view)
+  return preview
+}
+
+/** The parts of core's `StoryRender` (not exported) the device changes. */
+type StoryRenderInternals = { type: string; story?: unknown; renderOptions: { autoplay: boolean } }
+
+/** The warning a render result carries when the device skipped the story's play function. */
+export const PLAY_FUNCTION_SKIPPED = 'Skipped the play function: play functions need a DOM and do not run on the device. Check the story with args, actions and screenshots instead.'
+
+/** Whether the device rendered this story without running its play function. */
+export function playFunctionSkipped(preview: PreviewNitro, storyId: StoryId) {
+  const story = (preview as unknown as { currentRender?: { story?: { id: string; playFunction?: unknown } } }).currentRender?.story
+  return story?.id === storyId && story.playFunction !== undefined
 }
 
 /** The preview `createPreview` returns. Named, so the published declarations don't spell out the class. */

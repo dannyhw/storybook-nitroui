@@ -1,4 +1,6 @@
 import type { View } from 'storybook/internal/preview-api'
+import type { PreparedStory } from 'storybook/internal/types'
+import type { NitroRenderer } from '../renderer/types'
 import { CanvasRoot } from '../renderer/CanvasRoot'
 import { Store } from './Store'
 import { symbolicateStack } from './symbolicate'
@@ -20,7 +22,11 @@ export class NitroView implements View<CanvasRoot> {
   readonly root = new CanvasRoot()
   readonly status = new Store<CanvasStatus>({ type: 'idle' })
 
-  prepareForStory() {
+  /** Called with each story core is about to render, before the render starts. */
+  onPrepareForStory: ((story: PreparedStory<NitroRenderer>) => void) | undefined
+
+  prepareForStory(story: PreparedStory<NitroRenderer>) {
+    this.onPrepareForStory?.(story)
     return this.root
   }
 

@@ -33,6 +33,8 @@ export type StoryTestResult = {
   status: 'passed' | 'failed' | 'skipped'
   durationMs: number
   errors: { message: string; stack?: string }[]
+  /** Non-fatal problems from the render, such as a skipped play function. */
+  warnings?: string[]
   screenshot?: { path: string; baseline: 'matched' | 'created' | 'updated' | 'mismatched'; diffPath?: string; ratio?: number }
 }
 
@@ -93,7 +95,7 @@ async function runTests(index: StoryIndex, options: TestRunOptions, onResult?: (
       value: result.status === 'passed' ? 'status-value:success' : result.status === 'failed' ? 'status-value:error' : 'status-value:unknown',
       title: 'Device test',
       description: result.status === 'passed'
-        ? `Rendered on ${deviceTitle(device)} in ${result.durationMs} ms`
+        ? [`Rendered on ${deviceTitle(device)} in ${result.durationMs} ms`, ...result.warnings ?? []].join('\n')
         : result.errors.map((error) => error.message).join('\n'),
       data: result,
     }])
@@ -116,6 +118,8 @@ async function testStory(deviceId: string, entry: IndexEntry, options: TestRunOp
   const errors = [...rendered.errors]
   if (rendered.status === 'missing') errors.push({ message: `Story ${entry.id} is missing on the device; is the bundle up to date?` })
   const result: StoryTestResult = { ...base, status: rendered.status === 'rendered' && errors.length === 0 ? 'passed' : 'failed', durationMs: rendered.durationMs, errors }
+  // A skipped play function doesn't fail the render test, but it is reported, not passed silently.
+  if (rendered.warnings !== undefined && rendered.warnings.length > 0) result.warnings = rendered.warnings
   if (result.status === 'passed' && options.screenshots !== undefined) {
     try {
       result.screenshot = await compareScreenshot(deviceId, entry, rendered, options.screenshots)
