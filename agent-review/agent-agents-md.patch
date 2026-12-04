@@ -1,5 +1,5 @@
 diff --git a/packages/storybook-nitroui/src/launch/init.ts b/packages/storybook-nitroui/src/launch/init.ts
-index 85387d4..b7bd3e0 100644
+index d333589..190cc52 100644
 --- a/packages/storybook-nitroui/src/launch/init.ts
 +++ b/packages/storybook-nitroui/src/launch/init.ts
 @@ -141,6 +141,47 @@ function updateGitignore(root: string): string[] {

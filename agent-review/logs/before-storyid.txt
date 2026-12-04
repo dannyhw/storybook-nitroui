@@ -1,0 +1,17 @@
+$ nitroui-select-story {"storyId":"example-button--primary"}
+  Story `example-button--primary` on iPhone 18 Pro · iOS: **rendered** in 99 ms.
+  isError: False
+  (0.2 s)
+$ nitroui-select-story {"storyId":"example-button--secundary"}
+  Story `example-button--secundary` on iPhone 18 Pro · iOS: **missing** in 134 ms.
+  isError: True
+  (0.2 s)
+$ nitroui-select-story {"storyId":"example-button--primary"}
+  Story `example-button--primary` on iPhone 18 Pro · iOS: **rendered** in 25 ms.
+  isError: False
+  (0.1 s)
+$ nitroui-set-args {"args":{"label":"Save"}}
+  Story `example-button--primary` on iPhone 18 Pro · iOS: **timeout** in 15006 ms.
+  - The story did not render within 15000 ms
+  isError: True
+  (15.1 s)

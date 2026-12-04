@@ -1,0 +1,2 @@
+before canvas: image 1206x2211, 24 KB base64, ~1533 image tokens (Claude, resized to 792x1452)
+before screen: image 1206x2622, 111 KB base64, ~1507 image tokens (Claude, resized to 721x1568)

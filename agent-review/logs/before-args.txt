@@ -1,0 +1,41 @@
+$ nitroui-set-args {"args":{"varient":"secondary"}}
+  Story `example-button--primary` on iPhone 18 Pro · iOS: **rendered** in 31 ms.
+  isError: False
+$ nitroui-set-args {"args":{"variant":"tertiary"}}
+  Story `example-button--primary` on iPhone 18 Pro · iOS: **rendered** in 52 ms.
+  isError: False
+$ nitroui-set-args {"args":{"disabled":"no"}}
+  Story `example-button--primary` on iPhone 18 Pro · iOS: **rendered** in 33 ms.
+  isError: False
+$ nitroui-set-globals {"globals":{"theme":"dark"}}
+  Story `example-button--primary` on iPhone 18 Pro · iOS: **rendered** in 93 ms.
+  isError: False
+$ nitroui-set-globals {"globals":{"colorScheme":"Dark"}}
+  Story `example-button--primary` on iPhone 18 Pro · iOS: **errored** in 131 ms.
+  - NativePreviewContainer.colorScheme: Cannot convert "Dark" to enum PreviewColorScheme - invalid value!
+  isError: True
+$ nitroui-get-state {}
+  `ios:AE4FEBEB-5F88-4F42-8807-C51483ECDF36` shows `example-button--primary`.
+  
+  ```json
+  {
+    "args": {
+      "label": "Continue",
+      "variant": "tertiary",
+      "disabled": "no",
+      "varient": "secondary"
+    },
+    "globals": {
+      "measureEnabled": false,
+      "backgrounds": {
+        "grid": false
+      },
+      "outline": false,
+      "viewport": {
+        "isRotated": false
+      },
+      "colorScheme": "Dark"
+    }
+  }
+  ```
+  isError: False

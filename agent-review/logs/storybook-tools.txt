@@ -1,0 +1,8 @@
+$ bunx storybook tools -p 6006 nitroui list-devices
+Unknown toolset `nitroui`. The Storybook configuration at ~/AgentApp/.storybook provides:
+
+- `stories`
+- `review`
+- `docs`
+
+Run `npx storybook tools --help` for every tool.

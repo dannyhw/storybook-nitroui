@@ -1,0 +1,4 @@
+nitro-storybook: Device: iPhone 18 Pro (simulator, iOS 27.0) (from --device)
+nitro-storybook: Starting Storybook on http://127.0.0.1:6006
+nitro-storybook: Native code changed; building the app
+nitro-storybook: Build log: ~/AgentApp/.nitro/storybook-nitroui/build-ios-simulator.log

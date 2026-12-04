@@ -1,0 +1,27 @@
+$ nitroui-set-args {"args":{"varient":"secondary"}}
+  Story `example-button--primary` on iPhone 18 Pro · iOS: **rendered** in 25 ms.
+  - ⚠ Ignored unknown arg "varient"; example-button--primary takes label, variant, disabled, onPress.
+  isError: True
+$ nitroui-set-args {"args":{"variant":"tertiary"}}
+  Story `example-button--primary` on iPhone 18 Pro · iOS: **rendered** in 30 ms.
+  - ⚠ Ignored variant: 'tertiary' is not one of 'primary', 'secondary'.
+  isError: True
+$ nitroui-set-args {"args":{"disabled":"no"}}
+  Story `example-button--primary` on iPhone 18 Pro · iOS: **rendered** in 20 ms.
+  - ⚠ Ignored disabled: expected a boolean, got 'no'.
+  isError: True
+$ nitroui-set-globals {"globals":{"theme":"dark"}}
+  Story `example-button--primary` on iPhone 18 Pro · iOS: **rendered** in 29 ms.
+  - ⚠ Ignored unknown global "theme"; globals are measureEnabled, backgrounds, outline, viewport, colorScheme ('light'|'dark'), layoutDirection ('ltr'|'rtl'), contentSizeCategory ('xs'|'s'|'m'|'l'|'xl'|'xxl'|'xxxl'|'ax1'|'ax2'|'ax3'|'ax4'|'ax5'), locale.
+  isError: True
+$ nitroui-set-globals {"globals":{"colorScheme":"Dark"}}
+  Story `example-button--primary` on iPhone 18 Pro · iOS: **rendered** in 24 ms.
+  - ⚠ Ignored colorScheme: 'Dark' is not one of 'light', 'dark'.
+  isError: True
+$ nitroui-get-state {}
+  `ios:AE4FEBEB-5F88-4F42-8807-C51483ECDF36` shows `example-button--primary`.
+  
+  ```json
+  {"args":{"label":"Continue","variant":"primary","disabled":false},"argTypes":{"label":{"type":"string"},"variant":{"type":"enum","options":["primary","secondary"]},"disabled":{"type":"boolean"},"onPress":{"type":"function","action":true}},"globals":{"measureEnabled":false,"backgrounds":{"grid":false},"outline":false,"viewport":{"isRotated":false},"colorScheme":null},"globalTypes":{"measureEnabled":null,"backgrounds":null,"outline":null,"viewport":null,"colorScheme":["light","dark"],"layoutDirection":["ltr","rtl"],"contentSizeCategory":["xs","s","m","l","xl","xxl","xxxl","ax1","ax2","ax3","ax4","ax5"],"locale":null}}
+  ```
+  isError: False

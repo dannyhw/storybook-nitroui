@@ -52,7 +52,7 @@ index d4d82b9..de80222 100644
    const cli = nitroUiCli(root)
    const bun = process.execPath
 diff --git a/packages/storybook-nitroui/src/launch/init.ts b/packages/storybook-nitroui/src/launch/init.ts
-index 1770804..85387d4 100644
+index 1770804..d333589 100644
 --- a/packages/storybook-nitroui/src/launch/init.ts
 +++ b/packages/storybook-nitroui/src/launch/init.ts
 @@ -162,7 +162,7 @@ const SCRIPTS: Record<string, string> = {
@@ -64,10 +64,12 @@ index 1770804..85387d4 100644
    const manifestPath = join(root, 'package.json')
    if (!existsSync(join(root, 'app.json')) || !existsSync(manifestPath)) {
      throw new CommandError(`${root} is not a NitroUI app (no app.json or package.json)`, 'Run from the app directory, or pass --project <dir>.')
-@@ -224,15 +224,24 @@ export async function initCommand(root: string, configDir: string, options: { sk
+@@ -223,16 +223,25 @@ export async function initCommand(root: string, configDir: string, options: { sk
+   if (tsconfig.status === 'skipped') out.log(`Not changing tsconfig.json: ${tsconfig.reason}. To type-check Storybook's files, include ${tsconfig.pattern}`)
    if (install.length > 0 && options.skipInstall) {
      out.log(`Install the packages: ${install.join(' && ')}`)
-   } else {
+-  } else {
++  } else if (install.length > 0) {
 +    // The installs run `nitro-ui prepare` (Nitrogen codegen) each time: kilobytes of output that
 +    // only matter when an install fails, so they go to a log unless --verbose.
 +    const log = options.verbose ? undefined : join(root, '.nitro', 'storybook-nitroui', 'install.log')

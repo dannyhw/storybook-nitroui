@@ -1,0 +1,2 @@
+example-play--pressed: errored in 122 ms
+  ✗ Property 'window' doesn't exist

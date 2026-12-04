@@ -1,0 +1,13 @@
+nitro-storybook Created .storybook/main.ts
+nitro-storybook Created .storybook/preview.tsx
+nitro-storybook Created .storybook/index.tsx
+nitro-storybook Created src/stories/Button.tsx
+nitro-storybook Created src/stories/Button.stories.tsx
+nitro-storybook Added .storybook/**/* to the tsconfig.json include
+nitro-storybook Added scripts: storybook, storybook:ios, storybook:android, build-storybook
+nitro-storybook Added to .gitignore: *storybook.log, storybook-static
+nitro-storybook Installing: bun add --exact storybook-nitroui-controls@0.3.0 storybook-nitroui-containers@0.3.0 nitro-mmkv@0.3.0
+nitro-storybook Installing: bun add -D --exact storybook@11.0.1 storybook-nitroui@0.3.0
+nitro-storybook Installed (output in .nitro/storybook-nitroui/install.log)
+nitro-storybook Then run: bun run storybook:ios   (or storybook:android)
+nitro-storybook From a script or agent: bunx nitro-storybook ios --detach --json returns once the app shows Storybook (the first native build takes a few minutes)

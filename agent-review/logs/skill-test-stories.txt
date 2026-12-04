@@ -1,0 +1,3 @@
+# Test the stories
+
+This project cannot run story tests: its main config does not list `@storybook/addon-vitest`.

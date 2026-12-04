@@ -1,0 +1,5 @@
+{"event":"device","platform":"ios","id":"AE4FEBEB-5F88-4F42-8807-C51483ECDF36","name":"iPhone 18 Pro","kind":"simulator","reason":"from --device"}
+{"event":"storybook","url":"http://127.0.0.1:6006","reused":true,"pid":43751,"devServerPort":8082}
+{"event":"launched","id":"com.example.agentapp","device":"AE4FEBEB-5F88-4F42-8807-C51483ECDF36","serverURL":"http://localhost:8082/device/AE4FEBEB-5F88-4F42-8807-C51483ECDF36"}
+{"event":"connected","device":"ios:AE4FEBEB-5F88-4F42-8807-C51483ECDF36"}
+{"event":"ready","device":"ios:AE4FEBEB-5F88-4F42-8807-C51483ECDF36","name":"iPhone 18 Pro","storybookUrl":"http://127.0.0.1:6006","mcpUrl":"http://127.0.0.1:6006/storybook-nitroui/mcp","serverURL":"http://localhost:8082/device/AE4FEBEB-5F88-4F42-8807-C51483ECDF36","reused":true,"pid":43751,"stop":"nitro-storybook stop"}

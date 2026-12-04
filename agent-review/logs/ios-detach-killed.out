@@ -1,0 +1,2 @@
+{"event":"device","platform":"ios","id":"AE4FEBEB-5F88-4F42-8807-C51483ECDF36","name":"iPhone 18 Pro","kind":"simulator","reason":"from --device"}
+{"event":"storybook","url":"http://127.0.0.1:6006","reused":false,"pid":43751,"devServerPort":8082,"log":"~/AgentApp/.nitro/storybook-nitroui/storybook-6006.log","detached":true}

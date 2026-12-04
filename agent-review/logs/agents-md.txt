@@ -1,0 +1,23 @@
+$ cp ~/AgentApp/{package.json,app.json,tsconfig.json,AGENTS.md} . && nitro-storybook init --skip-install   (patched; AGENTS.md is the create-nitro-ui one)
+...
+nitro-storybook Added the Storybook section in AGENTS.md
+...
+
+$ tail AGENTS.md
+
+<!-- BEGIN:storybook-nitroui -->
+<!-- storybook-nitroui init writes this section. Remove both markers to keep your own edits. -->
+## Storybook (storybook-nitroui)
+
+Stories render natively on an iOS simulator or Android emulator, not in a browser.
+
+- Start: `bunx nitro-storybook ios --detach --json` (or `android`). It returns once the app shows Storybook; the first native build takes a few minutes. `bunx nitro-storybook status` shows what runs; `stop` stops it.
+- Drive the device: `bunx nitro-storybook story <id>`, `args '<json>'`, `globals '<json>'`, `state`, `screenshot [file]`, `actions`. `state` lists the story's args with their types and options, and the globals with their values. The MCP endpoint is the URL `status` prints.
+- Write stories as `*.stories.tsx` under `src/`, in CSF with `Meta` and `StoryObj` from `storybook-nitroui`. Components are NitroUI views from `nitro-ui-renderer`, not DOM or React Native.
+- There is no DOM: no `play` functions, `canvas` queries or `userEvent`. `bunx nitro-storybook test` renders the stories tagged `test` and fails on render errors; `--screenshots` also compares them with baselines.
+- Where `npx storybook skills` or `storybook tools` (written for web frameworks) disagree with this section, follow this section.
+<!-- END:storybook-nitroui -->
+
+$ nitro-storybook init --skip-install   # again, after removing .storybook and the stories
+(no AGENTS.md line: the section is unchanged)
+BEGIN markers: 1

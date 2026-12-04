@@ -1,0 +1,27 @@
+$ nitro-storybook story button--secondary
+  example-button--secondary: rendered in 1500 ms
+  [exit 0]
+$ nitro-storybook args {"label":"Save","variant":"tertiary"}
+  example-button--secondary: rendered in 39 ms
+    ⚠ Ignored variant: 'tertiary' is not one of 'primary', 'secondary'.
+  [exit 1]
+$ nitro-storybook globals {"colorScheme":"dark"}
+  example-button--secondary: rendered in 37 ms
+  [exit 0]
+$ nitro-storybook state
+  {"storyId":"example-button--secondary","args":{"label":"Save","variant":"secondary","disabled":false},"argTypes":{"label":{"type":"string"},"variant":{"type":"enum","options":["primary","secondary"]},"disabled":{"type":"boolean"},"onPress":{"type":"function","action":true}},"globals":{"measureEnabled":false,"backgrounds":{"grid":false},"outline":false,"viewport":{"isRotated":false},"colorScheme":"dark"},"globalTypes":{"measureEnabled":null,"backgrounds":null,"outline":null,"viewport":null,"colorScheme":["light","dark"],"layoutDirection":["ltr","rtl"],"contentSizeCategory":["xs","s","m","l","xl","xxl","xxxl","ax1","ax2","ax3","ax4","ax5"],"locale":null},"lastRender":"rendered"}
+  [exit 0]
+$ nitro-storybook story example-button--secundary
+  nitro-storybook: No story "example-button--secundary". Did you mean example-button--secondary, example-button--primary?
+  [exit 1]
+$ nitro-storybook screenshot shot.png
+  shot.png
+  [exit 0]
+$ nitro-storybook actions
+  No actions since 0.
+  [exit 0]
+$ nitro-storybook story Example/Button/Primary --args {"label":"Go"} --globals {"colorScheme":null}
+  example-button--primary: rendered in 162 ms
+  [exit 0]
+#1 onPress on example-button--primary: []
+#2 pressed on example-button--primary: []
