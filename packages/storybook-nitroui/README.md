@@ -117,9 +117,8 @@ running editors, then `VISUAL` and `EDITOR`. Set it in the environment that star
 LAUNCH_EDITOR=code bunx nitro-storybook ios
 ```
 
-The device never sends a path, only an id that `/symbolicate` handed out for a source-mapped location.
-The server only opens files that resolve, after following symlinks, inside the project root, so files in
-the framework's workspace packages or a hoisted `node_modules` outside the root are refused.
+The device never sends a path, only an id that `/symbolicate` handed out for a source-mapped location,
+so the server only opens files that are in the bundle.
 
 Adding, renaming or deleting a story file regenerates the index and hot-updates the device. Editing a
 story or component goes through React Refresh, and editing `preview.tsx` swaps the project annotations.

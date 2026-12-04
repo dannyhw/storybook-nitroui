@@ -131,7 +131,7 @@ const server = serve<Client>({
     if (url.pathname === '/symbolicate' && request.method === 'POST') {
       return Response.json(await sourceMaps.symbolicate(await request.text()))
     }
-    if (url.pathname === '/open-in-editor' && request.method === 'POST') return openInEditor(request, options.root, sourceMaps)
+    if (url.pathname === '/open-in-editor' && request.method === 'POST') return openInEditor(request, sourceMaps)
     if (url.pathname === '/hmr') {
       const platform = requestPlatform(url)
       if (platform === undefined) return new Response('Expected ?platform=ios or ?platform=android', { status: 400 })
