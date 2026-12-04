@@ -22,7 +22,7 @@ import {
   writeGenerated,
 } from './codegen.ts'
 import { startRemote, type RemoteSetup } from '../server/remote.ts'
-import { createChangeDetectionAdapter } from './changeDetection.ts'
+import { closeChangeDetection, createChangeDetectionAdapter } from './changeDetection.ts'
 
 type NitroBuilder = Builder<Record<string, never>>
 
@@ -181,6 +181,7 @@ export const build: NitroBuilder['build'] = async ({ options }) => {
 }
 
 export const bail: NitroBuilder['bail'] = async () => {
+  closeChangeDetection()
   server?.kill()
   server = undefined
   cleanup?.()
