@@ -10,6 +10,7 @@ import { defineToolset } from 'storybook/open-service'
 import type { StoryIndex } from 'storybook/internal/types'
 import { deviceActions, deviceState, renderOnDevice, screenshot, selectStories } from '../server/device-tools.ts'
 import { getRelay } from '../server/relay.ts'
+import { toPoints } from '../server/screenshot.ts'
 import { runDeviceTests } from '../test-runner/run.ts'
 import { deviceTitle, type RenderResult } from '../remote/protocol.ts'
 
@@ -124,7 +125,7 @@ export function createNitroToolset(env: ToolsetEnvironment) {
       },
       screenshot: {
         title: 'Screenshot the story canvas',
-        description: 'Captures the story canvas (or the whole screen) after it has rendered natively. Renders `storyId` with `args` first when given. Saves the PNG and returns it as an image.',
+        description: 'Captures the story canvas (or the whole screen) after it has rendered natively. Renders `storyId` with `args` first when given. Returns the image in points (dp on Android), the size the layout is designed in, and saves the full-resolution PNG in device pixels.',
         input: v.strictObject({
           storyId: v.optional(v.string()),
           args: v.optional(record),
@@ -134,12 +135,20 @@ export function createNitroToolset(env: ToolsetEnvironment) {
         }),
         requiresDevServer: true,
         handler: async ({ storyId, args, globals, scope, device: selector }) => {
-          const { device: d, result, png } = await screenshot(selector, { scope, render: { storyId, args, globals } })
+          const { device: d, result, png, scale } = await screenshot(selector, { scope, render: { storyId, args, globals } })
           const path = await savePng(env.screenshotDirectory, `${result.storyId}-${d.platform}-${scope ?? 'canvas'}`, png)
+          // The model gets points: about 1/scale² of the image tokens, at the layout's own units. The saved
+          // file keeps the device pixels for anyone who needs the detail.
+          const image = scale === undefined ? png : toPoints(png, scale)
+          const units = scale !== undefined
+            ? ` (device pixels, ${Number(scale.toFixed(3))}x the image shown)`
+            : result.window === undefined
+              ? ' (device pixels, as is the image shown)'
+              : ' (device pixels, as is the image shown: the app window does not fill the screen, so its scale is unknown)'
           return {
             ok: result.status === 'rendered',
-            data: { device: d.key, result, path, image: { mimeType: 'image/png', data: png.toString('base64') } },
-            markdown: `${describeRender(result, deviceTitle(d))}\n\nScreenshot saved to ${path}`,
+            data: { device: d.key, result, path, scale, image: { mimeType: 'image/png', data: image.toString('base64') } },
+            markdown: `${describeRender(result, deviceTitle(d))}\n\nScreenshot saved to ${path}${units}`,
           }
         },
       },

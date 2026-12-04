@@ -175,7 +175,8 @@ with `{ storyId, status, errors, warnings?, durationMs, frame, window, canvasVis
 `render`, `state`, `actions`. `/storybook-nitroui/mcp` (tmcp, streamable HTTP) serves the `nitroui`
 toolset (`list-devices`, `list-stories`, `select-story`, `set-args`, `set-globals`, `get-state`,
 `screenshot`, `get-actions`, `run-tests`) plus core's `docs` toolset. Screenshots use `simctl`/`adb`
-cropped to the reported frame. `/storybook-nitroui/api/info` returns `version`, `root`, `pid`,
+cropped to the reported frame; the MCP screenshot's image is area-averaged down to points (dp), and the
+file it saves keeps the device pixels. `/storybook-nitroui/api/info` returns `version`, `root`, `pid`,
 `storybookPort`, `devServerPort`, `devServerHost`, `listenHost` and the connected devices.
 
 ## 10. Test runner

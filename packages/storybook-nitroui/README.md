@@ -197,6 +197,12 @@ Screenshots use simulator tooling (`xcrun simctl io <udid> screenshot`, or `adb 
 to `frame`. The simulator is found from the `/device/<UDID>` suffix, then from the app's launch arguments, then
 as the only booted simulator.
 
+The HTTP API, `nitro-storybook test --screenshots` and the PNG the MCP tool saves are in device pixels. The
+image `nitroui-screenshot` returns to the model is resized to points (dp on Android), the size the layout is
+designed in, like a browser screenshot at CSS-pixel size: a model reads an image by its pixel area, so this
+costs about a ninth of the image tokens on a 3x iPhone. Each point averages the pixels it covers, so
+Android's fractional densities (2.625x, 2.75x) map to exact dp.
+
 HTTP API (no browser Origin needed):
 
 - `GET /storybook-nitroui/api/screenshot?storyId=…[&scope=screen]`
@@ -219,7 +225,7 @@ Tools:
 | `nitroui-set-args` | Changes args on the device. |
 | `nitroui-set-globals` | Changes globals on the device. |
 | `nitroui-get-state` | Returns the current story, args and globals. |
-| `nitroui-screenshot` | Returns an image block and saves the PNG under `.nitro/storybook/screenshots`. |
+| `nitroui-screenshot` | Returns an image block in points (dp on Android) and saves the full-resolution PNG under `.nitro/storybook/screenshots`. |
 | `nitroui-get-actions` | Returns logged `onPress`/`fn()` calls. |
 | `nitroui-run-tests` | Runs stories as tests. |
 | `docs-list`, `docs-show`, `docs-show-story` | Storybook's component manifests and docs. |

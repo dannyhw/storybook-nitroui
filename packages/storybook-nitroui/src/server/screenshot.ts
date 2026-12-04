@@ -50,6 +50,105 @@ export function cropToFrame(png: Buffer, frame: Frame, window: { width: number; 
   return PNG.sync.write(out)
 }
 
+/**
+ * A PNG resized from device pixels to points (iOS) or dp (Android), where `scale` is pixels per point.
+ * Each output pixel averages the source area it covers, so whole scales (2, 3) are a plain box filter
+ * and Android's fractional densities (2.625, 2.75) land on exact dp instead of the nearest whole scale.
+ * A model reads an image by its pixel area, so points cost it about `scale²` times less and show it the
+ * layout at the size it was designed in.
+ */
+export function toPoints(png: Buffer, scale: number): Buffer {
+  if (!(scale > 1)) return png
+  const image = PNG.sync.read(png)
+  const width = Math.max(1, Math.round(image.width / scale))
+  const height = Math.max(1, Math.round(image.height / scale))
+  const columns = areaWeights(image.width, width)
+  const rows = areaWeights(image.height, height)
+  // Horizontal pass into floats, then a vertical pass into the output. Channels are averaged straight, not
+  // premultiplied: simulator and emulator screenshots are opaque, so alpha is always 255.
+  const source = image.data
+  const between = new Float32Array(width * image.height * 4)
+  for (let y = 0; y < image.height; y++) {
+    const row = y * image.width
+    for (let x = 0; x < width; x++) {
+      let r = 0, g = 0, b = 0, a = 0
+      for (let k = columns.offsets[x]!; k < columns.offsets[x + 1]!; k++) {
+        const i = (row + columns.indices[k]!) * 4
+        const weight = columns.weights[k]!
+        r += source[i]! * weight
+        g += source[i + 1]! * weight
+        b += source[i + 2]! * weight
+        a += source[i + 3]! * weight
+      }
+      const o = (y * width + x) * 4
+      between[o] = r
+      between[o + 1] = g
+      between[o + 2] = b
+      between[o + 3] = a
+    }
+  }
+  const out = new PNG({ width, height })
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      let r = 0, g = 0, b = 0, a = 0
+      for (let k = rows.offsets[y]!; k < rows.offsets[y + 1]!; k++) {
+        const i = (rows.indices[k]! * width + x) * 4
+        const weight = rows.weights[k]!
+        r += between[i]! * weight
+        g += between[i + 1]! * weight
+        b += between[i + 2]! * weight
+        a += between[i + 3]! * weight
+      }
+      const o = (y * width + x) * 4
+      out.data[o] = Math.round(r)
+      out.data[o + 1] = Math.round(g)
+      out.data[o + 2] = Math.round(b)
+      out.data[o + 3] = Math.round(a)
+    }
+  }
+  return PNG.sync.write(out)
+}
+
+/**
+ * For each of `to` output pixels, the source pixels it covers (`indices[offsets[i]..offsets[i + 1]]`)
+ * and their share of it (`weights`, summing to 1).
+ */
+function areaWeights(from: number, to: number) {
+  const step = from / to
+  const offsets = new Uint32Array(to + 1)
+  const indices: number[] = []
+  const weights: number[] = []
+  for (let i = 0; i < to; i++) {
+    const start = i * step
+    const end = Math.min(from, start + step)
+    for (let s = Math.floor(start); s < end; s++) {
+      const covered = Math.min(end, s + 1) - Math.max(start, s)
+      if (covered > 1e-9) {
+        indices.push(s)
+        weights.push(covered / (end - start))
+      }
+    }
+    offsets[i + 1] = indices.length
+  }
+  return { offsets, indices: Uint32Array.from(indices), weights: Float64Array.from(weights) }
+}
+
+/**
+ * The screen's pixels per point, or undefined when the window doesn't fill the screen (Split View, Stage
+ * Manager, Android multi-window): then the width and height ratios disagree, or the scale is implausible.
+ */
+export function screenScale(screen: Buffer, window: { width: number; height: number }): number | undefined {
+  const { width, height } = pngSize(screen)
+  const scale = width / window.width
+  const vertical = height / window.height
+  return Number.isFinite(scale) && scale >= 1 && scale <= 4 && Math.abs(scale - vertical) / scale <= 0.02 ? scale : undefined
+}
+
+/** A PNG's pixel size, read from its header without decoding it. */
+export function pngSize(png: Buffer): { width: number; height: number } {
+  return { width: png.readUInt32BE(16), height: png.readUInt32BE(20) }
+}
+
 export type ImageDiff = { mismatchedPixels: number; ratio: number; diff?: Buffer; sizeChanged: boolean }
 
 /** Compares two PNGs; anti-aliasing is ignored and `threshold` is pixelmatch's colour threshold. */
