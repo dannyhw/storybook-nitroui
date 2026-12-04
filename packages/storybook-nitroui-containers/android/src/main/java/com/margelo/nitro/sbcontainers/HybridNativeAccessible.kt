@@ -76,8 +76,8 @@ class AccessibleLayout(context: Context) : NitroViewGroup(context) {
     // TalkBack focuses an element on its own only when it is focusable.
     isFocusable = label != null
     // Tells TalkBack what changed, so it re-reads a focused element ("Tag filters" -> "1 active tag filter").
-    // Like View.sendAccessibilityEvent, it sends only while accessibility is on: AccessibilityManager throws
-    // "Accessibility off" otherwise, which happens when a service (TalkBack, UI automation) disconnects.
+    // Like View.sendAccessibilityEvent, it sends only while accessibility is on: requestSendAccessibilityEvent
+    // does not check, and AccessibilityManager throws "Accessibility off" whenever no service is running.
     if (label != null && changes != 0 && isAttachedToWindow && parent != null && accessibilityManager.isEnabled) {
       val event = AccessibilityEvent.obtain(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED)
       event.contentChangeTypes = changes
