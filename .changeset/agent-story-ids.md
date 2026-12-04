@@ -8,3 +8,6 @@ one id (`button--primary`), and answer an unknown id with the closest ids (HTTP 
 device on core's missing-story error. The device also reads its current story from core's selection store,
 so after a missing story, selecting the previous one renders it again instead of reporting "rendered" for
 nothing, and args and globals no longer wait 15 s for a story that has left the index.
+
+A test of a story that is already open no longer passes when the story throws after mounting: the device
+resets its args before remounting it, so the remount's errors are the ones reported.

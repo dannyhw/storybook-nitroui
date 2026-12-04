@@ -575,18 +575,19 @@ export class DeviceRemote {
     const store = this.preview().storyStoreValue as (PreviewInternals['storyStoreValue'] & { args: { argsByStoryId?: Record<string, unknown> } }) | undefined
     let result: RenderResult | undefined
 
-    // Core keeps a story's edited args while other stories are shown; reset them before selecting.
-    if (params.resetArgs === true && storyId !== current && store?.args.argsByStoryId?.[storyId] !== undefined) {
-      manager.resetArgs(storyId)
+    // Args are reset before the story is selected or remounted, so that render is the one reported:
+    // reported after it, a re-render with the reset args would hide the mount's errors (an error thrown
+    // after mount fails a test only when another story was open before).
+    if (params.resetArgs === true) {
+      // Core keeps a story's edited args while other stories are shown; resetting them renders nothing.
+      if (storyId !== current && store?.args.argsByStoryId?.[storyId] !== undefined) manager.resetArgs(storyId)
+      else if (storyId === current) result = await this.renderStep(storyId, timeoutMs, () => manager.resetArgs(storyId))
     }
     if (storyId !== current) {
       result = await this.renderStep(storyId, timeoutMs, () => manager.selectStory(storyId))
-    } else if (params.remount === true) {
+    } else if (params.remount === true && result?.status !== 'timeout') {
       // As the web toolbar's "Remount": a fresh mount of the same story.
       result = await this.renderStep(storyId, timeoutMs, () => this.runtime.channel.emit(FORCE_REMOUNT, { storyId }))
-    }
-    if (params.resetArgs === true && storyId === current) {
-      result = await this.renderStep(storyId, timeoutMs, () => manager.resetArgs(storyId))
     }
     // Args and globals can only be applied once the story is prepared, as in the web preview.
     if (result?.status !== 'missing' && result?.status !== 'timeout' && params.args !== undefined) {
