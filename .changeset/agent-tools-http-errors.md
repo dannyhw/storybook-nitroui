@@ -1,0 +1,5 @@
+---
+'storybook-nitroui': minor
+---
+
+Make the device tools work from Storybook's `storybook tools nitroui <tool>` CLI, so an agent can drive the device without an MCP session. The `nitroui` toolset is now registered from the framework's `services` preset, and when it runs outside `storybook dev` it reaches the device through the HTTP API. The HTTP API lists its routes at `GET /storybook-nitroui/api` and adds `GET /api/state`, `POST /api/screenshot` (one render, with args and globals) and `POST /api/actions` (with `clear`). Its errors now say what to fix: 400 for a body that isn't JSON or has an unknown field, 413 for a body over 1 MB, 404 for a device selector that matches nothing, 409 while tests run, and 503 with the command to run when no device is connected, `POST /api/test` included. `run-tests` with no device now reports that instead of failing without a summary, and fails when no story matches. A render's `warnings` (such as a skipped play function) are printed but never fail a tool call. `nitro-storybook status` prints each Storybook's MCP URL, and `list-devices`, `get-state` and the MCP instructions name the project root.

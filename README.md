@@ -127,7 +127,9 @@ Nothing needs configuring; everything can be overridden (`nitro-storybook --help
 `STORYBOOK_NITROUI_HOST`, `STORYBOOK_NITROUI_PORT` and `STORYBOOK_NITROUI_STORY` environment variables.
 
 Other commands:
-- `nitro-storybook status` and `stop`: this project's running Storybooks.
+- `nitro-storybook status` and `stop`: this project's running Storybooks, with their MCP URLs.
+- `storybook tools nitroui <tool>`: drive the device from a shell, for agents without an MCP session (see
+  the [package README](packages/storybook-nitroui/README.md#agents-storybook-tools-nitroui)).
 - `nitro-storybook test`: stories as on-device tests.
 - `nitro-storybook serve`: a static `storybook build`, served to devices.
 

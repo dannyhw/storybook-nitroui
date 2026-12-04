@@ -14,6 +14,7 @@ import type { IndexEntry, StoryIndex } from 'storybook/internal/types'
 import { deviceTitle, type RenderResult } from '../remote/protocol.ts'
 import { selectStories, type StoryFilter } from '../server/device-tools.ts'
 import { getRelay } from '../server/relay.ts'
+import { RequestError } from '../server/requests.ts'
 import { captureScreen, cropToFrame, diffImages } from '../server/screenshot.ts'
 
 export const TEST_PROVIDER_ID = 'storybook-nitroui/device-tests'
@@ -56,13 +57,23 @@ export function isRunning() {
 
 /** Runs the selected stories; only one run at a time. */
 export function runDeviceTests(getIndex: () => Promise<StoryIndex>, options: TestRunOptions, onResult?: (result: StoryTestResult) => void) {
-  if (running !== undefined) return Promise.reject(new Error('A device test run is already in progress.'))
+  if (running !== undefined) return Promise.reject(new RequestError('A device test run is already in progress.', 409))
   const store = experimental_getTestProviderStore(TEST_PROVIDER_ID)
   let summary: TestRunSummary | undefined
+  let failure: unknown
   const run = store.runWithState(async () => {
-    summary = await runTests(await getIndex(), options, onResult)
+    try {
+      summary = await runTests(await getIndex(), options, onResult)
+    } catch (error) {
+      failure = error
+      throw error
+    }
     // runWithState marks the provider crashed only when this throws, so failures are statuses.
-  }).then(() => summary!)
+  }).then(() => {
+    // runWithState swallows what the run threw (no device, an unknown selector): rethrow it.
+    if (summary === undefined) throw failure ?? new Error('The test run ended without a summary')
+    return summary
+  })
   running = run.finally(() => {
     running = undefined
   })

@@ -203,17 +203,48 @@ designed in, like a browser screenshot at CSS-pixel size: a model reads an image
 costs about a ninth of the image tokens on a 3x iPhone. Each point averages the pixels it covers, so
 Android's fractional densities (2.625x, 2.75x) map to exact dp.
 
-HTTP API (no browser Origin needed):
+HTTP API at `/storybook-nitroui/api` (no browser Origin needed). `GET /storybook-nitroui/api` lists the
+routes and what each takes:
 
-- `GET /storybook-nitroui/api/screenshot?storyId=…[&scope=screen]`
-- `POST /storybook-nitroui/api/render` with `{ storyId, args, globals, resetArgs }`
-- `GET /storybook-nitroui/api/devices`
-- `GET /storybook-nitroui/api/actions`
+- `GET /info`, `GET /devices`, `GET /state?device=`
+- `POST /render` with `{ storyId, args, globals, resetArgs, remount, timeoutMs, device }`
+- `GET /screenshot?storyId=…[&scope=screen]` (PNG), or `POST /screenshot` with the render fields and `scope`
+  (JSON with the render result and the PNG in base64)
+- `GET /actions?since=…`, or `POST /actions` with `{ since, clear, device }` to also empty the log
+- `GET /wait-for-device`, `POST /test` (NDJSON)
+
+Errors are JSON `{ error }` that say what to fix: 400 for a body that is not JSON or has a field the route does
+not take, 413 for a body over 1 MB, 404 for a device selector that matches nothing, 409 while a test run is in
+progress, and 503 when no device is connected. `POST /test` answers these before its NDJSON stream starts.
+
+## Agents: `storybook tools nitroui`
+
+The device tools are the `nitroui` toolset in Storybook's toolset registry, so Storybook's own
+[`storybook tools`](https://storybook.js.org/docs/ai) CLI calls them with no MCP session. It finds this
+project's running Storybook by its directory (or `-p <port>`), validates the arguments, prints one short
+Markdown answer (`--json` for the data) and exits 1 when the call failed:
+
+```sh
+bunx nitro-storybook ios --detach --json                             # once: Storybook and the app, returns when ready
+bunx storybook tools nitroui list-stories button                     # story ids (no device needed)
+bunx storybook tools nitroui select-story --storyId example-button--primary --args '{"label":"Go"}'
+bunx storybook tools nitroui set-globals --globals '{"colorScheme":"dark"}'
+bunx storybook tools nitroui get-state
+bunx storybook tools nitroui screenshot                              # prints the PNG's path
+bunx storybook tools nitroui get-actions --since 0
+bunx storybook tools nitroui                                         # every tool and its arguments
+```
+
+`list-devices`, `get-state` and the MCP instructions name the project root, so an answer from another
+project's Storybook stands out. A call exits 1 when the story errored, is missing or timed out, or when the
+request was wrong (an unknown device, bad arguments), and `run-tests` also when no story matches. `warnings`,
+such as a play function the device skips, are printed but don't fail the call.
 
 ## MCP
 
-`storybook dev` serves an MCP endpoint at `http://127.0.0.1:6006/storybook-nitroui/mcp`. Add it to your MCP
-client as a streamable HTTP server.
+`storybook dev` serves an MCP endpoint at `http://127.0.0.1:6006/storybook-nitroui/mcp` (`nitro-storybook
+status` prints it). Add it to your MCP client as a streamable HTTP server. The port is 6006 or the next free
+one, so with several apps check that the URL is this project's: the MCP instructions name the project root.
 
 Tools:
 
@@ -230,7 +261,7 @@ Tools:
 | `nitroui-run-tests` | Runs stories as tests. |
 | `docs-list`, `docs-show`, `docs-show-story` | Storybook's component manifests and docs. |
 
-The device tools are also registered as the `nitroui` toolset in Storybook's toolset registry.
+The same tools are the `nitroui` toolset that `storybook tools nitroui` calls (see above).
 
 `@storybook/addon-mcp` keeps working at `/mcp` for docs and story previews. Its 11.0 release serves a fixed
 tool list, so the device tools live on their own endpoint.

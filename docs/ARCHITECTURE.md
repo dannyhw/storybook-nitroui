@@ -172,9 +172,15 @@ in MMKV); the relay looks up a display `name` on the host (`server/host-devices.
 
 After `STORY_RENDERED` and two frames, the device emits `storybook-nitroui/story-rendered-natively`
 with `{ storyId, status, errors, warnings?, durationMs, frame, window, canvasVisible }`. RPCs over the relay:
-`render`, `state`, `actions`. `/storybook-nitroui/mcp` (tmcp, streamable HTTP) serves the `nitroui`
-toolset (`list-devices`, `list-stories`, `select-story`, `set-args`, `set-globals`, `get-state`,
-`screenshot`, `get-actions`, `run-tests`) plus core's `docs` toolset. Screenshots use `simctl`/`adb`
+`render`, `state`, `actions`. The framework preset's `services` registers the `nitroui` toolset
+(`list-devices`, `list-stories`, `select-story`, `set-args`, `set-globals`, `get-state`, `screenshot`,
+`get-actions`, `run-tests`) where core registers `stories` and `docs`. `/storybook-nitroui/mcp` (tmcp,
+streamable HTTP) serves it plus core's `docs` toolset. Core's `storybook tools nitroui ...` loads the project
+in its own process and attaches to the running Storybook, but runs toolset methods in that process, so
+`server/device-api.ts` sends their device calls to `/storybook-nitroui/api` when the relay is not in-process.
+`GET /storybook-nitroui/api` lists the routes; request errors are `RequestError`s (`server/requests.ts`) with
+their HTTP status, bodies are capped at 1 MB (413), and state changes (`/render`, `/test`, clearing actions)
+take a POST. Screenshots use `simctl`/`adb`
 cropped to the reported frame; the MCP screenshot's image is area-averaged down to points (dp), and the
 file it saves keeps the device pixels. `/storybook-nitroui/api/info` returns `version`, `root`, `pid`,
 `storybookPort`, `devServerPort`, `devServerHost`, `listenHost` and the connected devices.
