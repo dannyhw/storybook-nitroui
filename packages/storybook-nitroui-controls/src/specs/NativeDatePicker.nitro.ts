@@ -5,8 +5,8 @@ import type { DatePickerMode } from './DatePickerMode'
 export * from '#nitro/NativeDatePicker'
 
 /**
- * iOS: UIDatePicker in the compact style. Android: tonal buttons showing the date and time
- * that open the M3 MaterialDatePicker and MaterialTimePicker.
+ * iOS: UIDatePicker in the compact style. Android: one tonal button showing the value that opens
+ * the M3 MaterialDatePicker, the MaterialTimePicker, or in datetime mode one after the other.
  */
 @iOS({ language: 'swift', implementation: { className: 'HybridNativeDatePicker' } })
 @Android({ language: 'kotlin', implementation: { className: 'HybridNativeDatePicker' } })

@@ -32,8 +32,10 @@ export interface DatePickerProps extends Omit<SharedViewProps, 'children'> {
 
 /**
  * iOS: UIDatePicker in the compact style (tap to open the calendar or time wheel in a popover).
- * Android: tonal buttons with the formatted date and time that open the Material 3 date and time
- * picker dialogs. Edits keep the parts the mode does not show. Sizes itself.
+ * Android: one tonal button with the formatted value. It opens the Material 3 date picker, the
+ * time picker, or in datetime mode the date picker and then the time picker (cancelling the time
+ * step keeps the picked date and the old time). Edits keep the parts the mode does not show.
+ * Sizes itself, shortening the label rather than wrapping it.
  */
 export function DatePicker(props: DatePickerProps) {
   const { value, mode, onValueChange, disabled = false, ...viewProps } = props
