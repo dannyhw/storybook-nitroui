@@ -46,7 +46,8 @@ Flags: `--device`, `--story`, `--port`, `--device-port`, `--host`, `--url`, `--n
 `device`, `storybook`, `building`, `built`, `installed`, `launched`, `connected`, `ready`, `error`) and `-- <storybook dev
 args>`. Ctrl+C stops what it started; `--detach` leaves Storybook running. Other commands: `devices`, `status`,
 `stop`, `init` (adds `.storybook/{main.ts,preview.tsx,index.tsx}` and scripts, adds `.storybook/**/*` to the
-app's tsconfig `include` (`launch/tsconfig.ts`) and installs the packages), `test` (section 10) and
+app's tsconfig `include` (`launch/tsconfig.ts`), writes a section for coding agents to `AGENTS.md`
+(`launch/agents.ts`) and installs the packages), `test` (section 10) and
 `serve` (section 11). Launcher state (last device, builds, logs) lives in `.nitro/storybook-nitroui/`.
 
 ## 3. `storybook dev`, start to first story
