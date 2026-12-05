@@ -168,6 +168,27 @@ the web as `SELECT_STORY`. Devices are identified by `/device/<label>` (unnamed:
 in MMKV); the relay looks up a display `name` on the host (`server/host-devices.ts`: simctl, devicectl,
 `adb emu avd name` or `ro.boot.qemu.avd_name`, `ro.product.model`) when one connects; the proxy remembers the chosen key; both sides reconnect with backoff.
 
+**Several devices and live video.** The proxy page's UI is a small React app (`core/preview-web/`, bundled
+to `dist/preview-web.js` at `prepack`, or from source by `core/server/preview-web.ts` in the repo). A proxy
+binds one device, its lead, and sends `follow` with the other device keys it shows. The relay forwards the
+manager's frames to the lead and its followers, answers only from the lead, and brings each follower to the
+lead's story, args and globals (`state` RPC on the lead, `render` on the follower) when it starts following.
+`rendered` results go to every proxy that shows the device. A device viewed by a proxy is sent
+`presentation: true` (unless a viewing proxy sent `device-ui: true`), and `PhoneLayout`/`DesktopLayout`
+hide their chrome in place, so `StoryCanvas` is never remounted.
+
+Video is opt-in per tile. The page remembers which device keys it streams and sends them as `stream`; the
+server takes screenshots (`mirror`) only for devices some viewing proxy does not stream, and takes one at once
+from the last render when a tile turns its video off. Video comes from `expo-device-hub`
+(`core/server/stream/hub.ts`), spawned on the first request under `/storybook-nitroui/hub` as a child process
+with its own state directory, a free port from 47400 and a preloaded watchdog (`hub-watchdog.mjs`) that stops
+it when `storybook dev` is gone. `STORYBOOK_NITROUI_HUB_ARGS` appends flags to its command line; the hub's
+defaults are kept (see `research/05-live-device-video.md` for the measurements). Its HTTP and websocket routes are proxied with the hub's token added
+server-side. The relay resolves a `hostId` (`ios:<udid>`, `android:<serial>`) per device. In the page,
+`@expo/hub-client` draws one stream per `hostId`, keyed so story changes and app reloads keep the connection,
+and starts the device's capture session (the hub keeps it until it stops). Canvas mode is a CSS crop from the
+render's `frame` and `window`.
+
 ## 9. MCP, the rendered signal and screenshots
 
 After `STORY_RENDERED` and two frames, the device emits `storybook-nitroui/story-rendered-natively`
@@ -231,6 +252,9 @@ services, a separate MCP endpoint, the story tree's cold first `List` bind warni
   `usePreviewEnvironment()`. Locale has no per-view mechanism.
 - Screenshots (MCP, tests, mirror) need a simulator, an emulator or an Android device on `adb`; physical
   iPhones and iPads are not supported. Anything drawn over the canvas is included.
+- Live video needs an Apple Silicon Mac, `expo-device-hub`, and `ffmpeg` with libx264 for Android. Physical
+  iPhones get the screenshot mirror; Android phones on USB should stream through the hub's scrcpy mode
+  (untested). Off `localhost` and HTTPS the video is MJPEG.
 - No deep links to a story: NitroUI has no incoming URL API.
 - The native packages (and `nitro-mmkv`) are linked into Release binaries, because NitroUI links only direct
   `dependencies`. The JS stays out.

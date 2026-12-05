@@ -29,7 +29,7 @@ import {
   type RpcMethod,
   type RpcMethods,
 } from '../remote/protocol.ts'
-import { hostDeviceName } from './host-devices.ts'
+import { hostDeviceId, hostDeviceName } from './host-devices.ts'
 import { RequestError } from './requests.ts'
 
 type DeviceConnection = {
@@ -41,6 +41,8 @@ type DeviceConnection = {
   /** Settles once the host has looked up the device's name. */
   named: Promise<void>
   pending: Map<number, { resolve: (value: unknown) => void; reject: (error: Error) => void; timer: NodeJS.Timeout }>
+  /** The last `presentation` sent, so changes are sent once. */
+  presented?: boolean
 }
 
 type ProxyConnection = {
@@ -48,10 +50,19 @@ type ProxyConnection = {
   /** The device key the proxy asked for; it rebinds when that device reconnects. */
   preferredKey?: string
   bound?: string
+  /** Keys of devices that follow the bound one (they get its manager's frames, not the reverse). */
+  followKeys: string[]
+  /** Followers already synced to the bound device, by id, so a join syncs once. */
+  synced: Set<string>
   mirror: boolean
+  /** Keys of devices the proxy shows as live video; they need no screenshot mirror. */
+  streamKeys: string[]
+  /** Shows the devices' own Storybook UI rather than the story alone. */
+  deviceUi: boolean
 }
 
 type RenderListener = (device: DeviceInfo, result: RenderResult) => void
+type StreamListener = (deviceId: string, streaming: boolean) => void
 
 export class Relay {
   readonly token = randomBytes(16).toString('hex')
@@ -59,8 +70,11 @@ export class Relay {
   private readonly proxies = new Set<ProxyConnection>()
   private readonly renderListeners = new Set<RenderListener>()
   private readonly deviceListeners = new Set<() => void>()
-  /** Names found by device key, so a reload does not look them up again. */
+  private readonly changeListeners = new Set<() => void>()
+  private readonly streamListeners = new Set<StreamListener>()
+  /** Names and host IDs found by device key, so a reload does not look them up again. */
   private readonly names = new Map<string, string>()
+  private readonly hostIds = new Map<string, string>()
   private readonly wss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 * 1024 })
   private rpcId = 0
 
@@ -168,6 +182,23 @@ export class Relay {
     return this.devices.get(deviceId)?.info
   }
 
+  /** The device's last render result. */
+  getLastRender(deviceId: string) {
+    return this.devices.get(deviceId)?.lastRender
+  }
+
+  /** Calls `listener` when a proxy starts or stops showing a connected device as live video. */
+  onStreamsChanged(listener: StreamListener) {
+    this.streamListeners.add(listener)
+    return () => this.streamListeners.delete(listener)
+  }
+
+  /** Calls `listener` whenever a device connects, disconnects or is named. */
+  onDevicesChanged(listener: () => void) {
+    this.changeListeners.add(listener)
+    return () => this.changeListeners.delete(listener)
+  }
+
   onRender(listener: RenderListener) {
     this.renderListeners.add(listener)
     return () => this.renderListeners.delete(listener)
@@ -186,10 +217,10 @@ export class Relay {
       const message = JSON.parse(data) as DeviceToRelay
       if (message.nitroui === 'hello') {
         if (message.token !== this.token) return socket.close()
-        const info: DeviceInfo = { ...message.device, id: randomUUID().slice(0, 8), name: this.names.get(message.device.key) }
+        const info: DeviceInfo = { ...message.device, id: randomUUID().slice(0, 8), name: this.names.get(message.device.key), hostId: this.hostIds.get(message.device.key) }
         const connection: DeviceConnection = { info, socket, connectedAt: Date.now(), named: Promise.resolve(), pending: new Map() }
         device = connection
-        if (info.name === undefined) connection.named = this.lookUpName(connection, local)
+        if (info.name === undefined || info.hostId === undefined) connection.named = this.lookUpName(connection, local)
         this.devices.set(info.id, device)
         logger.info(`storybook-nitroui: device connected: ${info.key} (${info.id})`)
         this.sendDevice(device, { nitroui: 'welcome', id: info.id })
@@ -206,7 +237,7 @@ export class Relay {
         device.storyId = message.result.storyId
         device.lastRender = message.result
         for (const listener of this.renderListeners) listener(device.info, message.result)
-        this.sendProxies(device.info.id, { nitroui: 'rendered', deviceId: device.info.id, result: message.result })
+        this.sendViewers(device.info.id, { nitroui: 'rendered', deviceId: device.info.id, result: message.result })
       }
     })
     socket.on('close', () => {
@@ -217,19 +248,26 @@ export class Relay {
         pending.reject(new Error(`Device ${device.info.label} disconnected`))
       }
       logger.info(`storybook-nitroui: device disconnected: ${device.info.key}`)
-      for (const proxy of this.proxies) if (proxy.bound === device.info.id) proxy.bound = undefined
+      for (const proxy of this.proxies) {
+        if (proxy.bound === device.info.id) proxy.bound = undefined
+        proxy.synced.delete(device.info.id)
+      }
       this.rebindProxies()
       this.devicesChanged()
     })
   }
 
-  /** Names a device in the background; until then it shows as its label. */
+  /** Names a device and finds its simulator or emulator in the background; until then it shows as its label. */
   private async lookUpName(device: DeviceConnection, local: boolean) {
-    const name = await hostDeviceName(device.info, local).catch(() => undefined)
-    if (name === undefined) return
-    this.names.set(device.info.key, name)
+    const [name, hostId] = await Promise.all([
+      device.info.name ?? hostDeviceName(device.info, local).catch(() => undefined),
+      device.info.hostId ?? hostDeviceId(device.info, local).catch(() => undefined),
+    ])
+    if (name !== undefined) this.names.set(device.info.key, name)
+    if (hostId !== undefined) this.hostIds.set(device.info.key, hostId)
     if (this.devices.get(device.info.id) !== device) return
     device.info.name = name
+    device.info.hostId = hostId
     this.devicesChanged()
   }
 
@@ -240,14 +278,16 @@ export class Relay {
   // ---- proxies ----
 
   private acceptProxy(socket: WebSocket) {
-    const proxy: ProxyConnection = { socket, mirror: false }
+    const proxy: ProxyConnection = { socket, followKeys: [], synced: new Set(), mirror: false, streamKeys: [], deviceUi: false }
     this.proxies.add(proxy)
     socket.on('message', (raw, isBinary) => {
       if (isBinary) return
       const data = raw.toString()
       if (!isControlFrame(data)) {
+        // The manager's frames go to the bound device and every follower; only the bound one answers.
         const device = proxy.bound === undefined ? undefined : this.devices.get(proxy.bound)
         device?.socket.send(data)
+        for (const id of this.followers(proxy)) this.devices.get(id)?.socket.send(data)
         return
       }
       const message = JSON.parse(data) as ProxyToRelay
@@ -257,23 +297,74 @@ export class Relay {
         this.bind(proxy, device ?? this.preferredDevice(proxy))
       } else if (message.nitroui === 'mirror') {
         proxy.mirror = message.enabled
+      } else if (message.nitroui === 'follow') {
+        proxy.followKeys = message.keys
+        this.syncFollowers(proxy)
+        this.sendProxy(proxy, this.devicesMessage(proxy))
+        this.updatePresentation()
+      } else if (message.nitroui === 'device-ui') {
+        proxy.deviceUi = message.visible
+        this.updatePresentation()
+      } else if (message.nitroui === 'stream') {
+        const before = proxy.streamKeys
+        proxy.streamKeys = message.keys
+        for (const device of this.devices.values()) {
+          const streaming = message.keys.includes(device.info.key)
+          if (streaming === before.includes(device.info.key)) continue
+          for (const listener of this.streamListeners) listener(device.info.id, streaming)
+        }
       }
     })
     socket.on('close', () => {
       this.proxies.delete(proxy)
       const bound = proxy.bound
       if (bound !== undefined) this.updateAttachment(bound)
+      this.updatePresentation()
     })
-    this.sendProxy(proxy, { nitroui: 'devices', devices: this.listDevices(), bound: proxy.bound })
+    this.sendProxy(proxy, this.devicesMessage(proxy))
   }
 
-  /** Proxies that should mirror this device. */
+  /** Connected devices that follow the proxy's bound device, by id. */
+  private followers(proxy: ProxyConnection) {
+    if (proxy.bound === undefined || proxy.followKeys.length === 0) return []
+    return [...this.devices.values()]
+      .filter((device) => device.info.id !== proxy.bound && proxy.followKeys.includes(device.info.key))
+      .map((device) => device.info.id)
+  }
+
+  /**
+   * Brings followers that just joined (or whose leader changed) to the bound device's story, args
+   * and globals; after that the manager's frames keep them in step.
+   */
+  private syncFollowers(proxy: ProxyConnection) {
+    const leader = proxy.bound
+    const followers = this.followers(proxy)
+    for (const id of [...proxy.synced]) if (!followers.includes(id)) proxy.synced.delete(id)
+    const joined = followers.filter((id) => !proxy.synced.has(id))
+    if (leader === undefined || joined.length === 0) return
+    for (const id of joined) proxy.synced.add(id)
+    this.rpc(leader, 'state', {}, 10_000).then((state) => {
+      if (state.storyId === undefined || proxy.bound !== leader) return
+      for (const id of joined) {
+        this.rpc(id, 'render', { storyId: state.storyId, args: state.args, resetArgs: true, globals: state.globals }, 30_000)
+          .catch((error: unknown) => logger.debug(`storybook-nitroui: follower sync failed: ${String(error)}`))
+      }
+    }, (error: unknown) => logger.debug(`storybook-nitroui: follower sync failed: ${String(error)}`))
+  }
+
+  private devicesMessage(proxy: ProxyConnection): RelayToProxy {
+    return { nitroui: 'devices', devices: this.listDevices(), bound: proxy.bound, followers: this.followers(proxy) }
+  }
+
+  /** Proxies that show this device (bound or following) without live video, and want its screenshot mirror. */
   mirroringProxies(deviceId: string) {
-    return [...this.proxies].filter((proxy) => proxy.bound === deviceId && proxy.mirror)
+    const key = this.devices.get(deviceId)?.info.key
+    return [...this.proxies].filter((proxy) => proxy.mirror && (key === undefined || !proxy.streamKeys.includes(key)) && (proxy.bound === deviceId || this.followers(proxy).includes(deviceId)))
   }
 
+  /** Sends to every proxy that shows this device, bound or following. */
   sendToProxies(deviceId: string, message: RelayToProxy) {
-    this.sendProxies(deviceId, message)
+    this.sendViewers(deviceId, message)
   }
 
   private preferredDevice(proxy: ProxyConnection) {
@@ -284,8 +375,14 @@ export class Relay {
   private bind(proxy: ProxyConnection, device: DeviceConnection | undefined) {
     const previous = proxy.bound
     proxy.bound = device?.info.id
-    if (previous !== undefined && previous !== proxy.bound) this.updateAttachment(previous)
-    this.sendProxy(proxy, { nitroui: 'devices', devices: this.listDevices(), bound: proxy.bound })
+    if (previous !== undefined && previous !== proxy.bound) {
+      this.updateAttachment(previous)
+      // A new leader: every follower syncs to it again.
+      proxy.synced.clear()
+    }
+    this.syncFollowers(proxy)
+    this.sendProxy(proxy, this.devicesMessage(proxy))
+    this.updatePresentation()
     if (device === undefined || previous === proxy.bound) return
     this.updateAttachment(device.info.id)
     // A manager that just bound needs the device's globals and current story.
@@ -311,8 +408,27 @@ export class Relay {
     this.sendDevice(device, { nitroui: bound ? 'attach' : 'detach' })
   }
 
+  /**
+   * Tells each device whether a preview shows it (bound or following) and wants the story alone on
+   * screen; a device no preview shows keeps its own UI.
+   */
+  private updatePresentation() {
+    for (const device of this.devices.values()) {
+      const viewers = [...this.proxies].filter((proxy) => proxy.bound === device.info.id || this.followers(proxy).includes(device.info.id))
+      const presented = viewers.length > 0 && viewers.every((proxy) => !proxy.deviceUi)
+      if (device.presented === presented) continue
+      device.presented = presented
+      this.sendDevice(device, { nitroui: 'presentation', presented })
+    }
+  }
+
   private devicesChanged() {
-    for (const proxy of this.proxies) this.sendProxy(proxy, { nitroui: 'devices', devices: this.listDevices(), bound: proxy.bound })
+    for (const proxy of this.proxies) {
+      this.syncFollowers(proxy)
+      this.sendProxy(proxy, this.devicesMessage(proxy))
+    }
+    this.updatePresentation()
+    for (const listener of this.changeListeners) listener()
     const listeners = [...this.deviceListeners]
     this.deviceListeners.clear()
     for (const listener of listeners) listener()
@@ -324,6 +440,11 @@ export class Relay {
 
   private sendProxies(deviceId: string, message: RelayToProxy) {
     for (const proxy of this.proxies) if (proxy.bound === deviceId) this.sendProxy(proxy, message)
+  }
+
+  /** Proxies that show this device, bound or following. */
+  private sendViewers(deviceId: string, message: RelayToProxy) {
+    for (const proxy of this.proxies) if (proxy.bound === deviceId || this.followers(proxy).includes(deviceId)) this.sendProxy(proxy, message)
   }
 }
 

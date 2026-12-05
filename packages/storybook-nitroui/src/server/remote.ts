@@ -11,10 +11,13 @@ import { logger } from 'storybook/internal/node-logger'
 import type { Options, StoryIndex } from 'storybook/internal/types'
 import { createMcpHandler } from '../mcp/server.ts'
 import { registerNitroToolset } from '../mcp/toolset.ts'
-import { API_PATH, MCP_PATH } from '../remote/protocol.ts'
+import { API_PATH, MCP_PATH, type DeviceInfo, type RenderResult } from '../remote/protocol.ts'
 import { isRunning, registerTestProvider, runDeviceTests, type TestRunOptions } from '../test-runner/run.ts'
 import { deviceActions, deviceState, renderOnDevice, screenshot } from './device-tools.ts'
-import { proxyIframeHtml } from './proxy-iframe.ts'
+import { PREVIEW_SCRIPT_PATH, proxyIframeHtml } from './proxy-iframe.ts'
+import { previewWebScript } from './preview-web.ts'
+import { attachHubUpgrades, HUB_PATH, liveVideoSupport, proxyHubRequest } from './stream/hub.ts'
+import { getFrameworkOptions } from '../frameworkOptions.ts'
 import { storybookUrl } from '../launch/net.ts'
 import { getRelay } from './relay.ts'
 import { RequestError } from './requests.ts'
@@ -105,17 +108,43 @@ export async function startRemote({ router, server, options, getIndex, devServer
     return handler(request, response, next)
   }
 
+  const liveVideo = await liveVideoSupport((await getFrameworkOptions(options)).liveVideo !== false)
+  for (const [platform, reason] of Object.entries(liveVideo)) logger.info(`storybook-nitroui: no live ${platform === 'ios' ? 'iOS' : 'Android'} video: ${reason}`)
+
   router.get('/iframe.html', (_request, response) => {
     response.setHeader('Content-Type', 'text/html')
     response.setHeader('Cache-Control', 'no-store')
-    response.end(proxyIframeHtml({ token: relay.token }))
+    response.end(proxyIframeHtml({ token: relay.token, liveVideo }))
   })
+  router.get(PREVIEW_SCRIPT_PATH, guard(route(async (_request, response) => {
+    const script = await previewWebScript()
+    response.setHeader('Content-Type', 'text/javascript')
+    response.setHeader('Cache-Control', 'no-store')
+    response.end(script)
+  })))
+
+  // ---- live device video (expo-device-hub), same-origin for the preview ----
+  // Nothing runs until a page turns on a device's video: the first request starts the hub, and the
+  // page's client starts the device's capture session, which the hub then keeps until it stops.
+  if (liveVideo.ios === undefined || liveVideo.android === undefined) {
+    attachHubUpgrades(server, root, isAllowedOrigin)
+    const hub = guard((request, response) => proxyHubRequest(root, request, response))
+    router.get(`${HUB_PATH}/*`, hub)
+    router.post(`${HUB_PATH}/*`, hub)
+  }
 
   const version = (JSON.parse(readFileSync(fileURLToPath(new URL('../../package.json', import.meta.url).href), 'utf8')) as { version: string }).version
 
-  // ---- live mirror for the proxy page ----
+  // ---- screenshot mirror, for devices the preview cannot show as live video ----
   const mirrors = new Map<string, { png: Buffer; version: number }>()
-  relay.onRender((device, result) => {
+  relay.onRender(mirror)
+  // A page that turns a device's video off gets its screenshot without waiting for the next render.
+  relay.onStreamsChanged((deviceId, streaming) => {
+    const device = relay.getDevice(deviceId)
+    const result = relay.getLastRender(deviceId)
+    if (!streaming && device !== undefined && result !== undefined) mirror(device, result)
+  })
+  function mirror(device: DeviceInfo, result: RenderResult) {
     if (relay.mirroringProxies(device.id).length === 0 || result.frame === undefined || result.window === undefined || !result.canvasVisible) return
     const { frame, window } = result
     captureScreen(device).then((png) => {
@@ -123,7 +152,7 @@ export async function startRemote({ router, server, options, getIndex, devServer
       mirrors.set(device.id, { png: cropToFrame(png, frame, window), version })
       relay.sendToProxies(device.id, { nitroui: 'mirror', deviceId: device.id, storyId: result.storyId, url: `${API_PATH}/mirror/${device.id}.png?v=${version}` })
     }, (error: unknown) => logger.debug(`storybook-nitroui: mirror capture failed: ${String(error)}`))
-  })
+  }
   router.get(`${API_PATH}/mirror/:file`, guard((request, response) => {
     const id = (request.params?.file ?? '').replace(/\.png$/, '')
     const mirror = mirrors.get(id)
