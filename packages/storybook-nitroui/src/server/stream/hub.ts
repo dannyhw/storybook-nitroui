@@ -9,14 +9,16 @@
  * (a reload, another tab) connect in about a second, and story changes never touch it.
  *
  * Its device routes are proxied under `HUB_PATH/<relay token>/vendor/serve-sim|serve-emu` on the
- * Storybook server, with the hub's token added here. A holder of the hub's token can run commands on
- * this computer, so the proxy serves only the relay's token holders on this computer, and only the
- * routes the preview's video uses.
+ * Storybook server, with the hub's token added here. The hub's token, and its routes that write
+ * (install or launch apps, clear data, stop devices, host commands over `exec-ws`), can run commands on
+ * this computer. So the proxy serves only pages on this computer that hold the relay's token, and only
+ * what a tile needs: reads (GET), starting a simulator's capture helper, the video and input
+ * websockets, and the simulator's config without the hub's exec token.
  */
 import { execFile, spawn, type ChildProcess } from 'node:child_process'
 import { timingSafeEqual } from 'node:crypto'
 import { createWriteStream, mkdirSync } from 'node:fs'
-import { request as httpRequest, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
+import { request as httpRequest, type ClientRequest, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import { createRequire } from 'node:module'
 import { connect } from 'node:net'
 import { join } from 'node:path'
@@ -66,7 +68,10 @@ function nodeBinary() {
 export function startHub(root: string): Promise<Hub> {
   if (hub !== undefined) return hub
   const started = launch(root).catch((error: unknown) => {
-    if (hub === started) hub = undefined
+    // Every tile's requests would retry a hub that cannot start; they get this error for a few seconds.
+    setTimeout(() => {
+      if (hub === started) hub = undefined
+    }, 5_000).unref()
     throw error
   })
   hub = started
@@ -92,15 +97,17 @@ async function launch(root: string): Promise<Hub> {
   // killed instead, the watchdog stops the hub.
   const stop = () => child.kill('SIGTERM')
   process.once('exit', stop)
-  // A spawn failure (no `node` on PATH, say) is an 'error' event; unhandled, it would end `storybook dev`.
-  child.on('error', (error) => log.write(`\n[storybook-nitroui] hub failed: ${String(error)}\n`))
-  child.on('exit', (code, signal) => {
-    log.write(`\n[storybook-nitroui] hub exited: code ${code}, signal ${signal}\n`)
+  const ended = (line: string) => {
+    log.end(`\n[storybook-nitroui] ${line}\n`)
     process.off('exit', stop)
     if (current !== child) return
     current = undefined
     hub = undefined
-  })
+  }
+  // A spawn failure (no `node` on PATH, say) is an 'error' event, often with no 'exit'; unhandled, it
+  // would end `storybook dev`.
+  child.once('error', (error) => ended(`hub failed: ${String(error)}`))
+  child.once('exit', (code, signal) => ended(`hub exited: code ${code}, signal ${signal}`))
   // The hub mints its session token and prints it in its startup link (`?token=`), as T3 reads it.
   const token = await new Promise<string>((resolve, reject) => {
     let output = ''
@@ -137,6 +144,13 @@ async function launch(root: string): Promise<Hub> {
 /** Who may use the hub: the relay's token holders, from this computer. */
 export type HubAccess = { token: string; isLocal: (request: IncomingMessage) => boolean }
 
+/** The websockets a tile opens: the simulator helper's (screen config and input) and the emulator's (video and input). */
+const SOCKET = /^\/vendor\/(?:serve-sim\/helper\/(?:[^/?]+\/)?ws|serve-emu\/ws)(?:\?|$)/
+/** The one write a tile makes: the iOS client starts the simulator's capture helper when none runs. */
+const WRITE = /^\/vendor\/serve-sim\/grid\/api\/start(?:\?|$)/
+/** The simulator's config, which carries the hub's exec token; the proxy removes it. */
+const SIM_CONFIG = /^\/vendor\/serve-sim\/api(?:\?|$)/
+
 /**
  * The hub path a request may reach: `HUB_PATH/<relay token>/vendor/serve-sim|serve-emu/...` becomes
  * `/vendor/...`. Anything else (another token, another hub route, `..` out of the device routes) is
@@ -160,7 +174,7 @@ function sameToken(given: string, token: string) {
   return a.length === b.length && timingSafeEqual(a, b)
 }
 
-/** Proxies `HUB_PATH/*` HTTP requests to the hub. */
+/** Proxies `HUB_PATH/*` HTTP requests to the hub: reads, and starting a simulator's helper. */
 export function proxyHubRequest(root: string, access: HubAccess, request: IncomingMessage, response: ServerResponse) {
   const path = access.isLocal(request) ? hubTarget(request.url ?? '', access.token) : undefined
   if (path === undefined) {
@@ -168,23 +182,70 @@ export function proxyHubRequest(root: string, access: HubAccess, request: Incomi
     response.end(JSON.stringify({ error: 'Forbidden' }))
     return
   }
+  const write = request.method === 'POST' && WRITE.test(path)
+  if (request.method !== 'GET' && request.method !== 'HEAD' && !write) {
+    response.writeHead(405, { 'Content-Type': 'application/json', Allow: 'GET, HEAD' })
+    response.end(JSON.stringify({ error: 'The preview only reads from the device hub' }))
+    return
+  }
+  // The client's socket, not the response: a client gone before the hub answers (or during a stream)
+  // closes the upstream request too.
+  const client = request.socket
+  let upstream: ClientRequest | undefined
+  let gone = false
+  const onGone = () => {
+    gone = true
+    upstream?.destroy()
+  }
+  const done = () => client.off('close', onGone)
+  client.once('close', onGone)
   startHub(root).then(({ port, token }) => {
-    const { host: _host, cookie: _cookie, origin: _origin, referer: _referer, ...headers } = request.headers
-    const upstream = httpRequest({ host: '127.0.0.1', port, method: request.method, path, headers: { ...headers, host: `127.0.0.1:${port}`, authorization: `Bearer ${token}` } }, (reply) => {
+    if (gone) return
+    const config = SIM_CONFIG.test(path)
+    // The config is rewritten here, so ask for it uncompressed.
+    const { host: _host, cookie: _cookie, origin: _origin, referer: _referer, 'accept-encoding': encoding, ...headers } = request.headers
+    upstream = httpRequest({ host: '127.0.0.1', port, method: request.method, path, headers: { ...headers, ...(config || encoding === undefined ? {} : { 'accept-encoding': encoding }), host: `127.0.0.1:${port}`, authorization: `Bearer ${token}` } }, (reply) => {
+      reply.once('end', done)
+      if (config && reply.statusCode === 200) return sendConfig(reply, response)
       response.writeHead(reply.statusCode ?? 502, reply.headers)
       reply.pipe(response)
     })
     upstream.on('error', (error) => {
+      done()
       // Mid-stream (video, events), the body has started: end the connection rather than append to it.
       if (response.headersSent) return response.destroy()
       response.writeHead(502)
       response.end(String(error))
     })
-    response.on('close', () => upstream.destroy())
-    request.pipe(upstream)
+    if (write) request.pipe(upstream)
+    else upstream.end()
   }, (error: unknown) => {
+    done()
     response.writeHead(503, { 'Content-Type': 'application/json' })
     response.end(JSON.stringify({ error: error instanceof Error ? error.message : String(error) }))
+  })
+}
+
+/**
+ * Sends serve-sim's config without `execToken`: that is the hub's own token, which authorises host
+ * commands. Without it the client opens no `exec-ws` (logs, simulator settings), which tiles don't use.
+ */
+function sendConfig(reply: IncomingMessage, response: ServerResponse) {
+  const chunks: Buffer[] = []
+  reply.on('data', (chunk: Buffer) => chunks.push(chunk))
+  reply.on('end', () => {
+    let body = Buffer.concat(chunks).toString('utf8')
+    try {
+      const config = JSON.parse(body) as Record<string, unknown> | null
+      if (config !== null && typeof config === 'object') {
+        delete config.execToken
+        body = JSON.stringify(config)
+      }
+    } catch {
+      body = 'null'
+    }
+    response.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
+    response.end(body)
   })
 }
 
@@ -198,12 +259,13 @@ export function attachHubUpgrades(server: Server, root: string, access: HubAcces
     if (!url.startsWith(`${HUB_PATH}/`)) return
     const { origin } = request.headers
     const path = access.isLocal(request) ? hubTarget(url, access.token) : undefined
-    if ((origin !== undefined && !isAllowedOrigin(origin)) || path === undefined) {
+    if ((origin !== undefined && !isAllowedOrigin(origin)) || path === undefined || !SOCKET.test(path)) {
       socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n')
       return
     }
     socket.on('error', () => {})
     startHub(root).then(({ port, token }) => {
+      if (socket.destroyed) return
       const upstream = connect(port, '127.0.0.1', () => {
         const lines = [`${request.method ?? 'GET'} ${path} HTTP/1.1`]
         for (let index = 0; index < request.rawHeaders.length; index += 2) {

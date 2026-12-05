@@ -19,7 +19,7 @@ import { previewWebScript } from './preview-web.ts'
 import { attachHubUpgrades, HUB_PATH, liveVideoSupport, proxyHubRequest } from './stream/hub.ts'
 import { getFrameworkOptions } from '../frameworkOptions.ts'
 import { storybookUrl } from '../launch/net.ts'
-import { getRelay, isLocalAddress } from './relay.ts'
+import { getRelay, isLocalAddress, isLocalHostname } from './relay.ts'
 import { RequestError } from './requests.ts'
 import { captureScreen, cropToFrame } from './screenshot.ts'
 
@@ -85,6 +85,14 @@ function route(handler: (request: Request, response: ServerResponse) => Promise<
 
 let started: RemoteSetup | undefined
 
+function urlHostname(url: string) {
+  try {
+    return new URL(url).hostname.replace(/^\[|\]$/g, '')
+  } catch {
+    return ''
+  }
+}
+
 export async function startRemote({ router, server, options, getIndex, devServer }: { router: Router; server: Server; options: Options; getIndex: () => Promise<StoryIndex>; devServer: { port: number; host?: string } }): Promise<RemoteSetup> {
   if (started !== undefined) return started
   const relay = getRelay()
@@ -111,7 +119,14 @@ export async function startRemote({ router, server, options, getIndex, devServer
   const liveVideo = await liveVideoSupport((await getFrameworkOptions(options)).liveVideo !== false)
   for (const [platform, reason] of Object.entries(liveVideo)) logger.info(`storybook-nitroui: no live ${platform === 'ios' ? 'iOS' : 'Android'} video: ${reason}`)
   relay.setLiveVideo(liveVideo)
-  const isLocal = (request: IncomingMessage) => isLocalAddress(request.socket.remoteAddress)
+  // A page on this computer: the connection comes from one of its addresses, and the page was loaded
+  // from one of them too. A tunnel or reverse proxy on this computer connects locally but carries its
+  // own hostname (and so does a DNS-rebinding page), so it is not local.
+  const isLocal = (request: IncomingMessage) => {
+    if (!isLocalAddress(request.socket.remoteAddress)) return false
+    const { host, origin } = request.headers
+    return host !== undefined && isLocalHostname(urlHostname(`http://${host}`)) && (origin === undefined || isLocalHostname(urlHostname(origin)))
+  }
   const remoteBrowser = 'Live video works only in a browser on this computer.'
 
   router.get('/iframe.html', (request, response) => {
@@ -141,8 +156,10 @@ export async function startRemote({ router, server, options, getIndex, devServer
   const version = (JSON.parse(readFileSync(fileURLToPath(new URL('../../package.json', import.meta.url).href), 'utf8')) as { version: string }).version
 
   // ---- screenshot mirror, for devices the preview cannot show as live video ----
-  // One per device key, so an app that reconnects (with a new id) replaces its screenshot.
+  // One per device key, so an app that reconnects (with a new id) replaces its screenshot. One capture
+  // runs per device at a time; renders during it are folded into one capture of the latest.
   const mirrors = new Map<string, { png: Buffer; version: number }>()
+  const capturing = new Map<string, { device: DeviceInfo; result: RenderResult } | undefined>()
   relay.onRender(mirror)
   // A page that turns a device's video off gets its screenshot without waiting for the next render.
   relay.onStreamsChanged((deviceId, streaming) => {
@@ -152,12 +169,26 @@ export async function startRemote({ router, server, options, getIndex, devServer
   })
   function mirror(device: DeviceInfo, result: RenderResult) {
     if (relay.mirroringProxies(device.id).length === 0 || result.frame === undefined || result.window === undefined || !result.canvasVisible) return
+    if (capturing.has(device.key)) {
+      capturing.set(device.key, { device, result })
+      return
+    }
+    capturing.set(device.key, undefined)
     const { frame, window } = result
-    captureScreen(device).then((png) => {
-      const version = (mirrors.get(device.key)?.version ?? 0) + 1
-      mirrors.set(device.key, { png: cropToFrame(png, frame, window), version })
-      relay.sendToProxies(device.id, { nitroui: 'mirror', deviceId: device.id, storyId: result.storyId, url: `${API_PATH}/mirror/${encodeURIComponent(device.key)}.png?v=${version}` })
-    }, (error: unknown) => logger.debug(`storybook-nitroui: mirror capture failed: ${String(error)}`))
+    // Cropping runs inside the chain, so a bad capture (empty, or rotated since the render) is logged
+    // rather than left as an unhandled rejection, which would end `storybook dev`.
+    captureScreen(device)
+      .then((png) => {
+        const version = (mirrors.get(device.key)?.version ?? 0) + 1
+        mirrors.set(device.key, { png: cropToFrame(png, frame, window), version })
+        relay.sendToProxies(device.id, { nitroui: 'mirror', deviceId: device.id, storyId: result.storyId, url: `${API_PATH}/mirror/${encodeURIComponent(device.key)}.png?v=${version}` })
+      })
+      .catch((error: unknown) => logger.debug(`storybook-nitroui: mirror capture failed: ${String(error)}`))
+      .finally(() => {
+        const next = capturing.get(device.key)
+        capturing.delete(device.key)
+        if (next !== undefined) mirror(next.device, next.result)
+      })
   }
   router.get(`${API_PATH}/mirror/:file`, guard((request, response) => {
     const file = (request.params?.file ?? '').replace(/\.png$/, '')

@@ -308,7 +308,12 @@ export class Relay {
         for (const id of this.followers(proxy)) this.devices.get(id)?.socket.send(data)
         return
       }
-      const message = JSON.parse(data) as ProxyToRelay
+      let message: ProxyToRelay
+      try {
+        message = JSON.parse(data) as ProxyToRelay
+      } catch {
+        return
+      }
       if (message.nitroui === 'bind') {
         proxy.preferredKey = message.key
         const device = message.id === undefined ? undefined : this.devices.get(message.id)
@@ -316,7 +321,7 @@ export class Relay {
       } else if (message.nitroui === 'mirror') {
         proxy.mirror = message.enabled
       } else if (message.nitroui === 'follow') {
-        proxy.followKeys = message.keys
+        proxy.followKeys = keysOf(message.keys)
         this.syncFollowers(proxy)
         this.sendProxy(proxy, this.devicesMessage(proxy))
         this.updatePresentation()
@@ -325,7 +330,7 @@ export class Relay {
         this.updatePresentation()
       } else if (message.nitroui === 'stream') {
         const before = [...this.devices.values()].map((device) => this.streams(proxy, device.info))
-        proxy.streamKeys = message.keys
+        proxy.streamKeys = keysOf(message.keys)
         for (const [index, device] of [...this.devices.values()].entries()) {
           const streaming = this.streams(proxy, device.info)
           if (streaming === before[index]) continue
@@ -377,7 +382,11 @@ export class Relay {
       for (let attempt = 0; attempt < 3; attempt++) {
         const state = await this.rpc(leader, 'state', {}, 10_000)
         if (proxy.bound !== leader || !proxy.synced.has(id)) return
-        if (state.storyId === undefined) break
+        // No story on the leader yet: retried on its first render.
+        if (state.storyId === undefined) {
+          proxy.synced.delete(id)
+          return
+        }
         await this.rpc(id, 'render', { storyId: state.storyId, args: state.args, resetArgs: true, globals: state.globals }, 30_000)
         const [now, follower] = await Promise.all([this.rpc(leader, 'state', {}, 10_000), this.rpc(id, 'state', {}, 10_000)])
         if (sameState(now, follower)) return
@@ -485,6 +494,11 @@ export class Relay {
   }
 }
 
+/** Device keys from a page's message; anything else is dropped, so a bad frame cannot break the relay. */
+function keysOf(keys: unknown): string[] {
+  return Array.isArray(keys) ? keys.filter((key): key is string => typeof key === 'string') : []
+}
+
 /** Same story, args and globals; key order does not matter. */
 function sameState(a: DeviceState, b: DeviceState) {
   return a.storyId === b.storyId && stable(a.args) === stable(b.args) && stable(a.globals) === stable(b.globals)
@@ -500,6 +514,11 @@ function stable(value: unknown): string {
 class AmbiguousDeviceError extends RequestError {}
 
 /** A connection from this computer: a simulator, or a device through `adb reverse`. */
+/** `localhost` or one of this computer's addresses, as a page's URL names it. */
+export function isLocalHostname(hostname: string) {
+  return hostname === 'localhost' || isLocalAddress(hostname)
+}
+
 export function isLocalAddress(address: string | undefined) {
   if (address === undefined) return false
   const plain = address.replace(/^::ffff:/, '')
