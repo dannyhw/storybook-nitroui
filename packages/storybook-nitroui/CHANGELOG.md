@@ -1,5 +1,55 @@
 # storybook-nitroui
 
+## 0.4.0
+
+### Minor Changes
+
+- [#45](https://github.com/dannyhw/storybook-nitroui/pull/45) [`239ddcf`](https://github.com/dannyhw/storybook-nitroui/commit/239ddcfa1367416b251b55e656515c4c373d23f0) Thanks [@dannyhw](https://github.com/dannyhw)! - Resolve story ids before they reach the device. The MCP tools, `POST /api/render`, `GET /api/screenshot` and
+  `nitro-storybook --story` accept a story id, a `Title/Name` path (export or display name), a component (its
+  first story) or the end of one id from a component boundary (`eventcard--sold-out`), and answer an unknown
+  id with the closest ids (HTTP 404) instead of leaving the device on core's missing-story error. While a story
+  file fails to index, ids resolve against the last good index, and exact ids pass through. The device also
+  reads its current story from core's selection store, so after a missing story, selecting the previous one
+  renders it again instead of reporting "rendered" for nothing, and args and globals no longer wait 15 s for a
+  story that has left the index.
+  
+  **Behaviour change:** `nitro-storybook --story` no longer matches any part of an id. `--story prim` used to
+  open the first id containing `prim`; it now fails with the closest ids, before the app is stopped. Pass an
+  id, `Title/Name`, a component, or the end of an id from `--` (`button--primary`).
+  
+  A test of a story that is already open no longer passes when the story throws after mounting: the device
+  resets its args before remounting it, so the remount's errors are the ones reported.
+  
+  `nitroui-list-stories` and `nitro-storybook test --stories` also match the end of an id from a component
+  boundary, or of a component id or title, so `eventcard` lists the `components-eventcard--*` stories. Such a
+  match doesn't run a story that lacks the `test` tag.
+
+- [#44](https://github.com/dannyhw/storybook-nitroui/pull/44) [`c7e5c9f`](https://github.com/dannyhw/storybook-nitroui/commit/c7e5c9f67b362ee5077e11e3016d4f5d06afeb88) Thanks [@dannyhw](https://github.com/dannyhw)! - Make the device tools work from Storybook's `storybook tools nitroui <tool>` CLI, so an agent can drive the device without an MCP session. The `nitroui` toolset is now registered from the framework's `services` preset, and when it runs outside `storybook dev` it reaches the device through the HTTP API. The HTTP API lists its routes at `GET /storybook-nitroui/api` and adds `GET /api/state`, `POST /api/screenshot` (one render, with args and globals) and `POST /api/actions` (with `clear`). Its errors now say what to fix: 400 for a body that isn't JSON or has an unknown field, 413 for a body over 1 MB, 404 for a device selector that matches nothing, 409 while tests run, and 503 with the command to run when no device is connected, `POST /api/test` included. `run-tests` with no device now reports that instead of failing without a summary, and fails when no story matches. A render's `warnings` (such as a skipped play function) are printed but never fail a tool call. `nitro-storybook status` prints each Storybook's MCP URL, and `list-devices`, `get-state` and the MCP instructions name the project root.
+
+- [#40](https://github.com/dannyhw/storybook-nitroui/pull/40) [`f4881e3`](https://github.com/dannyhw/storybook-nitroui/commit/f4881e371422fd10bdf612a86708f63bc3a1e8f5) Thanks [@dannyhw](https://github.com/dannyhw)! - `nitro-storybook init` adds a storybook-nitroui section for coding agents to `AGENTS.md` (and to a `CLAUDE.md` that doesn't import `AGENTS.md`), between markers as core's `storybook init` does, so running it again refreshes the section. It says how to start Storybook, drive the device through MCP or the HTTP API, and test stories, and that `play` functions, `canvas` queries and core's web-only skills don't apply on a device.
+
+- [#39](https://github.com/dannyhw/storybook-nitroui/pull/39) [`18eeb51`](https://github.com/dannyhw/storybook-nitroui/commit/18eeb51c9b67dae425bcee7b23f3354a2d10cfe9) Thanks [@dannyhw](https://github.com/dannyhw)! - Quieter output for scripts and agents: `nitro-storybook` colours only a terminal (respecting `NO_COLOR` and `FORCE_COLOR`), `init` writes the install output to `.nitro/storybook-nitroui/install.log` (`--verbose` shows it), `--json` emits a `building` event with the build log before a native build, and the detached Storybook log has no escape codes.
+
+- [#42](https://github.com/dannyhw/storybook-nitroui/pull/42) [`b12bfcc`](https://github.com/dannyhw/storybook-nitroui/commit/b12bfcc7f74e82eb3bb24ae19f85a57470d89ecb) Thanks [@dannyhw](https://github.com/dannyhw)! - `nitroui-screenshot` returns its image to the model in points (dp on Android) instead of device pixels, about a ninth of the image tokens on a 3x iPhone. The saved PNG, the HTTP screenshot and test baselines stay at full resolution.
+
+### Patch Changes
+
+- [#46](https://github.com/dannyhw/storybook-nitroui/pull/46) [`aaf6e3a`](https://github.com/dannyhw/storybook-nitroui/commit/aaf6e3a183d6f73473a664298250a4dbd1f6d1d0) Thanks [@dannyhw](https://github.com/dannyhw)! - Check args and globals from agents and the HTTP API on the device, with the rules core applies to args and
+  globals from a URL but without coercing types. Unknown names, actions, values outside an arg's options, a
+  toolbar's items or the environment globals' values, invalid locales, and values that don't fit an arg's
+  declared type are left out and listed in the render result's new `rejected` field, which fails the call (MCP
+  `isError`, exit 1 from `storybook tools nitroui`); the rest is applied. Union types and types inferred from an
+  initial value are not checked, so valid values are never rejected. `null` unsets an arg and resets a global.
+  `warnings` stay informational. `nitroui-get-state` also returns the argTypes and globalTypes in a compact form
+  and warns about saved globals the device ignores, and the `nitroui-set-globals` description names the real
+  globals. An invalid `colorScheme`, `layoutDirection`, `contentSizeCategory` or `locale` that was already saved
+  no longer breaks every story.
+
+- [#41](https://github.com/dannyhw/storybook-nitroui/pull/41) [`488fb6e`](https://github.com/dannyhw/storybook-nitroui/commit/488fb6e42c1cd72934d12474b7ce56ab053bafb3) Thanks [@dannyhw](https://github.com/dannyhw)! - Stories with a `play` function render on the device instead of failing with "Property 'window' doesn't exist". The device skips the play function (core's `autoplay` off, as in web's embed mode), and the render API, MCP tools and `nitro-storybook test` report the skip as a warning (`RenderResult.warnings`).
+- Updated dependencies []:
+  - storybook-nitroui-containers@0.4.0
+  - storybook-nitroui-controls@0.4.0
+
 ## 0.3.0
 
 ### Minor Changes
