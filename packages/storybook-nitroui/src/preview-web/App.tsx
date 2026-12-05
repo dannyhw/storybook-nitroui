@@ -191,7 +191,8 @@ function Crop({ render, view, children }: { render: RenderResult | undefined; vi
 function Stream({ hostId }: { hostId: string }) {
   const [platform, id] = hostId.split(/:(.*)/s) as ['ios' | 'android', string]
   const options = useMemo(() => ({
-    baseUrl: `${location.origin}${window.__NITROUI__.hubPath}/vendor/${platform === 'ios' ? 'serve-sim' : 'serve-emu'}`,
+    // The relay's token in the path admits this page to the server's hub proxy.
+    baseUrl: `${location.origin}${window.__NITROUI__.hubPath}/${window.__NITROUI__.token}/vendor/${platform === 'ios' ? 'serve-sim' : 'serve-emu'}`,
     device: id,
     // WebCodecs (H.264) needs a secure context, which a LAN address (http://192.168…) is not.
     streamMode: window.isSecureContext ? 'h264' as const : 'mjpeg' as const,

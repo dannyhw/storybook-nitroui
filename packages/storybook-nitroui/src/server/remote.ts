@@ -19,13 +19,13 @@ import { previewWebScript } from './preview-web.ts'
 import { attachHubUpgrades, HUB_PATH, liveVideoSupport, proxyHubRequest } from './stream/hub.ts'
 import { getFrameworkOptions } from '../frameworkOptions.ts'
 import { storybookUrl } from '../launch/net.ts'
-import { getRelay } from './relay.ts'
+import { getRelay, isLocalAddress } from './relay.ts'
 import { RequestError } from './requests.ts'
 import { captureScreen, cropToFrame } from './screenshot.ts'
 
 type Request = IncomingMessage & { query?: Record<string, string>; params?: Record<string, string> }
 type Handler = (request: Request, response: ServerResponse, next?: () => void) => unknown
-type Router = { get(path: string, handler: Handler): unknown; post(path: string, handler: Handler): unknown; delete(path: string, handler: Handler): unknown }
+type Router = Record<'get' | 'post' | 'put' | 'patch' | 'delete', (path: string, handler: Handler) => unknown>
 
 export type RemoteSetup = { port: number; token: string }
 
@@ -110,11 +110,14 @@ export async function startRemote({ router, server, options, getIndex, devServer
 
   const liveVideo = await liveVideoSupport((await getFrameworkOptions(options)).liveVideo !== false)
   for (const [platform, reason] of Object.entries(liveVideo)) logger.info(`storybook-nitroui: no live ${platform === 'ios' ? 'iOS' : 'Android'} video: ${reason}`)
+  relay.setLiveVideo(liveVideo)
+  const isLocal = (request: IncomingMessage) => isLocalAddress(request.socket.remoteAddress)
+  const remoteBrowser = 'Live video works only in a browser on this computer.'
 
-  router.get('/iframe.html', (_request, response) => {
+  router.get('/iframe.html', (request, response) => {
     response.setHeader('Content-Type', 'text/html')
     response.setHeader('Cache-Control', 'no-store')
-    response.end(proxyIframeHtml({ token: relay.token, liveVideo }))
+    response.end(proxyIframeHtml({ token: relay.token, liveVideo: isLocal(request) ? liveVideo : { ios: remoteBrowser, android: remoteBrowser } }))
   })
   router.get(PREVIEW_SCRIPT_PATH, guard(route(async (_request, response) => {
     const script = await previewWebScript()
@@ -126,16 +129,19 @@ export async function startRemote({ router, server, options, getIndex, devServer
   // ---- live device video (expo-device-hub), same-origin for the preview ----
   // Nothing runs until a page turns on a device's video: the first request starts the hub, and the
   // page's client starts the device's capture session, which the hub then keeps until it stops.
+  // The hub can run commands on this computer, so only a page on this computer with the relay's token
+  // reaches it, and only its device routes (see hub.ts).
   if (liveVideo.ios === undefined || liveVideo.android === undefined) {
-    attachHubUpgrades(server, root, isAllowedOrigin)
-    const hub = guard((request, response) => proxyHubRequest(root, request, response))
-    router.get(`${HUB_PATH}/*`, hub)
-    router.post(`${HUB_PATH}/*`, hub)
+    const access = { token: relay.token, isLocal }
+    attachHubUpgrades(server, root, access, isAllowedOrigin)
+    const hub = guard((request, response) => proxyHubRequest(root, access, request, response))
+    for (const method of ['get', 'post', 'put', 'patch', 'delete'] as const) router[method](`${HUB_PATH}/*`, hub)
   }
 
   const version = (JSON.parse(readFileSync(fileURLToPath(new URL('../../package.json', import.meta.url).href), 'utf8')) as { version: string }).version
 
   // ---- screenshot mirror, for devices the preview cannot show as live video ----
+  // One per device key, so an app that reconnects (with a new id) replaces its screenshot.
   const mirrors = new Map<string, { png: Buffer; version: number }>()
   relay.onRender(mirror)
   // A page that turns a device's video off gets its screenshot without waiting for the next render.
@@ -148,14 +154,18 @@ export async function startRemote({ router, server, options, getIndex, devServer
     if (relay.mirroringProxies(device.id).length === 0 || result.frame === undefined || result.window === undefined || !result.canvasVisible) return
     const { frame, window } = result
     captureScreen(device).then((png) => {
-      const version = (mirrors.get(device.id)?.version ?? 0) + 1
-      mirrors.set(device.id, { png: cropToFrame(png, frame, window), version })
-      relay.sendToProxies(device.id, { nitroui: 'mirror', deviceId: device.id, storyId: result.storyId, url: `${API_PATH}/mirror/${device.id}.png?v=${version}` })
+      const version = (mirrors.get(device.key)?.version ?? 0) + 1
+      mirrors.set(device.key, { png: cropToFrame(png, frame, window), version })
+      relay.sendToProxies(device.id, { nitroui: 'mirror', deviceId: device.id, storyId: result.storyId, url: `${API_PATH}/mirror/${encodeURIComponent(device.key)}.png?v=${version}` })
     }, (error: unknown) => logger.debug(`storybook-nitroui: mirror capture failed: ${String(error)}`))
   }
   router.get(`${API_PATH}/mirror/:file`, guard((request, response) => {
-    const id = (request.params?.file ?? '').replace(/\.png$/, '')
-    const mirror = mirrors.get(id)
+    const file = (request.params?.file ?? '').replace(/\.png$/, '')
+    let key = file
+    try {
+      key = decodeURIComponent(file)
+    } catch {}
+    const mirror = mirrors.get(key)
     if (mirror === undefined) return json(response, 404, { error: 'No mirror yet' })
     response.setHeader('Content-Type', 'image/png')
     response.setHeader('Cache-Control', 'no-store')

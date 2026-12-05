@@ -20,6 +20,7 @@ import {
   RELAY_PATH,
   isControlFrame,
   type DeviceInfo,
+  type DeviceState,
   type DeviceSummary,
   type DeviceToRelay,
   type ProxyToRelay,
@@ -30,6 +31,7 @@ import {
   type RpcMethods,
 } from '../remote/protocol.ts'
 import { hostDeviceId, hostDeviceName } from './host-devices.ts'
+import type { LiveVideoSupport } from './stream/hub.ts'
 import { RequestError } from './requests.ts'
 
 type DeviceConnection = {
@@ -55,8 +57,10 @@ type ProxyConnection = {
   /** Followers already synced to the bound device, by id, so a join syncs once. */
   synced: Set<string>
   mirror: boolean
-  /** Keys of devices the proxy shows as live video; they need no screenshot mirror. */
+  /** Keys of devices the page asked to show as live video (see `streams`). */
   streamKeys: string[]
+  /** The page is on this computer: only such a page may use the device hub. */
+  local: boolean
   /** Shows the devices' own Storybook UI rather than the story alone. */
   deviceUi: boolean
 }
@@ -77,6 +81,8 @@ export class Relay {
   private readonly hostIds = new Map<string, string>()
   private readonly wss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 * 1024 })
   private rpcId = 0
+  /** Why live video is off per platform, as the preview page is told; nothing streams until it is set. */
+  private liveVideo: LiveVideoSupport = { ios: 'Live video is not set up.', android: 'Live video is not set up.' }
 
   /** True once the relay serves devices from this process's HTTP server (`storybook dev`). */
   attached = false
@@ -94,7 +100,7 @@ export class Relay {
       }
       this.wss.handleUpgrade(request, socket, head, (ws) => {
         if (role === 'device') this.acceptDevice(ws, isLocalAddress(request.socket.remoteAddress))
-        else this.acceptProxy(ws)
+        else this.acceptProxy(ws, isLocalAddress(request.socket.remoteAddress))
       })
     })
   }
@@ -193,6 +199,16 @@ export class Relay {
     return () => this.streamListeners.delete(listener)
   }
 
+  /** What can stream on this computer (`liveVideoSupport`), so a stale choice in a page cannot stop its screenshots. */
+  setLiveVideo(support: LiveVideoSupport) {
+    this.liveVideo = support
+  }
+
+  /** Whether the proxy shows the device as live video: it asked to, and the device can stream to it. */
+  private streams(proxy: ProxyConnection, info: DeviceInfo) {
+    return proxy.local && info.hostId !== undefined && this.liveVideo[info.platform] === undefined && proxy.streamKeys.includes(info.key)
+  }
+
   /** Calls `listener` whenever a device connects, disconnects or is named. */
   onDevicesChanged(listener: () => void) {
     this.changeListeners.add(listener)
@@ -238,6 +254,8 @@ export class Relay {
         device.lastRender = message.result
         for (const listener of this.renderListeners) listener(device.info, message.result)
         this.sendViewers(device.info.id, { nitroui: 'rendered', deviceId: device.info.id, result: message.result })
+        // Followers whose sync failed or waited for the lead's first story get it now.
+        for (const proxy of this.proxies) if (proxy.bound === device.info.id) this.syncFollowers(proxy)
       }
     })
     socket.on('close', () => {
@@ -277,8 +295,8 @@ export class Relay {
 
   // ---- proxies ----
 
-  private acceptProxy(socket: WebSocket) {
-    const proxy: ProxyConnection = { socket, followKeys: [], synced: new Set(), mirror: false, streamKeys: [], deviceUi: false }
+  private acceptProxy(socket: WebSocket, local: boolean) {
+    const proxy: ProxyConnection = { socket, followKeys: [], synced: new Set(), mirror: false, streamKeys: [], local, deviceUi: false }
     this.proxies.add(proxy)
     socket.on('message', (raw, isBinary) => {
       if (isBinary) return
@@ -306,11 +324,11 @@ export class Relay {
         proxy.deviceUi = message.visible
         this.updatePresentation()
       } else if (message.nitroui === 'stream') {
-        const before = proxy.streamKeys
+        const before = [...this.devices.values()].map((device) => this.streams(proxy, device.info))
         proxy.streamKeys = message.keys
-        for (const device of this.devices.values()) {
-          const streaming = message.keys.includes(device.info.key)
-          if (streaming === before.includes(device.info.key)) continue
+        for (const [index, device] of [...this.devices.values()].entries()) {
+          const streaming = this.streams(proxy, device.info)
+          if (streaming === before[index]) continue
           for (const listener of this.streamListeners) listener(device.info.id, streaming)
         }
       }
@@ -342,14 +360,33 @@ export class Relay {
     for (const id of [...proxy.synced]) if (!followers.includes(id)) proxy.synced.delete(id)
     const joined = followers.filter((id) => !proxy.synced.has(id))
     if (leader === undefined || joined.length === 0) return
-    for (const id of joined) proxy.synced.add(id)
-    this.rpc(leader, 'state', {}, 10_000).then((state) => {
-      if (state.storyId === undefined || proxy.bound !== leader) return
-      for (const id of joined) {
-        this.rpc(id, 'render', { storyId: state.storyId, args: state.args, resetArgs: true, globals: state.globals }, 30_000)
-          .catch((error: unknown) => logger.debug(`storybook-nitroui: follower sync failed: ${String(error)}`))
+    for (const id of joined) {
+      proxy.synced.add(id)
+      void this.syncFollower(proxy, leader, id)
+    }
+  }
+
+  /**
+   * Renders the leader's story, args and globals on a follower. The manager's frames reach the follower
+   * while this runs, so the follower is compared with the leader afterwards and synced again if either
+   * moved on (up to three times). A sync that fails, or finds no story on the leader yet, is retried on
+   * the leader's next render.
+   */
+  private async syncFollower(proxy: ProxyConnection, leader: string, id: string) {
+    try {
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const state = await this.rpc(leader, 'state', {}, 10_000)
+        if (proxy.bound !== leader || !proxy.synced.has(id)) return
+        if (state.storyId === undefined) break
+        await this.rpc(id, 'render', { storyId: state.storyId, args: state.args, resetArgs: true, globals: state.globals }, 30_000)
+        const [now, follower] = await Promise.all([this.rpc(leader, 'state', {}, 10_000), this.rpc(id, 'state', {}, 10_000)])
+        if (sameState(now, follower)) return
       }
-    }, (error: unknown) => logger.debug(`storybook-nitroui: follower sync failed: ${String(error)}`))
+      return
+    } catch (error: unknown) {
+      logger.debug(`storybook-nitroui: follower sync failed: ${String(error)}`)
+    }
+    proxy.synced.delete(id)
   }
 
   private devicesMessage(proxy: ProxyConnection): RelayToProxy {
@@ -358,8 +395,8 @@ export class Relay {
 
   /** Proxies that show this device (bound or following) without live video, and want its screenshot mirror. */
   mirroringProxies(deviceId: string) {
-    const key = this.devices.get(deviceId)?.info.key
-    return [...this.proxies].filter((proxy) => proxy.mirror && (key === undefined || !proxy.streamKeys.includes(key)) && (proxy.bound === deviceId || this.followers(proxy).includes(deviceId)))
+    const info = this.devices.get(deviceId)?.info
+    return [...this.proxies].filter((proxy) => proxy.mirror && (info === undefined || !this.streams(proxy, info)) && (proxy.bound === deviceId || this.followers(proxy).includes(deviceId)))
   }
 
   /** Sends to every proxy that shows this device, bound or following. */
@@ -448,11 +485,22 @@ export class Relay {
   }
 }
 
+/** Same story, args and globals; key order does not matter. */
+function sameState(a: DeviceState, b: DeviceState) {
+  return a.storyId === b.storyId && stable(a.args) === stable(b.args) && stable(a.globals) === stable(b.globals)
+}
+
+function stable(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(stable).join(',')}]`
+  if (value !== null && typeof value === 'object') return `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${stable((value as Record<string, unknown>)[key])}`).join(',')}}`
+  return JSON.stringify(value) ?? 'undefined'
+}
+
 /** A selector that matches several devices; waiting for another device would not help. */
 class AmbiguousDeviceError extends RequestError {}
 
 /** A connection from this computer: a simulator, or a device through `adb reverse`. */
-function isLocalAddress(address: string | undefined) {
+export function isLocalAddress(address: string | undefined) {
   if (address === undefined) return false
   const plain = address.replace(/^::ffff:/, '')
   if (plain === '::1' || plain.startsWith('127.')) return true

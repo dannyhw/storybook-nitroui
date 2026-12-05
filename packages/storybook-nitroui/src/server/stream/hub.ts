@@ -8,10 +8,13 @@
  * process. It keeps a device's capture session from the first viewer until it stops, so later viewers
  * (a reload, another tab) connect in about a second, and story changes never touch it.
  *
- * Its routes are proxied under `HUB_PATH` on the Storybook server, behind the same origin check as
- * the relay, with the hub's token added here.
+ * Its device routes are proxied under `HUB_PATH/<relay token>/vendor/serve-sim|serve-emu` on the
+ * Storybook server, with the hub's token added here. A holder of the hub's token can run commands on
+ * this computer, so the proxy serves only the relay's token holders on this computer, and only the
+ * routes the preview's video uses.
  */
 import { execFile, spawn, type ChildProcess } from 'node:child_process'
+import { timingSafeEqual } from 'node:crypto'
 import { createWriteStream, mkdirSync } from 'node:fs'
 import { request as httpRequest, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import { createRequire } from 'node:module'
@@ -33,6 +36,8 @@ type Hub = { port: number; token: string; process: ChildProcess }
 const run = promisify(execFile)
 const require = createRequire(import.meta.url)
 let hub: Promise<Hub> | undefined
+/** The hub process `hub` belongs to, so an older hub's exit does not forget a newer one. */
+let current: ChildProcess | undefined
 
 /**
  * What can stream on this computer: the hub needs an Apple Silicon Mac and the optional
@@ -59,11 +64,13 @@ function nodeBinary() {
 
 /** Starts the hub once; later calls get the same one. */
 export function startHub(root: string): Promise<Hub> {
-  hub ??= launch(root).catch((error: unknown) => {
-    hub = undefined
+  if (hub !== undefined) return hub
+  const started = launch(root).catch((error: unknown) => {
+    if (hub === started) hub = undefined
     throw error
   })
-  return hub
+  hub = started
+  return started
 }
 
 async function launch(root: string): Promise<Hub> {
@@ -77,33 +84,49 @@ async function launch(root: string): Promise<Hub> {
     env: { ...process.env, EXPO_DEVICE_HUB_STATE_DIR: state, SERVE_SIM_STATE_DIR: join(state, 'serve-sim'), STORYBOOK_NITROUI_PARENT_PID: String(process.pid) },
     stdio: ['ignore', 'pipe', 'pipe'],
   })
+  current = child
   const log = createWriteStream(join(state, 'hub.log'))
   child.stdout.pipe(log)
   child.stderr.pipe(log)
-  child.on('exit', (code, signal) => {
-    log.write(`\n[storybook-nitroui] hub exited: code ${code}, signal ${signal}\n`)
-    hub = undefined
-  })
   // SIGTERM to the hub itself (not its group) lets it stop its capture sessions. If this process is
   // killed instead, the watchdog stops the hub.
   const stop = () => child.kill('SIGTERM')
   process.once('exit', stop)
+  // A spawn failure (no `node` on PATH, say) is an 'error' event; unhandled, it would end `storybook dev`.
+  child.on('error', (error) => log.write(`\n[storybook-nitroui] hub failed: ${String(error)}\n`))
+  child.on('exit', (code, signal) => {
+    log.write(`\n[storybook-nitroui] hub exited: code ${code}, signal ${signal}\n`)
+    process.off('exit', stop)
+    if (current !== child) return
+    current = undefined
+    hub = undefined
+  })
   // The hub mints its session token and prints it in its startup link (`?token=`), as T3 reads it.
   const token = await new Promise<string>((resolve, reject) => {
     let output = ''
+    const done = () => {
+      clearTimeout(timer)
+      child.stdout.off('data', onData)
+    }
     const timer = setTimeout(() => {
+      done()
       stop()
       reject(new Error('The device hub did not start within 30 s'))
     }, 30_000)
-    child.stdout.on('data', (data: Buffer) => {
+    const onData = (data: Buffer) => {
       output += data.toString()
       const match = /[?&]token=([\w-]+)/.exec(output)
       if (match === null) return
-      clearTimeout(timer)
+      done()
       resolve(match[1]!)
+    }
+    child.stdout.on('data', onData)
+    child.once('error', (error) => {
+      done()
+      reject(new Error(`The device hub did not start: ${error.message}`))
     })
     child.once('exit', (code) => {
-      clearTimeout(timer)
+      done()
       reject(new Error(`The device hub exited with ${code} (log: ${join(state, 'hub.log')})`))
     })
   })
@@ -111,20 +134,50 @@ async function launch(root: string): Promise<Hub> {
   return { port, token, process: child }
 }
 
-function hubPath(url: string) {
-  return url.slice(HUB_PATH.length) || '/'
+/** Who may use the hub: the relay's token holders, from this computer. */
+export type HubAccess = { token: string; isLocal: (request: IncomingMessage) => boolean }
+
+/**
+ * The hub path a request may reach: `HUB_PATH/<relay token>/vendor/serve-sim|serve-emu/...` becomes
+ * `/vendor/...`. Anything else (another token, another hub route, `..` out of the device routes) is
+ * undefined. The path is normalised first, as the hub would.
+ */
+export function hubTarget(url: string, token: string): string | undefined {
+  let parsed: URL
+  try {
+    parsed = new URL(url, 'http://localhost')
+  } catch {
+    return undefined
+  }
+  const match = /^\/([^/]+)(\/vendor\/serve-(?:sim|emu)(?:\/.*)?)$/s.exec(parsed.pathname.slice(HUB_PATH.length))
+  if (!parsed.pathname.startsWith(`${HUB_PATH}/`) || match === null || !sameToken(match[1]!, token)) return undefined
+  return `${match[2]}${parsed.search}`
+}
+
+function sameToken(given: string, token: string) {
+  const a = Buffer.from(given)
+  const b = Buffer.from(token)
+  return a.length === b.length && timingSafeEqual(a, b)
 }
 
 /** Proxies `HUB_PATH/*` HTTP requests to the hub. */
-export function proxyHubRequest(root: string, request: IncomingMessage, response: ServerResponse) {
+export function proxyHubRequest(root: string, access: HubAccess, request: IncomingMessage, response: ServerResponse) {
+  const path = access.isLocal(request) ? hubTarget(request.url ?? '', access.token) : undefined
+  if (path === undefined) {
+    response.writeHead(403, { 'Content-Type': 'application/json' })
+    response.end(JSON.stringify({ error: 'Forbidden' }))
+    return
+  }
   startHub(root).then(({ port, token }) => {
     const { host: _host, cookie: _cookie, origin: _origin, referer: _referer, ...headers } = request.headers
-    const upstream = httpRequest({ host: '127.0.0.1', port, method: request.method, path: hubPath(request.url ?? ''), headers: { ...headers, host: `127.0.0.1:${port}`, authorization: `Bearer ${token}` } }, (reply) => {
+    const upstream = httpRequest({ host: '127.0.0.1', port, method: request.method, path, headers: { ...headers, host: `127.0.0.1:${port}`, authorization: `Bearer ${token}` } }, (reply) => {
       response.writeHead(reply.statusCode ?? 502, reply.headers)
       reply.pipe(response)
     })
     upstream.on('error', (error) => {
-      if (!response.headersSent) response.writeHead(502)
+      // Mid-stream (video, events), the body has started: end the connection rather than append to it.
+      if (response.headersSent) return response.destroy()
+      response.writeHead(502)
       response.end(String(error))
     })
     response.on('close', () => upstream.destroy())
@@ -139,19 +192,20 @@ export function proxyHubRequest(root: string, request: IncomingMessage, response
  * Proxies websocket upgrades under `HUB_PATH` by replaying the upgrade request to the hub with the
  * token and piping the two sockets together.
  */
-export function attachHubUpgrades(server: Server, root: string, isAllowedOrigin: (origin: string) => boolean) {
+export function attachHubUpgrades(server: Server, root: string, access: HubAccess, isAllowedOrigin: (origin: string) => boolean) {
   server.on('upgrade', (request: IncomingMessage, socket: Duplex, head: Buffer) => {
     const url = request.url ?? '/'
     if (!url.startsWith(`${HUB_PATH}/`)) return
     const { origin } = request.headers
-    if (origin !== undefined && !isAllowedOrigin(origin)) {
+    const path = access.isLocal(request) ? hubTarget(url, access.token) : undefined
+    if ((origin !== undefined && !isAllowedOrigin(origin)) || path === undefined) {
       socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n')
       return
     }
     socket.on('error', () => {})
     startHub(root).then(({ port, token }) => {
       const upstream = connect(port, '127.0.0.1', () => {
-        const lines = [`${request.method ?? 'GET'} ${hubPath(url)} HTTP/1.1`]
+        const lines = [`${request.method ?? 'GET'} ${path} HTTP/1.1`]
         for (let index = 0; index < request.rawHeaders.length; index += 2) {
           const name = request.rawHeaders[index]!
           const lower = name.toLowerCase()

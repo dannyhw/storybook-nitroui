@@ -202,8 +202,9 @@ can click, scroll and type into. The preview remembers that per device, so a rel
   of the page or of the app shows it again in about a second. Turning it off goes back to screenshots.
 
 It uses Expo's device hub (`expo-device-hub`, an optional dependency, about 80 MB) in a child process of
-`storybook dev`, proxied under `/storybook-nitroui/hub` behind the same origin check as the relay. The hub
-starts with the first live video and stops with `storybook dev`, even when that is killed. A device's capture
+`storybook dev`, proxied under `/storybook-nitroui/hub`. Anyone holding the hub's token can run commands on this
+computer, so the proxy adds it only for a page on this computer that has the relay's token, and only on the routes
+the video uses. The hub starts with the first live video and stops with `storybook dev`, even when that is killed. A device's capture
 keeps running after its video is turned off, until `storybook dev` stops. Its log is
 `.nitro/storybook-nitroui/device-hub/hub.log`.
 
@@ -213,9 +214,10 @@ Requirements:
 - `expo-device-hub` installed (npm and Bun install optional dependencies by default).
 - Android: `ffmpeg` with libx264 on `PATH` (`brew install ffmpeg`).
 
-Without them, on physical iPhones and iPads, or with `liveVideo: false`, tiles have no **Live video** button, and hovering
-the screenshot says why. Browsers decode the video with WebCodecs only on `localhost` or HTTPS; at
-a network address (`http://192.168.…`) the preview falls back to MJPEG, which is slower.
+Without them, on physical iPhones and iPads, in a browser on another computer, or with `liveVideo: false`, tiles
+have no **Live video** button and show screenshots, and hovering the screenshot says why. Browsers decode the
+video with WebCodecs only on `localhost` or HTTPS; at this computer's network address (`http://192.168.…`) the
+preview falls back to MJPEG, which is slower.
 
 **Screenshots.** A tile without video gets a new screenshot after each render (a story, args or globals change,
 or a hot reload), taken only while a browser tab shows that device. Nothing is captured on a timer or with no
