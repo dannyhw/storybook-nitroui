@@ -114,3 +114,22 @@ export async function hostDeviceName(device: HostDevice, local: boolean): Promis
   const { stdout } = await run(adb, query, { timeout: 5000 })
   return stdout.split('\n').map((line) => line.trim()).find((line) => line !== '') || undefined
 }
+
+/**
+ * The simulator or emulator that runs this app, as `ios:<udid>` or `android:<adb serial>`, for live
+ * video. Undefined for a physical iPhone (no simulator tooling can stream it) and for a device the
+ * host cannot pick out, with the same rules as `hostDeviceName`.
+ */
+export async function hostDeviceId(device: HostDevice, local: boolean): Promise<string | undefined> {
+  const unnamed = device.label.startsWith(`${device.platform}-`)
+  if (unnamed && !local) return undefined
+  if (device.platform === 'ios') {
+    if (!UDID.test(device.label) && !unnamed) return undefined
+    // A phone's devicectl identifier has the same shape as a simulator UDID; only simulators stream.
+    const udid = await simulatorFor(device)
+    return (await simulators()).some((simulator) => simulator.udid === udid) ? `ios:${udid}` : undefined
+  }
+  const serial = await androidSerialFor(device)
+  if (!unnamed && serial !== device.label) return undefined
+  return `android:${serial}`
+}
