@@ -18,12 +18,12 @@
  */
 import { execFile, spawn, type ChildProcess } from 'node:child_process'
 import { timingSafeEqual } from 'node:crypto'
-import { createWriteStream, mkdirSync } from 'node:fs'
+import { createWriteStream, mkdirSync, rmSync } from 'node:fs'
 import { request as httpRequest, type ClientRequest, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import { createRequire } from 'node:module'
 import { connect } from 'node:net'
 import { join } from 'node:path'
-import type { Duplex } from 'node:stream'
+import type { Duplex, Readable } from 'node:stream'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { logger } from 'storybook/internal/node-logger'
@@ -91,39 +91,50 @@ async function launch(root: string): Promise<Hub> {
     stdio: ['ignore', 'pipe', 'pipe'],
   })
   current = child
-  const log = createWriteStream(join(state, 'hub.log'))
-  child.stdout.pipe(log)
-  child.stderr.pipe(log)
+  const file = process.env.STORYBOOK_NITROUI_HUB_LOG ? join(state, 'hub.log') : undefined
+  const output = hubOutput(file)
+  output.read(child.stdout)
+  output.read(child.stderr)
   // SIGTERM to the hub itself (not its group) lets it stop its capture sessions. If this process is
   // killed instead, the watchdog stops the hub.
-  const stop = () => child.kill('SIGTERM')
+  let stopping = false
+  const stop = () => {
+    stopping = true
+    child.kill('SIGTERM')
+  }
   process.once('exit', stop)
-  const ended = (line: string) => {
-    log.end(`\n[storybook-nitroui] ${line}\n`)
+  let finished = false
+  const ended = (reason: string) => {
+    if (finished) return
+    finished = true
+    output.end(`[storybook-nitroui] ${reason}`)
     process.off('exit', stop)
+    // A hub that stops on its own shows why: its last output, which is otherwise not kept.
+    if (!stopping) logger.warn(`storybook-nitroui: the device hub stopped (${reason}). Its last output:\n${output.recent()}`)
     if (current !== child) return
     current = undefined
     hub = undefined
   }
   // A spawn failure (no `node` on PATH, say) is an 'error' event, often with no 'exit'; unhandled, it
-  // would end `storybook dev`.
+  // would end `storybook dev`. 'close' comes after the hub's output has been read.
   child.once('error', (error) => ended(`hub failed: ${String(error)}`))
-  child.once('exit', (code, signal) => ended(`hub exited: code ${code}, signal ${signal}`))
+  child.once('close', (code, signal) => ended(`hub exited: code ${code}, signal ${signal}`))
   // The hub mints its session token and prints it in its startup link (`?token=`), as T3 reads it.
   const token = await new Promise<string>((resolve, reject) => {
-    let output = ''
+    let printed = ''
     const done = () => {
       clearTimeout(timer)
       child.stdout.off('data', onData)
     }
     const timer = setTimeout(() => {
       done()
+      logger.warn(`storybook-nitroui: the device hub did not start within 30 s. Its last output:\n${output.recent()}`)
       stop()
       reject(new Error('The device hub did not start within 30 s'))
     }, 30_000)
-    const onData = (data: Buffer) => {
-      output += data.toString()
-      const match = /[?&]token=([\w-]+)/.exec(output)
+    const onData = (data: Buffer | string) => {
+      printed += data.toString()
+      const match = /[?&]token=([\w-]+)/.exec(printed)
       if (match === null) return
       done()
       resolve(match[1]!)
@@ -135,11 +146,48 @@ async function launch(root: string): Promise<Hub> {
     })
     child.once('exit', (code) => {
       done()
-      reject(new Error(`The device hub exited with ${code} (log: ${join(state, 'hub.log')})`))
+      reject(new Error(`The device hub exited with ${code}`))
     })
   })
-  logger.info(`storybook-nitroui: live device video from expo-device-hub (log: ${join(state, 'hub.log')})`)
+  logger.info(`storybook-nitroui: live device video from expo-device-hub${file === undefined ? '' : ` (log: ${file})`}`)
   return { port, token, process: child }
+}
+
+/**
+ * The hub's output, with its token hidden (its startup link has `?token=`): the last lines in memory,
+ * shown when the hub stops on its own, and `hub.log` (readable only by this user) when
+ * `STORYBOOK_NITROUI_HUB_LOG` is set. Lines are handled whole, so a token split across chunks is hidden too.
+ */
+function hubOutput(file: string | undefined) {
+  const recent: string[] = []
+  if (file !== undefined) rmSync(file, { force: true })
+  const log = file === undefined ? undefined : createWriteStream(file, { mode: 0o600 })
+  const line = (text: string) => {
+    const hidden = text.replace(/([?&]token=)[\w-]+/g, '$1<hidden>')
+    recent.push(hidden)
+    if (recent.length > 200) recent.shift()
+    log?.write(`${hidden}\n`)
+  }
+  return {
+    read(stream: Readable) {
+      let rest = ''
+      stream.setEncoding('utf8')
+      stream.on('data', (chunk: string) => {
+        const lines = (rest + chunk).split('\n')
+        rest = lines.pop()!
+        lines.forEach(line)
+      })
+      stream.on('end', () => {
+        if (rest !== '') line(rest)
+        rest = ''
+      })
+    },
+    recent: () => recent.join('\n'),
+    end(last: string) {
+      line(last)
+      log?.end()
+    },
+  }
 }
 
 /** Who may use the hub: the relay's token holders, from this computer. */

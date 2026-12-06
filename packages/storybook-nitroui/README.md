@@ -207,8 +207,10 @@ commands on this computer, so the proxy passes only what a tile needs (the devic
 starting a simulator's capture, and the video and input sockets; not the hub's pages, logs or captured traffic), only for a page loaded from this computer (`localhost` or its own address) that has
 the relay's token, and keeps the hub's own token on the server. A tunnel or reverse proxy that rewrites the `Host`
 header to `localhost` would count as this computer; set `liveVideo: false` before sharing Storybook that way. The hub starts with the first live video and stops with `storybook dev`, even when that is killed. A device's capture
-keeps running after its video is turned off, until `storybook dev` stops. Its log is
-`.nitro/storybook-nitroui/device-hub/hub.log`.
+keeps running after its video is turned off, until `storybook dev` stops. If the hub stops on its own,
+Storybook's terminal shows its last output. Set `STORYBOOK_NITROUI_HUB_LOG=1` to also write all of it to
+`.nitro/storybook-nitroui/device-hub/hub.log` (readable only by you), for example when live video does not
+start. The hub's token is hidden in both.
 
 Requirements:
 
