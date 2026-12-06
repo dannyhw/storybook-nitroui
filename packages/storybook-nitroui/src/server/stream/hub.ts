@@ -86,13 +86,14 @@ async function launch(root: string): Promise<Hub> {
   // Its own state, so it neither adopts nor stops another tool's hub or serve-sim helpers.
   const state = join(root, '.nitro', 'storybook-nitroui', 'device-hub')
   mkdirSync(join(state, 'serve-sim'), { recursive: true })
+  // Before the hub starts, so a log that cannot be prepared leaves no hub behind.
+  const file = process.env.STORYBOOK_NITROUI_HUB_LOG ? join(state, 'hub.log') : undefined
+  const output = hubOutput(file)
   const child = spawn(nodeBinary(), ['--import', watchdog, cli, '--host', '127.0.0.1', '--port', String(port), '--require-token', '--transport', 'h264', '--hide-sidebar', '--hide-boot-device', ...extraArgs()], {
     env: { ...process.env, EXPO_DEVICE_HUB_STATE_DIR: state, SERVE_SIM_STATE_DIR: join(state, 'serve-sim'), STORYBOOK_NITROUI_PARENT_PID: String(process.pid) },
     stdio: ['ignore', 'pipe', 'pipe'],
   })
   current = child
-  const file = process.env.STORYBOOK_NITROUI_HUB_LOG ? join(state, 'hub.log') : undefined
-  const output = hubOutput(file)
   output.read(child.stdout)
   output.read(child.stderr)
   // SIGTERM to the hub itself (not its group) lets it stop its capture sessions. If this process is
@@ -162,6 +163,8 @@ function hubOutput(file: string | undefined) {
   const recent: string[] = []
   if (file !== undefined) rmSync(file, { force: true })
   const log = file === undefined ? undefined : createWriteStream(file, { mode: 0o600 })
+  // A log that cannot be written is reported, not left as an unhandled 'error' that would end `storybook dev`.
+  log?.on('error', (error) => logger.warn(`storybook-nitroui: cannot write the device hub log: ${error.message}`))
   const line = (text: string) => {
     const hidden = text.replace(/([?&]token=)[\w-]+/g, '$1<hidden>')
     recent.push(hidden)
