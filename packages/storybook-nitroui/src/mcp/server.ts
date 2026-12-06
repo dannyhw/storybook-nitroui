@@ -74,7 +74,7 @@ export function createMcpHandler(options: { origin: string; version: string; roo
       {
         adapter: new ValibotJsonSchemaAdapter(),
         instructions: [
-          'Stories render natively on a NitroUI device (iOS simulator or Android emulator), not in a browser.',
+          'Stories render natively on a NitroUI device (an iOS simulator, an Android emulator or a phone), not in a browser.',
           'Use nitroui-list-stories to find story ids, nitroui-select-story to render one and see render errors,',
           'nitroui-screenshot to look at it, nitroui-set-args / nitroui-set-globals to change it,',
           'nitroui-get-actions to read handler calls, and nitroui-run-tests to render many stories as tests.',

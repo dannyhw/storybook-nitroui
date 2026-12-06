@@ -17,8 +17,10 @@ bun run storybook:ios          # or storybook:android
 ## Repository layout
 
 - `packages/storybook-nitroui`: the framework. Its parts:
-  - Node: `preset.ts`, `builder/` and `server/`.
+  - Node: `preset.ts`, `builder/`, `server/` (with `server/stream/` for the live video hub) and `mcp/`.
   - Device: `device/`, `renderer/` and `remote/`.
+  - Browser: `preview-web/`, the web preview page (a React app with its own tsconfig, which `typecheck`
+    covers).
   - The CLI: `cli.ts`, `launch/` and `test-runner/`.
 
   [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains how they fit together.
@@ -86,4 +88,4 @@ Releases are automated with [Changesets](https://github.com/changesets/changeset
 
 `storybook-nitroui`, `storybook-nitroui-controls` and `storybook-nitroui-containers` always share a version.
 `bun run release --dry-run` shows what would be published. Packing runs each package's `prepack`, which
-builds its declarations, and the release stops if a tarball lacks any `types` file its `exports` name.
+builds its declarations (and, for `storybook-nitroui`, the web preview page's `dist/preview-web.js`), and the release stops if a tarball lacks any `types` file its `exports` name.

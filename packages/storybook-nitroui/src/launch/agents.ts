@@ -35,7 +35,7 @@ export function agentsSection(run: string) {
 <!-- storybook-nitroui init writes this section. Remove both markers to keep your own edits. -->
 ${HEADING}
 
-Stories render natively on an iOS simulator or Android emulator through NitroUI, not in a browser.
+Stories render natively through NitroUI on an iOS simulator, an Android emulator or a phone, not in a browser. While the web Storybook shows a device, the app hides its own Storybook UI, so a screen screenshot shows the story alone.
 
 - Start: \`${cli} ios --detach --json\` (or \`android\`) prints one JSON event per line and returns after \`ready\`, which has the \`storybookUrl\` and \`mcpUrl\`. The first native build takes several minutes: give the command a 10-minute timeout or run it in the background, and if it stops mid-build, run it again to resume. \`${cli} status\` prints the Storybook URL; \`${cli} stop\` stops it.
 - Drive the device with \`${run} storybook tools nitroui <tool>\` (\`list-stories\`, \`select-story --storyId <id> --args '<json>'\`, \`set-globals\`, \`get-state\`, \`screenshot\`, \`get-actions\`; \`${run} storybook tools nitroui\` lists them): it finds this project's running Storybook and exits 1 when the render or the request failed; warnings are printed but don't fail it. The same tools are on the MCP server at \`<Storybook URL>/storybook-nitroui/mcp\`, and \`GET <Storybook URL>/storybook-nitroui/api\` lists the HTTP API.

@@ -57,7 +57,7 @@ export function createNitroToolset(env: ToolsetEnvironment) {
   const api = (ctx: ToolsetCtx) => deviceApi(ctx.origin, env)
   return defineToolset({
     id: 'nitroui',
-    description: 'Drive stories rendered natively on NitroUI devices (iOS simulator, Android emulator).',
+    description: 'Drive stories rendered natively on NitroUI devices (iOS simulators, Android emulators and phones).',
     methods: {
       listDevices: {
         title: 'List NitroUI devices',

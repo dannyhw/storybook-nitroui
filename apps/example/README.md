@@ -14,6 +14,7 @@ bun run storybook:ios          # or storybook:android
 | --- | --- |
 | `src/components/Button.stories.tsx`, `Badge.stories.tsx`, `EventCard.stories.tsx` | Basic components and args |
 | `src/components/ProfileCard.stories.tsx` | Every control type and the Controls panel rules (categories, `if`, `mapping`, labels, actions). `Dark RTL` pins the device environment |
+| `src/components/PlayFunction.stories.tsx` | Stories with a `play` function: they render on the device without running it, with a warning |
 | `src/components/TestRunner.stories.tsx` | Deliberately failing stories for `nitro-storybook test --tags failing-demo`. They are tagged `!test`, so a default run stays green |
 
 ## Files

@@ -12,8 +12,17 @@ native widgets and web Storybook's look.
 | --- | --- | --- |
 | ![Phone with the addons sheet open](docs/screenshots/ios-phone-addons.png) | ![Phone with the navigation sheet in dark mode](docs/screenshots/ios-phone-navigation-dark.png) | ![iPad in landscape](docs/screenshots/ios-ipad-landscape.png) |
 
+The web Storybook shows every connected device side by side, here a Pixel 7 on USB, an Android emulator and
+an iPhone simulator streaming live video:
+
+![The web Storybook with three devices streaming live video, following the lead device's story and args](docs/media/live-devices.gif)
+
+Videos, about 4 minutes each: the [demo](docs/media/storybook-nitroui-demo.mp4) and a
+[walkthrough with less editing](docs/media/storybook-nitroui-walkthrough.mp4). Both show several devices in the
+browser, the CLI, HTTP API and MCP driving them, the Storybook UI on a device, and setup with `init`.
+
 > **Status: experimental.** Pinned to `storybook@11.0.1` and NitroUI `0.3.0`, both of which move fast.
-> Developed and tested on macOS with iOS simulators and Android emulators.
+> Developed and tested on macOS with iOS simulators, Android emulators and an Android phone.
 
 ## Features
 
@@ -32,10 +41,14 @@ native widgets and web Storybook's look.
   ([docs/perf.md](docs/perf.md)).
 - **Device environment.** Light or dark mode, layout direction, text size, locale, viewport and background
   are applied natively around the story.
-- **Web Storybook and agents can drive the device.** The browser Storybook controls the app through a
-  relay. An MCP endpoint and an HTTP API can select stories, set args, read actions and take screenshots.
-- **Stories as tests.** `nitro-storybook test` renders stories on a simulator or emulator, with screenshot
-  comparison and JUnit output.
+- **Every device in the browser.** The web Storybook controls the apps through a relay and shows each
+  connected device side by side. One device leads and answers the manager; the others follow its story, args
+  and globals. Simulators, emulators and Android phones can show live video you can click and type into
+  ([live video](#web-preview-and-live-video)).
+- **Agents can drive the devices.** `storybook tools nitroui`, an MCP endpoint and an HTTP API can select
+  stories, set args and globals, read actions and take screenshots ([agents](#agents)).
+- **Stories as tests.** `nitro-storybook test` renders stories on a device, with screenshot comparison and
+  JUnit output.
 - **One command.** `nitro-storybook ios` starts Storybook, builds the app when needed, opens it on a device
   and connects them.
 
@@ -125,6 +138,8 @@ Nothing needs configuring; everything can be overridden (`nitro-storybook --help
 
 `main.ts` can set defaults instead with `framework.options.devServer: { host, port }`. So can the
 `STORYBOOK_NITROUI_HOST`, `STORYBOOK_NITROUI_PORT` and `STORYBOOK_NITROUI_STORY` environment variables.
+`STORYBOOK_NITROUI_HUB_ARGS` and `STORYBOOK_NITROUI_HUB_LOG` tune live video
+([package README](packages/storybook-nitroui/README.md#live-device-video)).
 
 Other commands:
 - `nitro-storybook status` and `stop`: this project's running Storybooks, with their MCP URLs.
@@ -149,15 +164,52 @@ mid-build, run it again: it reuses the detached Storybook and continues the buil
 Output is plain text when it isn't a terminal (`NO_COLOR` and `FORCE_COLOR` are respected), and the detached
 Storybook's log, `.nitro/storybook-nitroui/storybook-<port>.log`, has no escape codes.
 
+## Web preview and live video
+
+Run `nitro-storybook ios` and `nitro-storybook android` side by side (or launch more apps against the same
+Storybook) and the web preview shows every connected device in a tile:
+
+![Three devices in the web preview with Device UI on, each showing its own Storybook UI around the story](docs/screenshots/device-ui.png)
+
+- **Lead and followers.** One device leads: the manager's Controls, Actions and toolbar come from it. The
+  others follow its story, args and globals. **Lead** on a tile hands the lead to that device.
+- **Live video.** A tile shows a screenshot after each render. **Live video** turns it into live video that
+  you can click, scroll and type into, on a simulator, an emulator or an Android phone on USB. It needs an
+  Apple Silicon Mac and the optional `expo-device-hub` (Android also needs `ffmpeg` with libx264), and is
+  offered only to a browser on this computer. `liveVideo: false` turns it off.
+- **Screen or Canvas.** Screen shows the whole device; Canvas crops the same video to the story.
+- **Device UI.** While the browser shows a device, the app hides its own Storybook UI. **Device UI** brings it
+  back.
+
+The [package README](packages/storybook-nitroui/README.md#live-device-video) covers the details, including
+what the hub proxy lets through.
+
+## Agents
+
+Coding agents drive the same devices. `init` writes an `AGENTS.md` section that tells them how. Three ways in:
+
+```sh
+bunx storybook tools nitroui select-story --storyId eventcard--sold-out --device 'Pixel 7'   # Storybook's tools CLI
+curl -s localhost:6006/storybook-nitroui/api/render -d '{"storyId":"eventcard--sold-out"}'     # HTTP API
+claude mcp add --transport http storybook http://127.0.0.1:6006/storybook-nitroui/mcp            # MCP
+```
+
+![Claude Code using the Storybook MCP server to select a story on a Pixel 7 and describe a screenshot](docs/screenshots/agent-mcp.png)
+
+Each call renders on one device (`--device`, or the most recently connected one) and waits for the native
+render, then answers with errors, warnings and timing. Selecting a story on the lead also moves its followers
+in the web preview. The [package README](packages/storybook-nitroui/README.md#agents-storybook-tools-nitroui)
+lists the tools, the HTTP routes and how story ids, args and globals are checked.
+
 ## Repository
 
 | Path | What |
 | --- | --- |
-| [`packages/storybook-nitroui`](packages/storybook-nitroui) | The framework, which includes: <ul><li>the preset, builder and renderer;</li><li>the device runtime and manager UI;</li><li>the relay, MCP, the test runner;</li><li>the `nitro-storybook` CLI.</li></ul> |
+| [`packages/storybook-nitroui`](packages/storybook-nitroui) | The framework, which includes: <ul><li>the preset, builder and renderer;</li><li>the device runtime and manager UI;</li><li>the relay, the web preview page and live video, MCP, the test runner;</li><li>the `nitro-storybook` CLI.</li></ul> |
 | [`packages/storybook-nitroui-controls`](packages/storybook-nitroui-controls) | Native control views for iOS and Android: switch, slider, stepper, segmented control, menus, radio buttons, checkboxes, date, color and file |
 | [`packages/storybook-nitroui-containers`](packages/storybook-nitroui-containers) | A native non-modal bottom sheet, the preview container that sets the device environment for the story, and a vector icon view |
 | [`apps/example`](apps/example) | A NitroUI app with stories for every control type |
-| [`docs`](docs) | [Architecture](docs/ARCHITECTURE.md) ([with diagrams](docs/architecture/index.html)), [performance](docs/perf.md) |
+| [`docs`](docs) | [Architecture](docs/ARCHITECTURE.md) ([with diagrams](docs/architecture/index.html)), [performance](docs/perf.md), screenshots, the [demo](docs/media/storybook-nitroui-demo.mp4) and the [walkthrough](docs/media/storybook-nitroui-walkthrough.mp4) |
 | [`research`](research) | Design-phase notes on Storybook core, NitroUI and prior art |
 
 ## Limitations
@@ -166,8 +218,9 @@ Storybook's log, `.nitro/storybook-nitroui/storybook-<port>.log`, has no escape 
 - **Device environment only reaches native widgets.** NitroUI's own `Text` and `View` don't follow the
   per-story light or dark mode, layout direction or text size. Stories read `usePreviewEnvironment()`
   instead.
-- **Screenshots only on simulators and emulators.** They use `simctl` and `adb`, so the mirror canvas, MCP
-  screenshots and screenshot tests don't work on physical devices.
+- **No screenshots or video of physical iPhones and iPads.** Screenshots (tiles, MCP, tests) use `simctl`
+  and `adb`, so they work on simulators, emulators and Android devices on adb. Live video works on the same
+  devices, needs an Apple Silicon Mac, and is offered only to a browser on this computer.
 - **No deep links into a story.**
 - **Native code in release apps.** The native packages are linked into release builds, although no Storybook
   JavaScript is.
