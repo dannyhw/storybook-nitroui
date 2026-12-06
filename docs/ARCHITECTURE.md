@@ -259,7 +259,7 @@ services, a separate MCP endpoint, the story tree's cold first `List` bind warni
 - Screenshots (MCP, tests, mirror) need a simulator, an emulator or an Android device on `adb`; physical
   iPhones and iPads are not supported. Anything drawn over the canvas is included.
 - Live video needs an Apple Silicon Mac, `expo-device-hub`, and `ffmpeg` with libx264 for Android. Physical
-  iPhones get the screenshot mirror; Android phones on USB should stream through the hub's scrcpy mode
+  iPhones get neither video nor screenshots; Android phones on USB should stream through the hub's scrcpy mode
   (untested). Only a browser on this computer gets video; off `localhost` and HTTPS it is MJPEG.
 - No deep links to a story: NitroUI has no incoming URL API.
 - The native packages (and `nitro-mmkv`) are linked into Release binaries, because NitroUI links only direct

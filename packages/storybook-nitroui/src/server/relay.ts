@@ -267,8 +267,12 @@ export class Relay {
       }
       logger.info(`storybook-nitroui: device disconnected: ${device.info.key}`)
       for (const proxy of this.proxies) {
-        if (proxy.bound === device.info.id) proxy.bound = undefined
         proxy.synced.delete(device.info.id)
+        // Its followers sync again to whichever device leads next.
+        if (proxy.bound === device.info.id) {
+          proxy.bound = undefined
+          proxy.synced.clear()
+        }
       }
       this.rebindProxies()
       this.devicesChanged()
@@ -340,6 +344,8 @@ export class Relay {
     })
     socket.on('close', () => {
       this.proxies.delete(proxy)
+      // Stops syncs still running for this preview.
+      proxy.synced.clear()
       const bound = proxy.bound
       if (bound !== undefined) this.updateAttachment(bound)
       this.updatePresentation()

@@ -34,7 +34,7 @@ export function proxyIframeHtml(options: { token: string; liveVideo: LiveVideoSu
   .segmented { display: inline-flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
   .segmented button { font: inherit; color: inherit; background: none; border: 0; padding: 3px 10px; cursor: pointer; }
   .segmented button[aria-pressed="true"] { background: var(--accent); color: #fff; }
-  main { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; gap: 16px; padding: 16px; overflow: hidden; }
+  main { flex: 1; min-height: 0; display: flex; align-items: safe center; justify-content: safe center; gap: 16px; padding: 16px; overflow: auto; }
   .tile { display: flex; flex-direction: column; gap: 6px; flex: none; }
   .caption { display: flex; align-items: center; gap: 6px; height: 22px; min-width: 0; }
   .caption strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

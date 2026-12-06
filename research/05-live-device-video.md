@@ -60,7 +60,7 @@ in `apps/example` (the second reuses the first's Storybook), then open http://12
 
 | Piece | File | What |
 | --- | --- | --- |
-| Hub process | `src/server/stream/hub.ts` | Spawns `expo-device-hub` (h264 transport, its own state under `.nitro/storybook-nitroui/device-hub`) when `storybook dev` starts; reads the session token from its startup line; proxies `/storybook-nitroui/hub/*` HTTP and websocket upgrades to it with the token added, behind the same origin guard as the relay |
+| Hub process | `src/server/stream/hub.ts` | Spawns `expo-device-hub` (h264 transport, its own state under `.nitro/storybook-nitroui/device-hub`) on the first video request; reads the session token from its startup line; proxies `/storybook-nitroui/hub/*` HTTP and websocket upgrades to it with the token added, behind the same origin guard as the relay |
 | Device identity | `src/server/host-devices.ts`, `relay.ts` | Each connected device gets a `hostId` (`ios:<udid>` / `android:<serial>`), looked up once per device key. Video is keyed by it, so an app reload (new relay connection) keeps the same video |
 | Lead and followers | `src/server/relay.ts`, `src/remote/protocol.ts` | A proxy binds one **lead** device, as before, and new `follow` keys. The manager's channel frames go to the lead and every follower; only the lead answers the manager. A follower that joins (or gets a new lead) is synced to the lead's story, args and globals with the existing `state` and `render` RPCs |
 | Preview page | `src/preview-web/*`, `src/server/proxy-iframe.ts`, `src/server/preview-web.ts` | `iframe.html` is now a shell that loads a React page (~410 KB), prebuilt to `dist/preview-web.js` at `prepack` and bundled from source with rolldown in the repo. The channel bridge lives outside React. One tile per device seen this session, each with `DeviceClientProvider` and `DeviceScreen` from `@expo/hub-client`, keyed by `hostId`. The header has device chips (show or hide), a Lead button per tile, and **Screen / Canvas**: Canvas crops the same video to the story's frame from the last render result with CSS (no re-encode, input mapping unchanged) |
@@ -82,7 +82,8 @@ Open after the POC, and how Phase 1 settled them:
 - **Device chrome in Screen mode.** Fixed: the device hides its chrome while a web preview views it (below).
 - **Bundling at runtime.** Fixed: prebuilt at `prepack`.
 - **Hard dependency.** Fixed: `expo-device-hub` is an optional dependency, with a screenshot fallback.
-- **Cold iOS start.** Fixed: sessions start when a device connects.
+- **Cold iOS start.** Accepted: a device's capture starts when its video is first turned on, so the first iOS
+  frame takes ~3.9 s (see **Opt-in video** below).
 - **Token in the page.** Fixed as a side effect: the page never sees the hub token; the Storybook server adds
   it when proxying `/storybook-nitroui/hub/*`.
 - **Old mirror code.** Kept, as the fallback for devices without video.

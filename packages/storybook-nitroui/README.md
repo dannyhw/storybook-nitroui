@@ -216,8 +216,9 @@ Requirements:
 - `expo-device-hub` installed (npm and Bun install optional dependencies by default).
 - Android: `ffmpeg` with libx264 on `PATH` (`brew install ffmpeg`).
 
-Without them, on physical iPhones and iPads, in a browser on another computer, or with `liveVideo: false`, tiles
-have no **Live video** button and show screenshots, and hovering the screenshot says why. Browsers decode the
+Without them, in a browser on another computer, or with `liveVideo: false`, tiles have no **Live video** button
+and show screenshots, and hovering the screenshot says why. Physical iPhones and iPads get neither: their tile
+says why instead. Browsers decode the
 video with WebCodecs only on `localhost` or HTTPS; at this computer's network address (`http://192.168.…`) the
 preview falls back to MJPEG, which is slower.
 
