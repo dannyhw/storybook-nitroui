@@ -830,7 +830,7 @@ const SwitchHost = registerView('StorybookSwitch', () =&gt; new NativeSwitch(), 
   <rect class="inner" x="366" y="220" width="268" height="40" rx="6"/><text class="t-label" x="376" y="238">bind, syncFollowers,</text><text class="t-small" x="376" y="253">attach / detach, presentation</text>
   <rect class="inner" x="366" y="268" width="268" height="40" rx="6"/><text class="t-label" x="376" y="286">channel frames forwarded unparsed</text><text class="t-small" x="376" y="301">to lead + followers; the lead answers</text>
   <rect class="inner" x="366" y="316" width="268" height="40" rx="6"/><text class="t-label" x="376" y="334">rpc(deviceId, method, params)</text><text class="t-small" x="376" y="349">state, render, actions; pending map</text>
-  <rect class="inner" x="366" y="364" width="268" height="40" rx="6"/><text class="t-label" x="376" y="382">onRender listeners</text><text class="t-small" x="376" y="397">mirror PNG per device no tile streams</text>
+  <rect class="inner" x="366" y="364" width="268" height="40" rx="6"/><text class="t-label" x="376" y="382">onRender listeners</text><text class="t-small" x="376" y="397">mirror PNG to proxies without video</text>
   <rect class="inner" x="366" y="412" width="268" height="52" rx="6"/><text class="t-label" x="376" y="430">/api/*, MCP toolset, test provider,</text><text class="t-label" x="376" y="446">/hub proxy (local, allow-list)</text>
 
   <!-- browser -->
@@ -920,7 +920,7 @@ const SwitchHost = registerView('StorybookSwitch', () =&gt; new NativeSwitch(), 
   status: 'rendered' | 'errored' | 'missing' | 'timeout'
   errors: { message: string; stack?: string }[]   // render errors, STORY_THREW_EXCEPTION, uncaught timer/rAF/promise errors
   warnings?: string[]    // non-fatal, e.g. a play function the device skipped
-  rejected?: string[]    // args and globals of the request not applied, and why; fails the call
+  rejected?: string[]    // args and globals of the request not applied, and why; fails MCP and CLI calls (POST /render still answers 200)
   durationMs: number
   frame?: Frame          // canvas rect in window points, from getFrameInWindow()
   window?: { width: number; height: number }

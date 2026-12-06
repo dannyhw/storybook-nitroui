@@ -172,7 +172,8 @@ Storybook) and the web preview shows every connected device in a tile:
 ![Three devices in the web preview with Device UI on, each showing its own Storybook UI around the story](docs/screenshots/device-ui.png)
 
 - **Lead and followers.** One device leads: the manager's Controls, Actions and toolbar come from it. The
-  others follow its story, args and globals. **Lead** on a tile hands the lead to that device.
+  others follow its story, args and globals as you change them in the browser. Args and globals that an agent
+  sets stay on the device it targets. **Lead** on a tile hands the lead to that device.
 - **Live video.** A tile shows a screenshot after each render. **Live video** turns it into live video that
   you can click, scroll and type into, on a simulator, an emulator or an Android phone on USB. It needs an
   Apple Silicon Mac and the optional `expo-device-hub` (Android also needs `ffmpeg` with libx264), and is
