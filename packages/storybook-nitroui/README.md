@@ -203,8 +203,8 @@ can click, scroll and type into. The preview remembers that per device, so a rel
 
 It uses Expo's device hub (`expo-device-hub`, an optional dependency, about 80 MB) in a child process of
 `storybook dev`, proxied under `/storybook-nitroui/hub`. The hub can install apps, clear their data and run
-commands on this computer, so the proxy passes only what a tile needs (reads, starting a simulator's capture, and
-the video and input sockets), only for a page loaded from this computer (`localhost` or its own address) that has
+commands on this computer, so the proxy passes only what a tile needs (the device state and stream reads it makes,
+starting a simulator's capture, and the video and input sockets; not the hub's pages, logs or captured traffic), only for a page loaded from this computer (`localhost` or its own address) that has
 the relay's token, and keeps the hub's own token on the server. A tunnel or reverse proxy that rewrites the `Host`
 header to `localhost` would count as this computer; set `liveVideo: false` before sharing Storybook that way. The hub starts with the first live video and stops with `storybook dev`, even when that is killed. A device's capture
 keeps running after its video is turned off, until `storybook dev` stops. Its log is

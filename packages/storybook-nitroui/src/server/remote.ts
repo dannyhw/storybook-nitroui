@@ -19,7 +19,7 @@ import { previewWebScript } from './preview-web.ts'
 import { attachHubUpgrades, HUB_PATH, liveVideoSupport, proxyHubRequest } from './stream/hub.ts'
 import { getFrameworkOptions } from '../frameworkOptions.ts'
 import { storybookUrl } from '../launch/net.ts'
-import { getRelay, isLocalAddress, isLocalHostname } from './relay.ts'
+import { getRelay, isLocalRequest } from './relay.ts'
 import { RequestError } from './requests.ts'
 import { captureScreen, cropToFrame } from './screenshot.ts'
 
@@ -85,14 +85,6 @@ function route(handler: (request: Request, response: ServerResponse) => Promise<
 
 let started: RemoteSetup | undefined
 
-function urlHostname(url: string) {
-  try {
-    return new URL(url).hostname.replace(/^\[|\]$/g, '')
-  } catch {
-    return ''
-  }
-}
-
 export async function startRemote({ router, server, options, getIndex, devServer }: { router: Router; server: Server; options: Options; getIndex: () => Promise<StoryIndex>; devServer: { port: number; host?: string } }): Promise<RemoteSetup> {
   if (started !== undefined) return started
   const relay = getRelay()
@@ -119,14 +111,7 @@ export async function startRemote({ router, server, options, getIndex, devServer
   const liveVideo = await liveVideoSupport((await getFrameworkOptions(options)).liveVideo !== false)
   for (const [platform, reason] of Object.entries(liveVideo)) logger.info(`storybook-nitroui: no live ${platform === 'ios' ? 'iOS' : 'Android'} video: ${reason}`)
   relay.setLiveVideo(liveVideo)
-  // A page on this computer: the connection comes from one of its addresses, and the page was loaded
-  // from one of them too. A tunnel or reverse proxy on this computer connects locally but carries its
-  // own hostname (and so does a DNS-rebinding page), so it is not local.
-  const isLocal = (request: IncomingMessage) => {
-    if (!isLocalAddress(request.socket.remoteAddress)) return false
-    const { host, origin } = request.headers
-    return host !== undefined && isLocalHostname(urlHostname(`http://${host}`)) && (origin === undefined || isLocalHostname(urlHostname(origin)))
-  }
+  const isLocal = isLocalRequest
   const remoteBrowser = 'Live video works only in a browser on this computer.'
 
   router.get('/iframe.html', (request, response) => {

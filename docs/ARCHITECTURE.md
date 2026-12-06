@@ -185,11 +185,14 @@ with its own state directory, a free port from 47400 and a preloaded watchdog (`
 it when `storybook dev` is gone. `STORYBOOK_NITROUI_HUB_ARGS` appends flags to its command line; the hub's
 defaults are kept (see `research/05-live-device-video.md` for the measurements). Its token and its write routes
 can run commands on this computer, so the proxy forwards only `HUB_PATH/<relay token>/vendor/serve-sim|serve-emu/*`:
-GET and HEAD, `POST …/serve-sim/grid/api/start` (the iOS client starts the simulator's helper), and websockets
+GET and HEAD of the reads `@expo/hub-client` makes (config, events, app state, device state and streams; not
+serve-sim's page, which embeds the hub's token, nor logs, captured traffic, crashes or devtools),
+`POST …/serve-sim/grid/api/start` (the iOS client starts the simulator's helper), and websockets
 `serve-sim/helper/…/ws` and `serve-emu/ws` (not `exec-ws`). It removes `execToken` (the hub's token) from
 serve-sim's `/api` config and adds the hub's token server-side. A request counts as this computer when it comes
 from one of its addresses and its `Host` (and `Origin`) name `localhost` or one of them, so tunnels and
-DNS-rebinding pages don't. A page from elsewhere is told live video is off, and the relay mirrors any device it
+DNS-rebinding pages don't, except a tunnel that rewrites `Host` to `localhost` and sends no `Origin`; set
+`liveVideo: false` before sharing the server through one. A page from elsewhere is told live video is off, and the relay mirrors any device it
 cannot stream to a page, whatever the page asked for. The relay resolves a `hostId` (`ios:<udid>`, `android:<serial>`) per device. In the page,
 `@expo/hub-client` draws one stream per `hostId`, keyed so story changes and app reloads keep the connection,
 and starts the device's capture session (the hub keeps it until it stops). Canvas mode is a CSS crop from the

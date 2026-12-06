@@ -13,6 +13,7 @@
 import type { IncomingMessage, Server } from 'node:http'
 import type { Duplex } from 'node:stream'
 import { randomBytes, randomUUID } from 'node:crypto'
+import { isIP } from 'node:net'
 import { networkInterfaces } from 'node:os'
 import { WebSocketServer, type WebSocket } from 'ws'
 import { logger } from 'storybook/internal/node-logger'
@@ -100,7 +101,7 @@ export class Relay {
       }
       this.wss.handleUpgrade(request, socket, head, (ws) => {
         if (role === 'device') this.acceptDevice(ws, isLocalAddress(request.socket.remoteAddress))
-        else this.acceptProxy(ws, isLocalAddress(request.socket.remoteAddress))
+        else this.acceptProxy(ws, isLocalRequest(request))
       })
     })
   }
@@ -521,14 +522,34 @@ class AmbiguousDeviceError extends RequestError {}
 
 /** A connection from this computer: a simulator, or a device through `adb reverse`. */
 /** `localhost` or one of this computer's addresses, as a page's URL names it. */
-export function isLocalHostname(hostname: string) {
+function isLocalHostname(hostname: string) {
   return hostname === 'localhost' || isLocalAddress(hostname)
+}
+
+function urlHostname(url: string) {
+  try {
+    return new URL(url).hostname.replace(/^\[|\]$/g, '')
+  } catch {
+    return ''
+  }
+}
+
+/**
+ * A request from a page on this computer: it comes from one of its addresses, and the page was loaded
+ * from one of them too. A tunnel or reverse proxy on this computer connects locally but carries its own
+ * hostname (and so does a DNS-rebinding page), so it is not local, unless it rewrites `Host` to
+ * `localhost` and sends no `Origin`.
+ */
+export function isLocalRequest(request: IncomingMessage) {
+  if (!isLocalAddress(request.socket.remoteAddress)) return false
+  const { host, origin } = request.headers
+  return host !== undefined && isLocalHostname(urlHostname(`http://${host}`)) && (origin === undefined || isLocalHostname(urlHostname(origin)))
 }
 
 export function isLocalAddress(address: string | undefined) {
   if (address === undefined) return false
   const plain = address.replace(/^::ffff:/, '')
-  if (plain === '::1' || plain.startsWith('127.')) return true
+  if (plain === '::1' || (isIP(plain) === 4 && plain.startsWith('127.'))) return true
   return Object.values(networkInterfaces()).flat().some((entry) => entry?.address === plain)
 }
 

@@ -126,8 +126,9 @@ export async function hostDeviceId(device: HostDevice, local: boolean): Promise<
   if (device.platform === 'ios') {
     if (!UDID.test(device.label) && !unnamed) return undefined
     // A phone's devicectl identifier has the same shape as a simulator UDID; only simulators stream.
-    const udid = await simulatorFor(device)
-    return (await simulators()).some((simulator) => simulator.udid === udid) ? `ios:${udid}` : undefined
+    const udid = (await simulatorFor(device)).toUpperCase()
+    const listed = (await simulators()).find((simulator) => simulator.udid.toUpperCase() === udid)?.udid
+    return listed === undefined ? undefined : `ios:${listed}`
   }
   const serial = await androidSerialFor(device)
   if (!unnamed && serial !== device.label) return undefined

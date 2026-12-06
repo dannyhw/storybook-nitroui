@@ -11,8 +11,9 @@
  * Its device routes are proxied under `HUB_PATH/<relay token>/vendor/serve-sim|serve-emu` on the
  * Storybook server, with the hub's token added here. The hub's token, and its routes that write
  * (install or launch apps, clear data, stop devices, host commands over `exec-ws`), can run commands on
- * this computer. So the proxy serves only pages on this computer that hold the relay's token, and only
- * what a tile needs: reads (GET), starting a simulator's capture helper, the video and input
+ * this computer, and some reads carry that token or private data (serve-sim's page embeds it; captured
+ * traffic, logs). So the proxy serves only pages on this computer that hold the relay's token, and only
+ * what a tile needs: the reads below, starting a simulator's capture helper, the video and input
  * websockets, and the simulator's config without the hub's exec token.
  */
 import { execFile, spawn, type ChildProcess } from 'node:child_process'
@@ -146,6 +147,17 @@ export type HubAccess = { token: string; isLocal: (request: IncomingMessage) => 
 
 /** The websockets a tile opens: the simulator helper's (screen config and input) and the emulator's (video and input). */
 const SOCKET = /^\/vendor\/(?:serve-sim\/helper\/(?:[^/?]+\/)?ws|serve-emu\/ws)(?:\?|$)/
+/**
+ * The reads a tile makes (`@expo/hub-client`): the simulator's config, events, app state, device list and
+ * helper streams, and the emulator's config, state and streams. Not serve-sim's page, which embeds the
+ * hub's token, nor logs, captured traffic, crashes or devtools.
+ */
+const READ = new RegExp(
+  '^/vendor/(?:' +
+    'serve-sim/(?:api(?:/events)?|appstate|grid/api(?:/devicekit-model)?|helper/[^/?]+/(?:stream-settings|stream\\.mjpeg|stream\\.avcc|camera/status))' +
+    '|serve-emu/(?:api(?:/(?:devices|session|foreground|metrics|stream-mode|stream-settings|orientation|fold|accessibility|software-keyboard|location|display-density|font-scale|font-weight|high-text-contrast|network|reduce-motion|uimode|camera|apps/icon))?|stream-settings|stream\\.mjpeg)' +
+  ')(?:\\?|$)',
+)
 /** The one write a tile makes: the iOS client starts the simulator's capture helper when none runs. */
 const WRITE = /^\/vendor\/serve-sim\/grid\/api\/start(?:\?|$)/
 /** The simulator's config, which carries the hub's exec token; the proxy removes it. */
@@ -183,9 +195,11 @@ export function proxyHubRequest(root: string, access: HubAccess, request: Incomi
     return
   }
   const write = request.method === 'POST' && WRITE.test(path)
-  if (request.method !== 'GET' && request.method !== 'HEAD' && !write) {
-    response.writeHead(405, { 'Content-Type': 'application/json', Allow: 'GET, HEAD' })
-    response.end(JSON.stringify({ error: 'The preview only reads from the device hub' }))
+  const read = (request.method === 'GET' || request.method === 'HEAD') && READ.test(path)
+  if (!read && !write) {
+    logger.debug(`storybook-nitroui: refused hub request ${request.method} ${path}`)
+    response.writeHead(403, { 'Content-Type': 'application/json' })
+    response.end(JSON.stringify({ error: 'The preview reaches only the device hub routes a tile uses' }))
     return
   }
   // The client's socket, not the response: a client gone before the hub answers (or during a stream)
