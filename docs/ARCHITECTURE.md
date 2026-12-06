@@ -182,9 +182,10 @@ server takes screenshots (`mirror`) only for devices some viewing proxy does not
 from the last render when a tile turns its video off. Video comes from `expo-device-hub`
 (`core/server/stream/hub.ts`), spawned on the first request under `/storybook-nitroui/hub` as a child process
 with its own state directory, a free port from 47400 and a preloaded watchdog (`hub-watchdog.mjs`) that stops
-it when `storybook dev` is gone. `STORYBOOK_NITROUI_HUB_ARGS` appends flags to its command line. Its output, token hidden, is kept in memory
-(the last 200 lines, shown if it stops on its own) and written to `hub.log` only with `STORYBOOK_NITROUI_HUB_LOG`; the hub's
-defaults are kept (see `research/05-live-device-video.md` for the measurements). Its token and its write routes
+it when `storybook dev` is gone. `STORYBOOK_NITROUI_HUB_ARGS` appends flags to its command line; the hub's
+defaults are kept (see `research/05-live-device-video.md` for the measurements). Its output, token hidden, is
+kept in memory (the last 200 lines, shown if it stops on its own) and written to `hub.log` only with
+`STORYBOOK_NITROUI_HUB_LOG`. Its token and its write routes
 can run commands on this computer, so the proxy forwards only `HUB_PATH/<relay token>/vendor/serve-sim|serve-emu/*`:
 GET and HEAD of the reads `@expo/hub-client` makes (config, events, app state, device state and streams; not
 serve-sim's page, which embeds the hub's token, nor logs, captured traffic, crashes or devtools),
