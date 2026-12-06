@@ -147,7 +147,7 @@ export function createNitroToolset(env: ToolsetEnvironment) {
       },
       screenshot: {
         title: 'Screenshot the story canvas',
-        description: 'Captures the story canvas (or the whole screen) after it has rendered natively. Renders `storyId` with `args` first when given. Returns the image in points (dp on Android), the size the layout is designed in, and saves the full-resolution PNG in device pixels.',
+        description: 'Captures the story canvas (or the whole screen) after it has rendered natively. Renders `storyId` with `args` first when given. Returns the image in points (dp on Android), the size the layout is designed in, and saves the full-resolution PNG in device pixels. Not available on physical iPhones or iPads.',
         input: v.strictObject({
           storyId: v.optional(story),
           args: v.optional(record),

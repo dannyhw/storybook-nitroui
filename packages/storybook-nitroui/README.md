@@ -99,7 +99,7 @@ bunx nitro-storybook ios       # or android
 
 This picks a device, starts `storybook dev` (or reuses this project's running one), builds and installs the
 app when native code changed, forwards ports on Android, and opens the app on Storybook. The
-[root README](../../README.md#the-nitro-storybook-command) lists the flags; `nitro-storybook --help` has
+[root README](https://github.com/dannyhw/storybook-nitroui#the-nitro-storybook-command) lists the flags; `nitro-storybook --help` has
 them all, and `--json` prints machine-readable events.
 
 Without the launcher, `storybook dev` starts Storybook on 6006 and the device dev server on 8082 (or the
@@ -150,7 +150,7 @@ The static bundle is minified, has no HMR runtime and needs no Storybook server.
 | `liveVideo` | `true` | Offer live video of simulators, emulators and Android phones in the web preview ([Live device video](#live-device-video)). `false` never offers it; tiles show a screenshot after each render. |
 | `reactCompiler` | from `app.json` | Run the React Compiler on app code. |
 
-See [docs/perf.md](../../docs/perf.md) for startup numbers with 500 story files.
+See [docs/perf.md](https://github.com/dannyhw/storybook-nitroui/blob/main/docs/perf.md) for startup numbers with 500 story files.
 
 ## Release builds
 
@@ -187,7 +187,7 @@ The web preview shows every connected device side by side, to compare them. A ti
 canvas after each render. On a simulator, an emulator or an Android phone on USB, **Live video** on the tile turns
 it into a live video you can click, scroll and type into. The preview remembers that per device, so a reload keeps it.
 
-![A Pixel 7, an Android emulator and an iPhone simulator streaming live video in the web preview](../../docs/screenshots/live-multi-device.png)
+![A Pixel 7, an Android emulator and an iPhone simulator streaming live video in the web preview](https://raw.githubusercontent.com/dannyhw/storybook-nitroui/main/docs/screenshots/live-multi-device.png)
 
 - **Lead and followers.** One device leads: it answers the web manager, so Controls, Actions and the toolbar
   come from it. The others follow its story, args and globals. **Lead** on a tile moves the lead to that device.
@@ -200,7 +200,7 @@ it into a live video you can click, scroll and type into. The preview remembers 
   desktop sidebar) and shows the story alone. Check **Device UI** to bring it back. The app restores it when the
   last browser closes.
 
-  ![Device UI on: each tile shows the app's own Storybook UI around the story](../../docs/screenshots/device-ui.png)
+  ![Device UI on: each tile shows the app's own Storybook UI around the story](https://raw.githubusercontent.com/dannyhw/storybook-nitroui/main/docs/screenshots/device-ui.png)
 - **Always connected.** Nothing streams until you turn on a device's video. The first time, it takes about
   a second on Android and about 4 s on iOS. The video then stays connected across story changes, and a reload
   of the page or of the app shows it again in about a second. Turning it off goes back to screenshots.
@@ -395,7 +395,7 @@ It uses web's light and dark theme tokens and follows the system appearance.
 
 | Phone | Phone, dark | Tablet |
 | --- | --- | --- |
-| ![Phone with the addons sheet](../../docs/screenshots/ios-phone-addons.png) | ![Phone with the navigation sheet in dark mode](../../docs/screenshots/ios-phone-navigation-dark.png) | ![iPad in landscape](../../docs/screenshots/ios-ipad-landscape.png) |
+| ![Phone with the addons sheet](https://raw.githubusercontent.com/dannyhw/storybook-nitroui/main/docs/screenshots/ios-phone-addons.png) | ![Phone with the navigation sheet in dark mode](https://raw.githubusercontent.com/dannyhw/storybook-nitroui/main/docs/screenshots/ios-phone-navigation-dark.png) | ![iPad in landscape](https://raw.githubusercontent.com/dannyhw/storybook-nitroui/main/docs/screenshots/ios-ipad-landscape.png) |
 
 - **Phones** (narrower than 600 points or dp), after web's mobile UI and React Native Storybook:
   - The story fills the screen and stays mounted.

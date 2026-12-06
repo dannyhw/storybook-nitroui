@@ -196,8 +196,8 @@ claude mcp add --transport http storybook http://127.0.0.1:6006/storybook-nitrou
 
 ![Claude Code using the Storybook MCP server to select a story on a Pixel 7 and describe a screenshot](docs/screenshots/agent-mcp.png)
 
-Each call renders on one device (`--device`, or the most recently connected one) and waits for the native
-render, then answers with errors, warnings and timing. Selecting a story on the lead also moves its followers
+Each call goes to one device (`--device`, or the most recently connected one). Calls that select a story or
+set args or globals wait for the native render, then answer with errors, warnings and timing. Selecting a story on the lead also moves its followers
 in the web preview. The [package README](packages/storybook-nitroui/README.md#agents-storybook-tools-nitroui)
 lists the tools, the HTTP routes and how story ids, args and globals are checked.
 
@@ -219,8 +219,8 @@ lists the tools, the HTTP routes and how story ids, args and globals are checked
   per-story light or dark mode, layout direction or text size. Stories read `usePreviewEnvironment()`
   instead.
 - **No screenshots or video of physical iPhones and iPads.** Screenshots (tiles, MCP, tests) use `simctl`
-  and `adb`, so they work on simulators, emulators and Android devices on adb. Live video works on the same
-  devices, needs an Apple Silicon Mac, and is offered only to a browser on this computer.
+  and `adb`, so they work on simulators, emulators and Android devices on adb. Live video works on simulators,
+  emulators and Android phones on USB, needs an Apple Silicon Mac, and is offered only to a browser on this computer.
 - **No deep links into a story.**
 - **Native code in release apps.** The native packages are linked into release builds, although no Storybook
   JavaScript is.
