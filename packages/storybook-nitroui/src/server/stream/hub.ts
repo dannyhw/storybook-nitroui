@@ -162,6 +162,8 @@ const READ = new RegExp(
 const WRITE = /^\/vendor\/serve-sim\/grid\/api\/start(?:\?|$)/
 /** The simulator's config, which carries the hub's exec token; the proxy removes it. */
 const SIM_CONFIG = /^\/vendor\/serve-sim\/api(?:\?|$)/
+/** The simulator's config events (server-sent), which carry it too. */
+const SIM_EVENTS = /^\/vendor\/serve-sim\/api\/events(?:\?|$)/
 
 /**
  * The hub path a request may reach: `HUB_PATH/<relay token>/vendor/serve-sim|serve-emu/...` becomes
@@ -216,11 +218,13 @@ export function proxyHubRequest(root: string, access: HubAccess, request: Incomi
   startHub(root).then(({ port, token }) => {
     if (gone) return
     const config = SIM_CONFIG.test(path)
-    // The config is rewritten here, so ask for it uncompressed.
+    const events = SIM_EVENTS.test(path)
+    // The config and its events are rewritten here, so ask for them uncompressed.
     const { host: _host, cookie: _cookie, origin: _origin, referer: _referer, 'accept-encoding': encoding, ...headers } = request.headers
-    upstream = httpRequest({ host: '127.0.0.1', port, method: request.method, path, headers: { ...headers, ...(config || encoding === undefined ? {} : { 'accept-encoding': encoding }), host: `127.0.0.1:${port}`, authorization: `Bearer ${token}` } }, (reply) => {
+    upstream = httpRequest({ host: '127.0.0.1', port, method: request.method, path, headers: { ...headers, ...(config || events || encoding === undefined ? {} : { 'accept-encoding': encoding }), host: `127.0.0.1:${port}`, authorization: `Bearer ${token}` } }, (reply) => {
       reply.once('end', done)
-      if (config && reply.statusCode === 200) return sendConfig(reply, response)
+      if (config && reply.statusCode === 200) return sendConfig(reply, response, token)
+      if (events && reply.statusCode === 200) return sendEvents(reply, response, token)
       response.writeHead(reply.statusCode ?? 502, reply.headers)
       reply.pipe(response)
     })
@@ -244,23 +248,56 @@ export function proxyHubRequest(root: string, access: HubAccess, request: Incomi
  * Sends serve-sim's config without `execToken`: that is the hub's own token, which authorises host
  * commands. Without it the client opens no `exec-ws` (logs, simulator settings), which tiles don't use.
  */
-function sendConfig(reply: IncomingMessage, response: ServerResponse) {
+function sendConfig(reply: IncomingMessage, response: ServerResponse, token: string) {
   const chunks: Buffer[] = []
   reply.on('data', (chunk: Buffer) => chunks.push(chunk))
   reply.on('end', () => {
     let body = Buffer.concat(chunks).toString('utf8')
     try {
       const config = JSON.parse(body) as Record<string, unknown> | null
-      if (config !== null && typeof config === 'object') {
-        delete config.execToken
-        body = JSON.stringify(config)
-      }
+      if (config !== null && typeof config === 'object') body = JSON.stringify(withoutExecToken(config))
     } catch {
       body = 'null'
     }
+    if (body.includes(token)) body = 'null'
     response.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
     response.end(body)
   })
+}
+
+/**
+ * Streams serve-sim's config events with `execToken` removed from each one. Lines are rewritten whole
+ * (an upstream chunk can end mid-line); a line that still holds the hub's token becomes an SSE comment.
+ */
+function sendEvents(reply: IncomingMessage, response: ServerResponse, token: string) {
+  const { 'content-length': _length, 'content-encoding': _encoding, ...headers } = reply.headers
+  response.writeHead(200, headers)
+  const clean = (line: string) => {
+    const data = /^data: ?(.*?)(\r?)$/s.exec(line)
+    if (data !== null) {
+      try {
+        line = `data: ${JSON.stringify(withoutExecToken(JSON.parse(data[1]!)))}${data[2]}`
+      } catch {
+        // Not JSON: left as it is, unless it holds the token (below).
+      }
+    }
+    return line.includes(token) ? ':' : line
+  }
+  let rest = ''
+  reply.setEncoding('utf8')
+  reply.on('data', (chunk: string) => {
+    const lines = (rest + chunk).split('\n')
+    rest = lines.pop()!
+    if (lines.length > 0) response.write(`${lines.map(clean).join('\n')}\n`)
+  })
+  reply.on('end', () => response.end(rest === '' ? undefined : clean(rest)))
+}
+
+/** A copy of a config (or an event carrying one) without `execToken` at any depth. */
+function withoutExecToken(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(withoutExecToken)
+  if (value === null || typeof value !== 'object') return value
+  return Object.fromEntries(Object.entries(value).filter(([key]) => key !== 'execToken').map(([key, item]) => [key, withoutExecToken(item)]))
 }
 
 /**
