@@ -18,6 +18,8 @@ const config: StorybookConfig = {
       // its --host / --device-port flags override this.
       // devServer: { host: 'lan', port: 8082 },
       lazyStories: env.SB_EAGER !== '1',
+      // SB_LIVE_VIDEO=0 shows the screenshot fallback instead of live device video in the web preview.
+      liveVideo: env.SB_LIVE_VIDEO !== '0',
     },
   },
 }

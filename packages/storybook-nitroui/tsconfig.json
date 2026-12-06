@@ -14,5 +14,7 @@
     // The sibling packages' source, not their built declarations (see tsconfig.device.json).
     "customConditions": ["storybook-nitroui-source"]
   },
-  "include": ["src"]
+  "include": ["src"],
+  // Browser code with its own config (DOM types).
+  "exclude": ["src/preview-web"]
 }

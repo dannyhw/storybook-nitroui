@@ -35,4 +35,5 @@ bun run storybook:ios          # or storybook:android
 | `ios`, `android`, `start` | The app without Storybook (`nitro-ui`) |
 
 `main.ts` reads a few switches for benchmarking: `SB_PERF=1` adds the generated stories, `SB_EAGER=1` imports
-every story file at startup, and `SB_INITIAL_STORY=<id>` opens a story at launch.
+every story file at startup, and `SB_INITIAL_STORY=<id>` opens a story at launch. `SB_LIVE_VIDEO=0` turns off the
+live device video in the web preview, to see its screenshot fallback.

@@ -8,6 +8,7 @@ import { BottomBarToggleIcon, CloseIcon, ExpandIcon, MenuIcon } from '../icons/s
 import { Inspector } from '../Inspector'
 import { useRenderCount } from '../perf'
 import { setCanvasInsets } from '../preview/canvasInsets'
+import { useRemotePresentation } from '../preview/remotePresentation'
 import { IconButton, useTap } from '../primitives'
 import { readUiValue, writeUiValue } from '../session'
 import { Sidebar } from '../sidebar/Sidebar'
@@ -27,7 +28,8 @@ const SHEET_DETENTS: SheetDetent[] = ['medium', 'large']
  * web addon panel). Both are native non-modal sheets: at their medium height the story stays
  * visible and interactive above them, and moves up by the height they cover. Fullscreen hides the
  * bar and leaves a small button to bring it back. Which sheet is open, its height and fullscreen are
- * saved with the session.
+ * saved with the session. While a web Storybook drives the device, only the story shows: no bar,
+ * sheets or button, and the sheets come back as they were.
  */
 export function PhoneLayout() {
   useRenderCount('PhoneLayout')
@@ -39,6 +41,7 @@ export function PhoneLayout() {
   const [navigationDetent, setNavigationDetent] = useState<SheetDetent>(() => readUiValue<SheetDetent>('navigationDetent', 'medium'))
   const [addonsDetent, setAddonsDetent] = useState<SheetDetent>(() => readUiValue<SheetDetent>('addonsDetent', 'medium'))
   const [fullscreen, setFullscreenState] = useState<boolean>(() => readUiValue('fullscreen', false))
+  const presented = useRemotePresentation()
 
   const setSheet = useCallback((next: OpenSheet) => {
     setSheetState(next)
@@ -53,7 +56,7 @@ export function PhoneLayout() {
   // The story sits below the status bar and above the bar or the open sheet, whichever is taller.
   // Sheet heights go straight to the inset store, so moving a sheet never re-renders the chrome.
   const covered = useRef({ navigation: 0, addons: 0 })
-  const barHeight = fullscreen ? 0 : BAR_HEIGHT + 1 + insets.bottom
+  const barHeight = fullscreen || presented ? 0 : BAR_HEIGHT + 1 + insets.bottom
   const barHeightRef = useRef(barHeight)
   barHeightRef.current = barHeight
   const applyInsets = useCallback(() => {
@@ -85,7 +88,7 @@ export function PhoneLayout() {
   return (
     <View layout={{ flex: 1 }} style={{ background: background }}>
       <StoryCanvas layout={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
-      {fullscreen ? (
+      {presented ? null : fullscreen ? (
         <ExitFullscreenButton onPress={() => setFullscreen(false)} />
       ) : (
         <BottomBar
@@ -95,7 +98,7 @@ export function PhoneLayout() {
         />
       )}
       <BottomSheet
-        open={sheet === 'navigation'}
+        open={!presented && sheet === 'navigation'}
         detents={SHEET_DETENTS}
         detent={navigationDetent}
         mediumFraction={0.55}
@@ -111,7 +114,7 @@ export function PhoneLayout() {
         <Sidebar onSelect={select} trailing={<IconButton icon={CloseIcon} label="Close menu" onPress={closeSheet} />} />
       </BottomSheet>
       <BottomSheet
-        open={sheet === 'addons'}
+        open={!presented && sheet === 'addons'}
         detents={SHEET_DETENTS}
         detent={addonsDetent}
         mediumFraction={0.45}

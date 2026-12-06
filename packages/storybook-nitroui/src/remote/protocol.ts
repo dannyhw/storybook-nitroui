@@ -38,6 +38,12 @@ export type DeviceInfo = {
    * host when it connects. Unset until then, or when the host cannot tell which device it is.
    */
   name?: string
+  /**
+   * The simulator or emulator on this computer that runs the app, as `ios:<udid>` or
+   * `android:<adb serial>`, looked up on the host like `name`. Live video streams are keyed by it,
+   * so a reload of the app (a new connection and `id`) keeps the same stream.
+   */
+  hostId?: string
   serverURL: string
 }
 
@@ -116,6 +122,11 @@ export type RelayToDevice =
   | { nitroui: 'welcome'; id: string }
   | { nitroui: 'attach' }
   | { nitroui: 'detach' }
+  /**
+   * Whether a web preview shows this device and wants the story alone on screen (no on-device
+   * sidebar, bar or sheets). Sent on every change; false when no preview shows the device.
+   */
+  | { nitroui: 'presentation'; presented: boolean }
   /** A proxy bound to this device: replay the state a freshly loaded web manager needs. */
   | { nitroui: 'snapshot' }
   | { nitroui: 'rpc'; id: number; method: RpcMethod; params: unknown }
@@ -123,13 +134,24 @@ export type RelayToDevice =
 export type DeviceSummary = DeviceInfo & { connectedAt: number; storyId?: string }
 
 export type RelayToProxy =
-  | { nitroui: 'devices'; devices: DeviceSummary[]; bound?: string }
+  /** `followers`: connected devices that mirror the bound one (see `follow`). */
+  | { nitroui: 'devices'; devices: DeviceSummary[]; bound?: string; followers: string[] }
   | { nitroui: 'rendered'; deviceId: string; result: RenderResult }
   | { nitroui: 'mirror'; deviceId: string; storyId: string; url: string }
 
 export type ProxyToRelay =
   | { nitroui: 'bind'; key?: string; id?: string }
   | { nitroui: 'mirror'; enabled: boolean }
+  /**
+   * Devices (by key) that follow the bound one: they get the manager's channel frames too and are
+   * synced to its story, args and globals when they join, but only the bound device answers the
+   * manager.
+   */
+  | { nitroui: 'follow'; keys: string[] }
+  /** Show the devices' own Storybook UI (sidebar, bar, sheets) instead of the story alone. */
+  | { nitroui: 'device-ui'; visible: boolean }
+  /** Devices (by key) the proxy shows as live video, so the server sends no screenshot mirror for them. */
+  | { nitroui: 'stream'; keys: string[] }
 
 export function isControlFrame(data: string) {
   return data.startsWith('{"nitroui":')

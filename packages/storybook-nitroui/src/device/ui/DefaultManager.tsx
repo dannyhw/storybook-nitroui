@@ -16,6 +16,9 @@ export const DESKTOP_MIN_WIDTH = 600
  * - Tablets and landscape phones (600 wide and up): web's desktop layout, with the sidebar on the
  *   left and the addon panel at the bottom or on the right (`DesktopLayout`).
  *
+ * While a web Storybook drives the device, both show the story alone (`useRemotePresentation`): the web
+ * has its own sidebar and panels, and its live video shows this screen.
+ *
  * In both, the canvas is never remounted when the selection changes: only the story root re-renders.
  */
 export function DefaultManager() {

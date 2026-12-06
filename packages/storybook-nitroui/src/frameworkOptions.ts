@@ -30,6 +30,12 @@ export interface FrameworkOptions {
   lazyStories?: boolean
   /** Runs the React Compiler on app code, as `app.json` `reactCompiler` does. Defaults to `app.json`. */
   reactCompiler?: boolean
+  /**
+   * Live, interactive video of each simulator and emulator in the web preview (default `true`). Needs
+   * an Apple Silicon Mac and the optional `expo-device-hub` package; Android also needs `ffmpeg` with
+   * libx264. Without them, or with `false`, the preview shows a screenshot of the canvas after each render.
+   */
+  liveVideo?: boolean
 }
 
 /** `.storybook/main.ts`: core's config (stories, addons, ...) with this framework, as web frameworks type it. */

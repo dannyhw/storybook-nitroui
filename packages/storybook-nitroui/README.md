@@ -147,6 +147,7 @@ The static bundle is minified, has no HMR runtime and needs no Storybook server.
 | `devServer.port` | `8082`, or the next free port | Bun dev server port. Env: `STORYBOOK_NITROUI_PORT`. |
 | `initialStoryId` | the last story | Story opened at launch. Env: `STORYBOOK_NITROUI_STORY`. |
 | `lazyStories` | `true` | Evaluate a story file only when it is selected. `false` imports all of them at startup. |
+| `liveVideo` | `true` | Offer live video of simulators and emulators in the web preview ([Live device video](#live-device-video)). `false` never offers it; tiles show a screenshot after each render. |
 | `reactCompiler` | from `app.json` | Run the React Compiler on app code. |
 
 See [docs/perf.md](../../docs/perf.md) for startup numbers with 500 story files.
@@ -171,16 +172,76 @@ browser Storybook. The device stays the source of truth:
 
 - **Several devices.** Each one is identified by a `/device/<id>` suffix on its server URL. For example, launch
   with `-NitroUIDevServerURL http://localhost:8082/device/<simulator UDID>`, or `<adb serial>` on Android. The
-  proxy shows a device picker when more than one is connected, and it remembers the choice. Devices show by
-  name ("iPhone 18 Pro · iOS"; the AVD name or phone model on Android), looked up on this computer when they
-  connect; two with the same name also show the start of their ID.
-- **Mirror canvas.** This proxy checkbox shows a screenshot of the native canvas after each render. It works
-  only on simulators and emulators.
+  preview shows every connected device side by side (see [Live device video](#live-device-video)). Devices show
+  by name ("iPhone 18 Pro · iOS"; the AVD name or phone model on Android), looked up on this computer when
+  they connect; two with the same name also show the start of their ID.
 - **Idle cost.** The app opens the relay socket at startup. Until a web preview, an agent or a test run attaches,
   it serialises nothing.
 - **Reconnects.** Both the app and the proxy reconnect with backoff. On reconnect, the proxy re-sends the
   manager's story and the app re-sends its state.
 - **Android.** The Storybook port needs forwarding too; `nitro-storybook android` forwards both.
+
+### Live device video
+
+The web preview shows every connected device side by side, to compare them. A tile shows a screenshot of the
+canvas after each render. On a simulator or emulator, **Live video** on the tile turns it into a live video you
+can click, scroll and type into. The preview remembers that per device, so a reload keeps it.
+
+![Android emulator and iPhone simulator side by side in the web preview, cropped to the story](../../docs/screenshots/live-streams-canvas.png)
+
+- **Lead and followers.** One device leads: it answers the web manager, so Controls, Actions and the toolbar
+  come from it. The others follow its story, args and globals. **Lead** on a tile moves the lead to that device.
+  The checkboxes in the header hide or show a device; the preview remembers both choices.
+- **Screen or Canvas.** Screen shows the whole device. Canvas crops the same video to the story, from the frame
+  the device reports after each render; nothing is re-encoded and taps still land where you click.
+- **Device UI.** While a web preview shows a device, the app hides its own Storybook UI (bottom bar, sheets,
+  desktop sidebar) and shows the story alone. Check **Device UI** to bring it back. The app restores it when the
+  last browser closes.
+- **Always connected.** Nothing streams until you turn on a device's video. The first time, it takes about
+  a second on Android and about 4 s on iOS. The video then stays connected across story changes, and a reload
+  of the page or of the app shows it again in about a second. Turning it off goes back to screenshots.
+
+It uses Expo's device hub (`expo-device-hub`, an optional dependency, about 80 MB) in a child process of
+`storybook dev`, proxied under `/storybook-nitroui/hub`. The hub can install apps, clear their data and run
+commands on this computer, so the proxy passes only what a tile needs (the device state and stream reads it makes,
+starting a simulator's capture, and the video and input sockets; not the hub's pages, logs or captured traffic), only for a page loaded from this computer (`localhost` or its own address) that has
+the relay's token, and keeps the hub's own token on the server. A tunnel or reverse proxy that rewrites the `Host`
+header to `localhost` would count as this computer; set `liveVideo: false` before sharing Storybook that way. The hub starts with the first live video and stops with `storybook dev`, even when that is killed. A device's capture
+keeps running after its video is turned off, until `storybook dev` stops. If the hub stops on its own,
+Storybook's terminal shows its last output. Set `STORYBOOK_NITROUI_HUB_LOG=1` to also write all of it to
+`.nitro/storybook-nitroui/device-hub/hub.log` (readable only by you), for example when live video does not
+start. The hub's token is hidden in both.
+
+Requirements:
+
+- An Apple Silicon Mac.
+- `expo-device-hub` installed (npm and Bun install optional dependencies by default).
+- Android: `ffmpeg` with libx264 on `PATH` (`brew install ffmpeg`).
+
+Without them, in a browser on another computer, or with `liveVideo: false`, tiles have no **Live video** button
+and show screenshots, and hovering the screenshot says why. Physical iPhones and iPads get neither: their tile
+says why instead. Browsers decode the
+video with WebCodecs only on `localhost` or HTTPS; at this computer's network address (`http://192.168.…`) the
+preview falls back to MJPEG, which is slower.
+
+**Screenshots.** A tile without video gets a new screenshot after each render (a story, args or globals change,
+or a hot reload), taken only while a browser tab shows that device. Nothing is captured on a timer or with no
+tab open. Screenshots are kept in memory, one per device; the iOS capture goes through a temporary file that is
+deleted at once. Only the `screenshot` tool (over MCP or `storybook tools nitroui screenshot`, saved to
+`.nitro/storybook/screenshots/`) and `test --screenshots` (`.storybook/screenshots/`) write PNGs to the project.
+
+**Hub flags.** `STORYBOOK_NITROUI_HUB_ARGS` passes extra flags to the hub, for example
+`STORYBOOK_NITROUI_HUB_ARGS="--max-dimension 0" nitro-storybook android`. The defaults suit the tile sizes:
+
+- Android video is at most 1280 px tall (576×1280 on a 1080×2400 emulator), which is still more than a tile
+  shows in a laptop-sized window. `--max-dimension 0` streams at native size for a large or zoomed tile, at about
+  2.5× the CPU while something on screen moves.
+- `--stream-source scrcpy` (encoding inside the emulator) and `--encoder hardware --grpc-image-mode mmap` were
+  no faster than the default in our measurements.
+
+Frame rate (about 40–50 fps) and the delay from picking a story to seeing it (about 100–200 ms) are close on
+both platforms. An emulator started without a window (`-no-window`) renders on the CPU (SwiftShader), which makes
+animations slower and costs several cores; one with a window, or `-gpu host`, uses the GPU.
 
 ## Rendered signal and screenshots
 
