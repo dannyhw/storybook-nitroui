@@ -288,7 +288,11 @@ function sendEvents(reply: IncomingMessage, response: ServerResponse, token: str
   reply.on('data', (chunk: string) => {
     const lines = (rest + chunk).split('\n')
     rest = lines.pop()!
-    if (lines.length > 0) response.write(`${lines.map(clean).join('\n')}\n`)
+    // A client that stops reading pauses the hub's stream, as a pipe would.
+    if (lines.length > 0 && !response.write(`${lines.map(clean).join('\n')}\n`)) {
+      reply.pause()
+      response.once('drain', () => reply.resume())
+    }
   })
   reply.on('end', () => response.end(rest === '' ? undefined : clean(rest)))
 }
