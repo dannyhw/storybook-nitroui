@@ -196,13 +196,13 @@ export type HubAccess = { token: string; isLocal: (request: IncomingMessage) => 
 /** The websockets a tile opens: the simulator helper's (screen config and input) and the emulator's (video and input). */
 const SOCKET = /^\/vendor\/(?:serve-sim\/helper\/(?:[^/?]+\/)?ws|serve-emu\/ws)(?:\?|$)/
 /**
- * The reads a tile makes (`@expo/hub-client`): the simulator's config, events, app state, device list and
- * helper streams, and the emulator's config, state and streams. Not serve-sim's page, which embeds the
+ * The reads a tile makes (`@expo/hub-client`): the simulator's config, events, app state, app icon, device
+ * list and helper streams, and the emulator's config, state and streams. Not serve-sim's page, which embeds the
  * hub's token, nor logs, captured traffic, crashes or devtools.
  */
 const READ = new RegExp(
   '^/vendor/(?:' +
-    'serve-sim/(?:api(?:/events)?|appstate|grid/api(?:/devicekit-model)?|helper/[^/?]+/(?:stream-settings|stream\\.mjpeg|stream\\.avcc|camera/status))' +
+    'serve-sim/(?:api(?:/events|/apps/icon)?|appstate|grid/api(?:/devicekit-model)?|helper/[^/?]+/(?:stream-settings|stream\\.mjpeg|stream\\.avcc|camera/status))' +
     '|serve-emu/(?:api(?:/(?:devices|session|foreground|metrics|stream-mode|stream-settings|orientation|fold|accessibility|software-keyboard|location|display-density|font-scale|font-weight|high-text-contrast|network|reduce-motion|uimode|camera|apps/icon))?|stream-settings|stream\\.mjpeg)' +
   ')(?:\\?|$)',
 )
