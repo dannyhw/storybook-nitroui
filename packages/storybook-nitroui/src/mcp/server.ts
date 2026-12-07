@@ -78,6 +78,7 @@ export function createMcpHandler(options: { origin: string; version: string; roo
           'Use nitroui-list-stories to find story ids, nitroui-select-story to render one and see render errors,',
           'nitroui-screenshot to look at it, nitroui-set-args / nitroui-set-globals to change it,',
           'nitroui-get-actions to read handler calls, and nitroui-run-tests to render many stories as tests.',
+          'nitroui-set-device-ui shows or hides the app\'s own Storybook UI around the story, and nitroui-wait-for-device waits for the app to connect after a launch or reload.',
           'Use the docs tools for component APIs before writing stories.',
           'There is no DOM: play functions, canvas queries and userEvent do not run on the device, so check behaviour with args, actions and screenshots.',
           `This Storybook serves the app at ${options.root}; if that is not your project, its Storybook runs on another port (\`nitro-storybook status\` prints its MCP URL).`,

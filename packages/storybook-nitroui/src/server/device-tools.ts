@@ -1,6 +1,6 @@
 /** Operations on connected devices, shared by the MCP tools, the HTTP API and the test runner. */
 import type { IndexEntry, StoryIndex } from 'storybook/internal/types'
-import type { DeviceSummary, RenderParams, RenderResult } from '../remote/protocol.ts'
+import type { DeviceState, DeviceSummary, DeviceUiState, RenderParams, RenderResult } from '../remote/protocol.ts'
 import { getRelay } from './relay.ts'
 import { RequestError, requireStoryId, resolveStoryId } from './requests.ts'
 import { captureScreen, cropToFrame, screenScale } from './screenshot.ts'
@@ -50,10 +50,33 @@ export async function renderOnDevice(selector: DeviceSelector, input: RenderPara
   return { device, result }
 }
 
-export async function deviceState(selector: DeviceSelector) {
+function deviceUiState(deviceId: string): DeviceUiState {
+  const { presented, override, previews } = getRelay().presentation(deviceId)
+  return { visible: !presented, ...(override === undefined ? {} : { override }), previews }
+}
+
+export async function deviceState(selector: DeviceSelector): Promise<{ device: DeviceSummary; state: DeviceState }> {
   const relay = getRelay()
   const device = relay.findDevice(selector)
-  return { device, state: await relay.rpc(device.id, 'state', {}) }
+  const state = await relay.rpc(device.id, 'state', {})
+  return { device, state: { ...state, deviceUi: deviceUiState(device.id) } }
+}
+
+/**
+ * Shows the app's own Storybook UI (`visible: true`), the story alone (false), or leaves it to the web
+ * previews again (null). Then waits for the story to lay out again, so a screenshot right after sees it.
+ */
+export async function setDeviceUi(selector: DeviceSelector, visible: boolean | null): Promise<{ device: DeviceSummary; deviceUi: DeviceUiState; result?: RenderResult }> {
+  const relay = getRelay()
+  const device = relay.findDevice(selector)
+  relay.setDeviceUi(device.id, visible ?? undefined)
+  // The device gets `presentation` before this rpc on the same socket; the render settles after a layout pass.
+  const result = device.storyId === undefined ? undefined : await relay.rpc(device.id, 'render', {})
+  return { device, deviceUi: deviceUiState(device.id), ...(result === undefined ? {} : { result }) }
+}
+
+export async function waitForDevice(selector: DeviceSelector, timeoutMs = 120_000) {
+  return { device: await getRelay().waitForDevice(selector, timeoutMs) }
 }
 
 export async function deviceActions(selector: DeviceSelector, since?: number, clear?: boolean) {

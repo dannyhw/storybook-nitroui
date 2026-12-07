@@ -93,7 +93,16 @@ export type DeviceState = {
   globalTypes?: Record<string, CompactType>
   /** Saved values the device ignores, such as a colorScheme outside its options. */
   warnings?: string[]
+  /** Added by the server: whether the device shows its own Storybook UI, and why. */
+  deviceUi?: DeviceUiState
 }
+
+/**
+ * Whether the app shows its own Storybook UI (sidebar, bar, sheets) or the story alone. `override` is
+ * what an agent set with `set-device-ui`; without it the web previews showing the device decide
+ * (`previews` of them): the story alone while each has Device UI off, else the device's own UI.
+ */
+export type DeviceUiState = { visible: boolean; override?: boolean; previews: number }
 
 export type RenderParams = {
   storyId?: string

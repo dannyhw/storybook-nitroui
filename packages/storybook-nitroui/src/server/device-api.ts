@@ -7,9 +7,9 @@
  * go to `/storybook-nitroui/api` at the Storybook they attached to.
  */
 import type { StoryIndex } from 'storybook/internal/types'
-import { API_PATH, type ActionRecord, type DeviceState, type DeviceSummary, type RenderParams, type RenderResult } from '../remote/protocol.ts'
+import { API_PATH, type ActionRecord, type DeviceState, type DeviceSummary, type DeviceUiState, type RenderParams, type RenderResult } from '../remote/protocol.ts'
 import { runDeviceTests, type TestRunOptions, type TestRunSummary } from '../test-runner/run.ts'
-import { deviceActions, deviceState, renderOnDevice, screenshot } from './device-tools.ts'
+import { deviceActions, deviceState, renderOnDevice, screenshot, setDeviceUi, waitForDevice } from './device-tools.ts'
 import { attachedRelay } from './relay.ts'
 import { RequestError } from './requests.ts'
 
@@ -17,6 +17,9 @@ type Selector = string | undefined
 
 export type DeviceApi = {
   devices(): Promise<DeviceSummary[]>
+  waitForDevice(selector: Selector, timeoutMs?: number): Promise<{ device: DeviceSummary }>
+  /** `visible`: the app's own Storybook UI (true), the story alone (false), or as the web previews ask (null). */
+  deviceUi(selector: Selector, visible: boolean | null): Promise<{ device: DeviceSummary; deviceUi: DeviceUiState; result?: RenderResult }>
   render(selector: Selector, params: RenderParams): Promise<{ device: DeviceSummary; result: RenderResult }>
   state(selector: Selector): Promise<{ device: DeviceSummary; state: DeviceState }>
   actions(selector: Selector, since?: number, clear?: boolean): Promise<{ device: DeviceSummary; actions: ActionRecord[]; last: number }>
@@ -31,6 +34,8 @@ export function deviceApi(origin: string | undefined, local: { getIndex: () => P
   if (relay !== undefined) {
     return {
       devices: async () => relay.listDevices(),
+      waitForDevice,
+      deviceUi: setDeviceUi,
       render: (selector, params) => renderOnDevice(selector, params, local.getIndex),
       state: deviceState,
       actions: deviceActions,
@@ -67,6 +72,8 @@ export function httpDeviceApi(origin: string): DeviceApi {
   const post = (path: string, body: unknown) => call(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
   return {
     devices: async () => ((await (await call('/devices')).json()) as { devices: DeviceSummary[] }).devices,
+    waitForDevice: async (device, timeoutMs) => await (await call('/wait-for-device', { query: { device, timeout: timeoutMs } })).json() as { device: DeviceSummary },
+    deviceUi: async (device, visible) => await (await post('/device-ui', { device, visible })).json() as { device: DeviceSummary; deviceUi: DeviceUiState; result?: RenderResult },
     render: async (device, params) => await (await post('/render', { ...params, device })).json() as { device: DeviceSummary; result: RenderResult },
     state: async (device) => await (await call('/state', { query: { device } })).json() as { device: DeviceSummary; state: DeviceState },
     actions: async (device, since, clear) => await (await post('/actions', { device, since, clear })).json() as { device: DeviceSummary; actions: ActionRecord[]; last: number },

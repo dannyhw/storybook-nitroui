@@ -13,7 +13,7 @@ import { createMcpHandler } from '../mcp/server.ts'
 import { registerNitroToolset } from '../mcp/toolset.ts'
 import { API_PATH, MCP_PATH, type DeviceInfo, type RenderResult } from '../remote/protocol.ts'
 import { isRunning, registerTestProvider, runDeviceTests, type TestRunOptions } from '../test-runner/run.ts'
-import { deviceActions, deviceState, renderOnDevice, screenshot } from './device-tools.ts'
+import { deviceActions, deviceState, renderOnDevice, screenshot, setDeviceUi } from './device-tools.ts'
 import { PREVIEW_SCRIPT_PATH, proxyIframeHtml } from './proxy-iframe.ts'
 import { previewWebScript } from './preview-web.ts'
 import { attachHubUpgrades, HUB_PATH, liveVideoSupport, proxyHubRequest } from './stream/hub.ts'
@@ -192,7 +192,8 @@ export async function startRemote({ router, server, options, getIndex, devServer
   const mcpUrl = `${storybookUrl(port)}${MCP_PATH}`
   // What each route takes. GET /storybook-nitroui/api serves it, and request errors point to it.
   const renderFields = ['storyId', 'args', 'globals', 'resetArgs', 'remount', 'timeoutMs', 'device'] as const
-  const screenshotFields = ['storyId', 'args', 'globals', 'resetArgs', 'timeoutMs', 'scope', 'device'] as const
+  const screenshotFields = ['storyId', 'args', 'globals', 'resetArgs', 'remount', 'timeoutMs', 'scope', 'device'] as const
+  const deviceUiFields = ['visible', 'device'] as const
   const actionsFields = ['since', 'clear', 'device'] as const
   const testFields = ['include', 'tags', 'excludeTags', 'device', 'timeoutMs', 'screenshotsEnabled', 'updateScreenshots', 'screenshotDirectory', 'screenshots'] as const
   const routes = {
@@ -205,6 +206,7 @@ export async function startRemote({ router, server, options, getIndex, devServer
     'GET /actions?since=&device=': 'Logged actions (onPress and other handlers) after seq `since`',
     'POST /actions': `The same, and \`clear: true\` empties the log after reading it. JSON body: { ${actionsFields.join(', ')} }`,
     'GET /wait-for-device?device=&timeout=': 'Waits until a device connects (timeout in ms, default 120000)',
+    'POST /device-ui': `Shows the app's own Storybook UI (visible: true), the story alone (false), or leaves it to the web previews again (null), then waits for the re-layout. JSON body: { ${deviceUiFields.join(', ')} }`,
     'POST /test': `Renders stories as tests and streams NDJSON results. JSON body: { ${testFields.join(', ')} }`,
   }
   router.get(API_PATH, guard((_request, response) => json(response, 200, { root, mcp: mcpUrl, tools: 'npx storybook tools nitroui', routes })))
@@ -243,6 +245,11 @@ export async function startRemote({ router, server, options, getIndex, devServer
   router.post(`${API_PATH}/actions`, guard(route(async (request, response) => {
     const { device, since, clear } = await readJson(request, 'POST /actions', actionsFields)
     json(response, 200, await deviceActions(device as string | undefined, Number(since ?? 0), clear === true))
+  })))
+  router.post(`${API_PATH}/device-ui`, guard(route(async (request, response) => {
+    const { device, visible } = await readJson(request, 'POST /device-ui', deviceUiFields)
+    if (visible !== true && visible !== false && visible !== null) throw new RequestError('POST /device-ui needs `visible`: true (the device UI), false (the story alone) or null (as the web previews ask)')
+    json(response, 200, await setDeviceUi(device as string | undefined, visible))
   })))
   router.post(`${API_PATH}/test`, guard(route(async (request, response) => {
     const body = await readJson(request, 'POST /test', testFields) as TestRunOptions & { screenshotDirectory?: string; updateScreenshots?: boolean; screenshotsEnabled?: boolean }

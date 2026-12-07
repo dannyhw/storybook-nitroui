@@ -198,7 +198,8 @@ it into a live video you can click, scroll and type into. The preview remembers 
   the device reports after each render; nothing is re-encoded and taps still land where you click.
 - **Device UI.** While a web preview shows a device, the app hides its own Storybook UI (bottom bar, sheets,
   desktop sidebar) and shows the story alone. Check **Device UI** to bring it back. The app restores it when the
-  last browser closes.
+  last browser closes. An agent can choose either with `set-device-ui`, which wins over the web previews until
+  it is set back to `null`.
 
   ![Device UI on: each tile shows the app's own Storybook UI around the story](https://raw.githubusercontent.com/dannyhw/storybook-nitroui/main/docs/screenshots/device-ui.png)
 - **Always connected.** Nothing streams until you turn on a device's video. The first time, it takes about
@@ -276,6 +277,8 @@ routes and what each takes:
 - `GET /screenshot?storyId=…[&scope=screen]` (PNG), or `POST /screenshot` with the render fields and `scope`
   (JSON with the render result and the PNG in base64)
 - `GET /actions?since=…`, or `POST /actions` with `{ since, clear, device }` to also empty the log
+- `POST /device-ui` with `{ visible, device }`: `true` shows the app's own Storybook UI, `false` the story
+  alone, and `null` leaves it to the web previews again
 - `GET /wait-for-device`, `POST /test` (NDJSON)
 
 Errors are JSON `{ error }` that say what to fix: 400 for a body that is not JSON or has a field the route does
@@ -326,6 +329,8 @@ bunx storybook tools nitroui set-globals --globals '{"colorScheme":"dark"}'
 bunx storybook tools nitroui get-state
 bunx storybook tools nitroui screenshot                              # prints the PNG's path
 bunx storybook tools nitroui get-actions --since 0
+bunx storybook tools nitroui set-device-ui --visible false         # the story alone, for a `screen` screenshot
+bunx storybook tools nitroui wait-for-device --device ios          # after launching or reloading the app
 bunx storybook tools nitroui                                         # every tool and its arguments
 ```
 
@@ -346,12 +351,14 @@ Tools:
 | Tool | What it does |
 | --- | --- |
 | `nitroui-list-devices` | Lists connected devices. |
+| `nitroui-wait-for-device` | Waits until a device (or the one `device` names) connects, as after launching or reloading the app. |
 | `nitroui-list-stories` | Lists stories. Takes `query` and `tags`. |
-| `nitroui-select-story` | Renders a story with optional args and globals, and waits for the native commit. |
-| `nitroui-set-args` | Changes args on the device. |
+| `nitroui-select-story` | Renders a story with optional args and globals, and waits for the native commit. `remount` mounts it again when it is already shown; `timeoutMs` sets how long to wait. |
+| `nitroui-set-args` | Changes args on the device. Takes `reset`, `remount` and `timeoutMs`. |
 | `nitroui-set-globals` | Changes globals on the device (`colorScheme`, `layoutDirection`, `contentSizeCategory`, `locale`, `backgrounds`, `viewport` and toolbar globals; `null` resets one). |
-| `nitroui-get-state` | Returns the current story, its args and argTypes, the globals and globalTypes, and warnings for saved globals the device ignores. |
-| `nitroui-screenshot` | Returns an image block in points (dp on Android) and saves the full-resolution PNG under `.nitro/storybook/screenshots`. |
+| `nitroui-set-device-ui` | Shows the app's own Storybook UI (`visible: true`) or the story alone (`false`), or leaves it to the web previews (`null`). |
+| `nitroui-get-state` | Returns the current story, its args and argTypes, the globals and globalTypes, whether the app shows its own Storybook UI, and warnings for saved globals the device ignores. |
+| `nitroui-screenshot` | Returns an image block in points (dp on Android) and saves the full-resolution PNG under `.nitro/storybook/screenshots`. Takes the render fields of `nitroui-select-story`. |
 | `nitroui-get-actions` | Returns logged `onPress`/`fn()` calls. |
 | `nitroui-run-tests` | Runs stories as tests. |
 | `docs-list`, `docs-show`, `docs-show-story` | Storybook's component manifests and docs. |

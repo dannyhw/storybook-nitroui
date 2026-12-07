@@ -13,7 +13,7 @@ import type { Options, StoryIndex } from 'storybook/internal/types'
 import { selectStories } from '../server/device-tools.ts'
 import { toPoints } from '../server/screenshot.ts'
 import { deviceApi } from '../server/device-api.ts'
-import { deviceTitle, type RenderResult } from '../remote/protocol.ts'
+import { deviceTitle, type DeviceUiState, type RenderResult } from '../remote/protocol.ts'
 
 export type ToolsetEnvironment = {
   getIndex: () => Promise<StoryIndex>
@@ -26,6 +26,8 @@ export type ToolsetEnvironment = {
 
 const device = v.optional(v.pipe(v.string(), v.description('Device id, key (ios:<udid>), label, name or platform. Defaults to the most recently connected device.')))
 const record = v.record(v.string(), v.unknown())
+const remount = v.optional(v.pipe(v.boolean(), v.description('Mount the story again even when it is already shown, as the web toolbar\'s Remount does (state and effects start over).')))
+const timeoutMs = v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.description('How long to wait for the native render, in ms. Default 15000.')))
 const story = v.pipe(v.string(), v.description('A story id from nitroui-list-stories, such as `components-button--primary`. Also accepts `Title/Name`, a component title or id (its first story), or the end of one id from a component boundary (`eventcard--sold-out`). An unknown id is an error that lists the closest ids.'))
 
 function describeRender(result: RenderResult, label: string) {
@@ -35,6 +37,11 @@ function describeRender(result: RenderResult, label: string) {
   for (const warning of result.warnings ?? []) lines.push(`- Warning: ${warning}`)
   if (!result.canvasVisible) lines.push('The canvas is not on screen on the device (a sheet may cover it, or a custom manager hides it).')
   return lines.join('\n')
+}
+
+function describeDeviceUi({ visible, override, previews }: DeviceUiState) {
+  const why = override !== undefined ? 'as set with nitroui-set-device-ui' : previews === 0 ? 'no web preview shows the device' : `as ${previews === 1 ? 'the web preview showing it asks' : `the ${previews} web previews showing it ask`}`
+  return `Device UI: ${visible ? 'shown (sidebar, bar and sheets)' : 'hidden (the story alone)'}, ${why}.`
 }
 
 async function savePng(directory: string, name: string, png: Buffer) {
@@ -75,6 +82,19 @@ export function createNitroToolset(env: ToolsetEnvironment) {
           }
         },
       },
+      waitForDevice: {
+        title: 'Wait for a NitroUI device',
+        description: 'Waits until a device matching `device` (or, without it, any device) connects to this Storybook, as after launching or reloading the app, and returns it. Fails after `timeoutMs` (default 120000).',
+        input: v.strictObject({
+          device,
+          timeoutMs: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(600_000))),
+        }),
+        requiresDevServer: true,
+        handler: async ({ device: selector, timeoutMs: timeout }, ctx) => {
+          const { device: d } = await api(ctx).waitForDevice(selector, timeout)
+          return { ok: true, data: { root: env.root, device: d }, markdown: `${deviceTitle(d)} is connected: \`${d.key}\` (id \`${d.id}\`)${d.storyId === undefined ? '' : `, showing \`${d.storyId}\``}.` }
+        },
+      },
       listStories: {
         title: 'List stories',
         description: 'Lists stories from the story index (no device needed). Filter by id or title, an id or title prefix, the end of an id from a component boundary (`eventcard--sold-out`) or of a component id or title (`eventcard`), or a `*` glob; and by tags.',
@@ -100,37 +120,53 @@ export function createNitroToolset(env: ToolsetEnvironment) {
           args: v.optional(record),
           resetArgs: v.optional(v.boolean()),
           globals: v.optional(record),
+          remount,
+          timeoutMs,
           device,
         }),
         requiresDevServer: true,
-        handler: async ({ storyId, args, resetArgs, globals, device: selector }, ctx) => {
-          const { device: d, result } = await api(ctx).render(selector, { storyId, args, resetArgs, globals })
+        handler: async ({ storyId, args, resetArgs, globals, remount, timeoutMs, device: selector }, ctx) => {
+          const { device: d, result } = await api(ctx).render(selector, { storyId, args, resetArgs, globals, remount, timeoutMs })
           return { ok: rendered(result), data: { device: d.key, result }, markdown: describeRender(result, deviceTitle(d)) }
         },
       },
       setArgs: {
         title: 'Set story args on the device',
         description: 'Updates args of the story shown on the device (or `storyId`) and waits for the re-render. `reset` restores the initial args first. `null` unsets an arg. Unknown names, actions, values outside an arg\'s options and values that do not fit its declared type are rejected (listed in `rejected`, and the call fails); the rest is applied. nitroui-get-state lists the argTypes.',
-        input: v.strictObject({ args: v.optional(record), storyId: v.optional(story), reset: v.optional(v.boolean()), device }),
+        input: v.strictObject({ args: v.optional(record), storyId: v.optional(story), reset: v.optional(v.boolean()), remount, timeoutMs, device }),
         requiresDevServer: true,
-        handler: async ({ args, storyId, reset, device: selector }, ctx) => {
-          const { device: d, result } = await api(ctx).render(selector, { storyId, args, resetArgs: reset })
+        handler: async ({ args, storyId, reset, remount, timeoutMs, device: selector }, ctx) => {
+          const { device: d, result } = await api(ctx).render(selector, { storyId, args, resetArgs: reset, remount, timeoutMs })
           return { ok: rendered(result), data: { device: d.key, result }, markdown: describeRender(result, deviceTitle(d)) }
         },
       },
       setGlobals: {
         title: 'Set globals on the device',
         description: 'Updates globals on the device and waits for the re-render: colorScheme (light|dark), layoutDirection (ltr|rtl), contentSizeCategory (xs…xxxl, ax1…ax5), locale (en-US), backgrounds and viewport ({ value: <option> }), outline and measureEnabled (booleans), and the project\'s toolbar globals. `null` resets a global to its default (colorScheme: null follows the system). Unknown names and values are rejected (listed in `rejected`, and the call fails); the rest is applied. nitroui-get-state lists every global and its values.',
-        input: v.strictObject({ globals: record, device }),
+        input: v.strictObject({ globals: record, timeoutMs, device }),
         requiresDevServer: true,
-        handler: async ({ globals, device: selector }, ctx) => {
-          const { device: d, result } = await api(ctx).render(selector, { globals })
+        handler: async ({ globals, timeoutMs, device: selector }, ctx) => {
+          const { device: d, result } = await api(ctx).render(selector, { globals, timeoutMs })
           return { ok: rendered(result), data: { device: d.key, result }, markdown: describeRender(result, deviceTitle(d)) }
+        },
+      },
+      setDeviceUi: {
+        title: 'Show or hide the app\'s Storybook UI',
+        description: 'Whether the app shows its own Storybook UI (sidebar, bar and sheets) or the story alone, so a `screen` screenshot shows what you need. `visible: false` shows the story alone, `true` the device UI, and `null` leaves it to the web previews again (the story alone while a web preview with Device UI off shows the device, else the device UI). The choice outlasts reloads of the app and wins over the web previews until set to null. Waits for the story to lay out again.',
+        input: v.strictObject({ visible: v.nullable(v.boolean()), device }),
+        requiresDevServer: true,
+        handler: async ({ visible, device: selector }, ctx) => {
+          const { device: d, deviceUi, result } = await api(ctx).deviceUi(selector, visible)
+          return {
+            ok: result === undefined || rendered(result),
+            data: { device: d.key, deviceUi, result },
+            markdown: [describeDeviceUi(deviceUi), ...(result === undefined ? [] : [describeRender(result, deviceTitle(d))])].join('\n'),
+          }
         },
       },
       getState: {
         title: 'Get device state',
-        description: 'The story shown on the device, its args and argTypes (type, options, actions), the globals and globalTypes (the values each takes), the last render result, and warnings for saved globals the device ignores.',
+        description: 'The story shown on the device, its args and argTypes (type, options, actions), the globals and globalTypes (the values each takes), the last render result, whether the app shows its own Storybook UI (`deviceUi`), and warnings for saved globals the device ignores.',
         input: v.strictObject({ device }),
         requiresDevServer: true,
         handler: async ({ device: selector }, ctx) => {
@@ -141,23 +177,27 @@ export function createNitroToolset(env: ToolsetEnvironment) {
             `argTypes: ${JSON.stringify(state.argTypes ?? {})}`,
             `globals: ${JSON.stringify(state.globals)}`,
             `globalTypes: ${JSON.stringify(state.globalTypes ?? {})}`,
+            ...(state.deviceUi === undefined ? [] : [describeDeviceUi(state.deviceUi)]),
             ...(state.warnings ?? []).map((warning) => `- Warning: ${warning}`),
           ].join('\n') }
         },
       },
       screenshot: {
         title: 'Screenshot the story canvas',
-        description: 'Captures the story canvas (or the whole screen) after it has rendered natively. Renders `storyId` with `args` first when given. Returns the image in points (dp on Android), the size the layout is designed in, and saves the full-resolution PNG in device pixels. Not available on physical iPhones or iPads.',
+        description: 'Captures the story canvas (or the whole screen) after it has rendered natively. Renders `storyId` with `args` and `globals` first when given (`resetArgs`, `remount` and `timeoutMs` as in nitroui-select-story). Whether a `screen` capture shows the app\'s own Storybook UI follows nitroui-set-device-ui. Returns the image in points (dp on Android), the size the layout is designed in, and saves the full-resolution PNG in device pixels. Not available on physical iPhones or iPads.',
         input: v.strictObject({
           storyId: v.optional(story),
           args: v.optional(record),
           globals: v.optional(record),
+          resetArgs: v.optional(v.boolean()),
+          remount,
+          timeoutMs,
           scope: v.optional(v.picklist(['canvas', 'screen'])),
           device,
         }),
         requiresDevServer: true,
-        handler: async ({ storyId, args, globals, scope, device: selector }, ctx) => {
-          const { device: d, result, png, scale } = await api(ctx).screenshot(selector, { scope, render: { storyId, args, globals } })
+        handler: async ({ storyId, args, globals, resetArgs, remount, timeoutMs, scope, device: selector }, ctx) => {
+          const { device: d, result, png, scale } = await api(ctx).screenshot(selector, { scope, render: { storyId, args, globals, resetArgs, remount, timeoutMs } })
           const path = await savePng(env.screenshotDirectory, `${result.storyId}-${d.platform}-${scope ?? 'canvas'}`, png)
           // The model gets points: about 1/scale² of the image tokens, at the layout's own units. The saved
           // file keeps the device pixels for anyone who needs the detail.
