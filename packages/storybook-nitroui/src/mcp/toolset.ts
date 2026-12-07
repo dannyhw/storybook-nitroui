@@ -24,7 +24,7 @@ export type ToolsetEnvironment = {
   testScreenshotDirectory: string
 }
 
-const device = v.optional(v.pipe(v.string(), v.description('Device id, key (ios:<udid>), label, name or platform. Defaults to the most recently connected device.')))
+const device = v.optional(v.pipe(v.string(), v.description('Device id, key (ios:<udid>), label, name or platform. Defaults to the lead device of the open web preview, else the most recently connected device.')))
 const record = v.record(v.string(), v.unknown())
 const story = v.pipe(v.string(), v.description('A story id from nitroui-list-stories, such as `components-button--primary`. Also accepts `Title/Name`, a component title or id (its first story), or the end of one id from a component boundary (`eventcard--sold-out`). An unknown id is an error that lists the closest ids.'))
 

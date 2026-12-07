@@ -27,6 +27,7 @@ import {
   type ProxyToRelay,
   type RelayToDevice,
   type RelayToProxy,
+  type RenderParams,
   type RenderResult,
   type RpcMethod,
   type RpcMethods,
@@ -55,8 +56,15 @@ type ProxyConnection = {
   bound?: string
   /** Keys of devices that follow the bound one (they get its manager's frames, not the reverse). */
   followKeys: string[]
-  /** Followers already synced to the bound device, by id, so a join syncs once. */
-  synced: Set<string>
+  /**
+   * Followers synced (or syncing) to the bound device, by id, so a join syncs once. The value numbers
+   * the sync, so a newer sync of the same follower stops an older one.
+   */
+  synced: Map<string, number>
+  /** Followers whose last sync gave up, with what was logged, so each difference is logged once. */
+  stuck: Map<string, string>
+  /** When the page last sent anything: a call with no device goes to the lead of the latest one. */
+  activeAt: number
   mirror: boolean
   /** Keys of devices the page asked to show as live video (see `streams`). */
   streamKeys: string[]
@@ -82,6 +90,10 @@ export class Relay {
   private readonly hostIds = new Map<string, string>()
   private readonly wss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 * 1024 })
   private rpcId = 0
+  /** Counts follower syncs (see `ProxyConnection.synced`). */
+  private syncs = 0
+  /** Agent renders in flight by device id: `agentRender` syncs the followers once it ends. */
+  private readonly agentRenders = new Map<string, number>()
   /** Why live video is off per platform, as the preview page is told; nothing streams until it is set. */
   private liveVideo: LiveVideoSupport = { ios: 'Live video is not set up.', android: 'Live video is not set up.' }
 
@@ -120,13 +132,20 @@ export class Relay {
       .map((device) => ({ ...device.info, connectedAt: device.connectedAt, storyId: device.storyId }))
   }
 
-  /** A device by id, key, label, name or label prefix; with no selector, the most recently connected one. */
+  /**
+   * A device by id, key, label, name or label prefix. With no selector, the lead of the open web
+   * preview (the one used last, when several are open), so an agent's change shows in the manager as
+   * in web Storybook; with no preview open, the most recently connected device.
+   */
   findDevice(selector?: string): DeviceSummary {
     const devices = this.listDevices()
     if (devices.length === 0) {
       throw new RequestError('No device is connected to this Storybook. Open the app on one with `nitro-storybook ios --detach --json` or `nitro-storybook android --detach --json`.', 503)
     }
-    if (selector === undefined || selector === '') return devices[0]!
+    if (selector === undefined || selector === '') {
+      const lead = [...this.proxies].filter((proxy) => proxy.bound !== undefined).sort((a, b) => b.activeAt - a.activeAt)[0]?.bound
+      return devices.find((device) => device.id === lead) ?? devices[0]!
+    }
     const found = devices.find((device) => device.id === selector || device.key === selector || device.label === selector) ??
       this.findByName(devices, selector) ??
       devices.find((device) => device.label.startsWith(selector) || device.platform === selector)
@@ -183,6 +202,23 @@ export class Relay {
       device.pending.set(id, { resolve: resolve as (value: unknown) => void, reject, timer })
       this.sendDevice(device, { nitroui: 'rpc', id, method, params })
     })
+  }
+
+  /**
+   * An agent's render (the HTTP API, MCP or `storybook tools`). Afterwards the followers of every
+   * preview the device leads are brought to its new story, args and globals, as Controls edits reach
+   * them through the manager's frames; a render on a follower stays on that follower until the next sync.
+   */
+  async agentRender(deviceId: string, params: RenderParams, timeoutMs: number): Promise<RenderResult> {
+    this.agentRenders.set(deviceId, (this.agentRenders.get(deviceId) ?? 0) + 1)
+    try {
+      return await this.rpc(deviceId, 'render', params, timeoutMs)
+    } finally {
+      const left = (this.agentRenders.get(deviceId) ?? 1) - 1
+      if (left > 0) this.agentRenders.set(deviceId, left)
+      else this.agentRenders.delete(deviceId)
+      this.leaderChanged(deviceId)
+    }
   }
 
   getDevice(deviceId: string) {
@@ -251,12 +287,17 @@ export class Relay {
         if (message.error !== undefined) pending.reject(new Error(message.error))
         else pending.resolve(message.result)
       } else if (device !== undefined && message.nitroui === 'rendered') {
+        const moved = device.storyId !== message.result.storyId
         device.storyId = message.result.storyId
         device.lastRender = message.result
         for (const listener of this.renderListeners) listener(device.info, message.result)
         this.sendViewers(device.info.id, { nitroui: 'rendered', deviceId: device.info.id, result: message.result })
+        // The lead moved to another story (the manager's selection, the test runner): a follower moved
+        // with it by the manager's frames keeps its own args for that story (core keeps them per story),
+        // so every follower is compared again. An agent's render syncs once it ends instead.
+        if (moved && !this.agentRenders.has(device.info.id)) this.leaderChanged(device.info.id)
         // Followers whose sync failed or waited for the lead's first story get it now.
-        for (const proxy of this.proxies) if (proxy.bound === device.info.id) this.syncFollowers(proxy)
+        else for (const proxy of this.proxies) if (proxy.bound === device.info.id) this.syncFollowers(proxy)
       }
     })
     socket.on('close', () => {
@@ -269,6 +310,7 @@ export class Relay {
       logger.info(`storybook-nitroui: device disconnected: ${device.info.key}`)
       for (const proxy of this.proxies) {
         proxy.synced.delete(device.info.id)
+        proxy.stuck.delete(device.info.id)
         // Its followers sync again to whichever device leads next.
         if (proxy.bound === device.info.id) {
           proxy.bound = undefined
@@ -301,10 +343,11 @@ export class Relay {
   // ---- proxies ----
 
   private acceptProxy(socket: WebSocket, local: boolean) {
-    const proxy: ProxyConnection = { socket, followKeys: [], synced: new Set(), mirror: false, streamKeys: [], local, deviceUi: false }
+    const proxy: ProxyConnection = { socket, followKeys: [], synced: new Map(), stuck: new Map(), activeAt: Date.now(), mirror: false, streamKeys: [], local, deviceUi: false }
     this.proxies.add(proxy)
     socket.on('message', (raw, isBinary) => {
       if (isBinary) return
+      proxy.activeAt = Date.now()
       const data = raw.toString()
       if (!isControlFrame(data)) {
         // The manager's frames go to the bound device and every follower; only the bound one answers.
@@ -364,44 +407,67 @@ export class Relay {
 
   /**
    * Brings followers that just joined (or whose leader changed) to the bound device's story, args
-   * and globals; after that the manager's frames keep them in step.
+   * and globals; after that the manager's frames, and `leaderChanged` after an agent's render or a
+   * story change on the lead, keep them in step.
    */
   private syncFollowers(proxy: ProxyConnection) {
     const leader = proxy.bound
     const followers = this.followers(proxy)
-    for (const id of [...proxy.synced]) if (!followers.includes(id)) proxy.synced.delete(id)
+    for (const id of [...proxy.synced.keys()]) if (!followers.includes(id)) proxy.synced.delete(id)
     const joined = followers.filter((id) => !proxy.synced.has(id))
     if (leader === undefined || joined.length === 0) return
-    for (const id of joined) {
-      proxy.synced.add(id)
-      void this.syncFollower(proxy, leader, id)
+    for (const id of joined) this.startSync(proxy, leader, id)
+  }
+
+  private startSync(proxy: ProxyConnection, leader: string, id: string) {
+    const sync = ++this.syncs
+    proxy.synced.set(id, sync)
+    void this.syncFollower(proxy, leader, id, sync)
+  }
+
+  /** Compares every follower of each preview the device leads with it again, and syncs those that differ. */
+  private leaderChanged(deviceId: string) {
+    for (const proxy of this.proxies) {
+      if (proxy.bound !== deviceId) continue
+      for (const id of this.followers(proxy)) this.startSync(proxy, deviceId, id)
     }
   }
 
   /**
-   * Renders the leader's story, args and globals on a follower. The manager's frames reach the follower
-   * while this runs, so the follower is compared with the leader afterwards and synced again if either
-   * moved on (up to three times). A sync that fails, or finds no story on the leader yet, is retried on
-   * the leader's next render.
+   * Brings a follower to the leader's story, args and globals exactly (see `syncParams`). The manager's
+   * frames reach the follower while this runs, so both are compared before each render, and the sync
+   * stops once they match (up to three renders). A sync that fails, or finds no story on the leader
+   * yet, is retried on the leader's next render. One that can't make them match (the follower rejects
+   * a value, say) is logged once and left until the leader changes story or an agent renders on it,
+   * so it does not re-render the follower on every Controls edit.
    */
-  private async syncFollower(proxy: ProxyConnection, leader: string, id: string) {
+  private async syncFollower(proxy: ProxyConnection, leader: string, id: string, sync: number) {
+    const current = () => proxy.bound === leader && proxy.synced.get(id) === sync
+    const rejected = new Set<string>()
     try {
-      for (let attempt = 0; attempt < 3; attempt++) {
-        const state = await this.rpc(leader, 'state', {}, 10_000)
-        if (proxy.bound !== leader || !proxy.synced.has(id)) return
+      for (let attempt = 0; ; attempt++) {
+        const [state, follower] = await Promise.all([this.rpc(leader, 'state', {}, 10_000), this.rpc(id, 'state', {}, 10_000)])
+        if (!current()) return
         // No story on the leader yet: retried on its first render.
-        if (state.storyId === undefined) {
-          proxy.synced.delete(id)
+        if (state.storyId === undefined) break
+        if (sameState(state, follower)) {
+          proxy.stuck.delete(id)
           return
         }
-        await this.rpc(id, 'render', { storyId: state.storyId, args: state.args, resetArgs: true, globals: state.globals }, 30_000)
-        const [now, follower] = await Promise.all([this.rpc(leader, 'state', {}, 10_000), this.rpc(id, 'state', {}, 10_000)])
-        if (sameState(now, follower)) return
+        if (attempt === 3) {
+          const message = `storybook-nitroui: ${this.devices.get(id)?.info.label ?? id} in the web preview still differs from the lead ${this.devices.get(leader)?.info.label ?? leader} on ${state.storyId} (${differences(state, follower).join(', ')})${rejected.size > 0 ? `: ${[...rejected].join(' ')}` : ''}`
+          if (proxy.stuck.get(id) !== message) logger.warn(message)
+          proxy.stuck.set(id, message)
+          return
+        }
+        const result = await this.rpc(id, 'render', syncParams(state, follower), 30_000)
+        for (const reason of result.rejected ?? []) rejected.add(reason)
+        if (!current()) return
       }
     } catch (error: unknown) {
       logger.debug(`storybook-nitroui: follower sync failed: ${String(error)}`)
     }
-    proxy.synced.delete(id)
+    if (proxy.synced.get(id) === sync) proxy.synced.delete(id)
   }
 
   private devicesMessage(proxy: ProxyConnection): RelayToProxy {
@@ -505,9 +571,47 @@ function keysOf(keys: unknown): string[] {
   return Array.isArray(keys) ? keys.filter((key): key is string => typeof key === 'string') : []
 }
 
-/** Same story, args and globals; key order does not matter. */
-function sameState(a: DeviceState, b: DeviceState) {
-  return a.storyId === b.storyId && stable(a.args) === stable(b.args) && stable(a.globals) === stable(b.globals)
+type SyncState = Pick<DeviceState, 'storyId' | 'args' | 'globals'>
+
+/**
+ * Same story, args and globals (every key, both ways); key order does not matter. `null` counts as
+ * unset, as the device treats it (`checkArgs`, `checkGlobals`), so a value set to `null` matches one
+ * that is missing.
+ */
+export function sameState(a: SyncState, b: SyncState) {
+  return a.storyId === b.storyId && changed(a.args ?? {}, b.args ?? {}).length === 0 && changed(a.globals, b.globals).length === 0
+}
+
+/** Names of args and globals that differ, for the log. */
+function differences(leader: SyncState, follower: SyncState) {
+  if (leader.storyId !== follower.storyId) return [`story ${String(follower.storyId)}`]
+  return [...changed(leader.args ?? {}, follower.args ?? {}).map((key) => `arg ${key}`), ...changed(leader.globals, follower.globals).map((key) => `global ${key}`)]
+}
+
+/** Keys whose value differs between `a` and `b`, with `null` the same as missing. */
+function changed(a: Record<string, unknown>, b: Record<string, unknown>) {
+  return [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((key) => stable(a[key] ?? null) !== stable(b[key] ?? null))
+}
+
+/** What differs, as a render: the leader's value, or `null` (unset, or reset to the initial value) where it has none. */
+function delta(leader: Record<string, unknown>, follower: Record<string, unknown>) {
+  return Object.fromEntries(changed(leader, follower).map((key) => [key, leader[key] ?? null]))
+}
+
+/**
+ * The render that gives a follower the leader's state exactly. Core replaces each arg and global as a
+ * whole (`ArgsStore.update`, `GlobalsStore.update`), so on the same story only what differs is sent,
+ * with `null` (JSON has no `undefined`) for what the leader lacks: one render. On another story the
+ * follower's args for it are reset first (core keeps edited args per story; resetting a story that
+ * isn't shown renders nothing), then the leader's applied; an initial arg the leader unset is unset on
+ * the next pass.
+ */
+export function syncParams(leader: SyncState, follower: SyncState): RenderParams {
+  const globals = delta(leader.globals, follower.globals)
+  const withGlobals = Object.keys(globals).length > 0 ? { globals } : {}
+  if (follower.storyId !== leader.storyId) return { storyId: leader.storyId, args: { ...leader.args }, resetArgs: true, ...withGlobals }
+  const args = delta(leader.args ?? {}, follower.args ?? {})
+  return { storyId: leader.storyId, ...(Object.keys(args).length > 0 ? { args } : {}), ...withGlobals }
 }
 
 function stable(value: unknown): string {
