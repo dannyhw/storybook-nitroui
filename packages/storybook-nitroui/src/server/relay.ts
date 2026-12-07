@@ -63,6 +63,8 @@ type ProxyConnection = {
   synced: Map<string, number>
   /** Followers whose last sync gave up, with what was logged, so each difference is logged once. */
   stuck: Map<string, string>
+  /** When the page last sent anything: a call with no device goes to the lead of the latest one. */
+  activeAt: number
   mirror: boolean
   /** Keys of devices the page asked to show as live video (see `streams`). */
   streamKeys: string[]
@@ -130,13 +132,20 @@ export class Relay {
       .map((device) => ({ ...device.info, connectedAt: device.connectedAt, storyId: device.storyId }))
   }
 
-  /** A device by id, key, label, name or label prefix; with no selector, the most recently connected one. */
+  /**
+   * A device by id, key, label, name or label prefix. With no selector, the lead of the open web
+   * preview (the one used last, when several are open), so an agent's change shows in the manager as
+   * in web Storybook; with no preview open, the most recently connected device.
+   */
   findDevice(selector?: string): DeviceSummary {
     const devices = this.listDevices()
     if (devices.length === 0) {
       throw new RequestError('No device is connected to this Storybook. Open the app on one with `nitro-storybook ios --detach --json` or `nitro-storybook android --detach --json`.', 503)
     }
-    if (selector === undefined || selector === '') return devices[0]!
+    if (selector === undefined || selector === '') {
+      const lead = [...this.proxies].filter((proxy) => proxy.bound !== undefined).sort((a, b) => b.activeAt - a.activeAt)[0]?.bound
+      return devices.find((device) => device.id === lead) ?? devices[0]!
+    }
     const found = devices.find((device) => device.id === selector || device.key === selector || device.label === selector) ??
       this.findByName(devices, selector) ??
       devices.find((device) => device.label.startsWith(selector) || device.platform === selector)
@@ -334,10 +343,11 @@ export class Relay {
   // ---- proxies ----
 
   private acceptProxy(socket: WebSocket, local: boolean) {
-    const proxy: ProxyConnection = { socket, followKeys: [], synced: new Map(), stuck: new Map(), mirror: false, streamKeys: [], local, deviceUi: false }
+    const proxy: ProxyConnection = { socket, followKeys: [], synced: new Map(), stuck: new Map(), activeAt: Date.now(), mirror: false, streamKeys: [], local, deviceUi: false }
     this.proxies.add(proxy)
     socket.on('message', (raw, isBinary) => {
       if (isBinary) return
+      proxy.activeAt = Date.now()
       const data = raw.toString()
       if (!isControlFrame(data)) {
         // The manager's frames go to the bound device and every follower; only the bound one answers.

@@ -177,7 +177,7 @@ when the lead changes, when the lead moves to another story (a follower moved by
 its own edited args for that story), and after an agent's render on the lead. A sync compares first and gives
 up after three renders, logging the difference once. A sync reproduces the lead's state exactly: on the same
 story, the args and globals that differ, with `null` for those the follower has and the lead lacks (`null` counts
-as unset); on another story, `resetArgs` and the lead's args too.
+as unset); on another story, `resetArgs` and the lead's args too. An agent's call with no device goes to the lead.
 `rendered` results go to every proxy that shows the device. A device viewed by a proxy is sent
 `presentation { presented: true }` (unless a viewing proxy sent `device-ui { visible: true }`), and `PhoneLayout`/`DesktopLayout`
 hide their chrome in place, so `StoryCanvas` is never remounted.

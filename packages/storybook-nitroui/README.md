@@ -192,11 +192,11 @@ it into a live video you can click, scroll and type into. The preview remembers 
 - **Lead and followers.** One device leads: it answers the web manager, so Controls, Actions and the toolbar
   come from it. The others follow its story, args and globals. **Lead** on a tile moves the lead to that device.
   The checkboxes in the header hide or show a device; the preview remembers both choices. Followers track the
-  manager: an agent's call (`storybook tools`, MCP or the HTTP API) renders on the one device it names, and a
-  story, args or globals it sets on the lead then reach the followers too. A call that names a follower changes
-  only that follower, until the next sync replaces it: a new lead, a page reload, a story selected in the
-  manager, or the next agent call on the lead. A follower that can't match the lead (it rejects a value, say) is
-  logged once in the Storybook terminal and left as it is.
+  manager: an agent's call (`storybook tools`, MCP or the HTTP API) renders on one device, the one it names with
+  `--device` or else the lead, and a story, args or globals it sets on the lead then reach the followers too. A
+  call that names a follower changes only that follower, until the next sync replaces it: a new lead, a page
+  reload, a story selected in the manager, or the next agent call on the lead. A follower that can't match the
+  lead (it rejects a value, say) is logged once in the Storybook terminal and left as it is.
 - **Screen or Canvas.** Screen shows the whole device. Canvas crops the same video to the story, from the frame
   the device reports after each render; nothing is re-encoded and taps still land where you click.
 - **Device UI.** While a web preview shows a device, the app hides its own Storybook UI (bottom bar, sheets,
@@ -280,6 +280,10 @@ routes and what each takes:
   (JSON with the render result and the PNG in base64)
 - `GET /actions?since=…`, or `POST /actions` with `{ since, clear, device }` to also empty the log
 - `GET /wait-for-device`, `POST /test` (NDJSON)
+
+Without `device`, a call goes to the lead device of the open web preview (the one used last, when several
+are open), as web Storybook's tools act on the story the manager shows; with no preview open, to the most
+recently connected device.
 
 Errors are JSON `{ error }` that say what to fix: 400 for a body that is not JSON or has a field the route does
 not take, 413 for a body over 1 MB, 404 for a device selector that matches nothing, 409 while a test run is in

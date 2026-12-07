@@ -198,9 +198,10 @@ claude mcp add --transport http storybook http://127.0.0.1:6006/storybook-nitrou
 
 ![Claude Code using the Storybook MCP server to select a story on a Pixel 7 and describe a screenshot](docs/screenshots/agent-mcp.png)
 
-Each call goes to one device (`--device`, or the most recently connected one). Calls that select a story or
-set args or globals wait for the native render, then answer with errors, warnings and timing. A story, args or
-globals set on the lead also reach its followers in the web preview. The [package README](packages/storybook-nitroui/README.md#agents-storybook-tools-nitroui)
+Each call goes to one device: `--device`, or else the lead of the open web preview (the most recently connected
+device when no preview is open). Calls that select a story or set args or globals wait for the native render,
+then answer with errors, warnings and timing. A story, args or globals set on the lead also reach its followers
+in the web preview. The [package README](packages/storybook-nitroui/README.md#agents-storybook-tools-nitroui)
 lists the tools, the HTTP routes and how story ids, args and globals are checked.
 
 ## Repository
