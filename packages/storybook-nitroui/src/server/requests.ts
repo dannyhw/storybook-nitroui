@@ -2,9 +2,12 @@
 import { sanitize, toId } from 'storybook/internal/csf'
 import type { IndexEntry, StoryIndex } from 'storybook/internal/types'
 
-/** A problem with the request, not the server: `route()` answers with `status` and the message. */
+/**
+ * A problem with the request, not the server: `route()` answers with `status`, the message and, for a
+ * client to tell errors with one status apart, `reason` (`superseded`).
+ */
 export class RequestError extends Error {
-  constructor(message: string, readonly status = 400) {
+  constructor(message: string, readonly status = 400, readonly reason?: string) {
     super(message)
     this.name = 'RequestError'
   }

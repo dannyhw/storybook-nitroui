@@ -219,10 +219,13 @@ in its own process and attaches to the running Storybook, but runs toolset metho
 their HTTP status (an RPC to a device that is gone is a 503, one it doesn't answer a 504), bodies are capped at
 1 MB (413), and state changes (`/render`, `/test`, clearing actions) take a POST. Renders from the API, MCP,
 the tools and the test runner go through a per-device queue (`server/render-queue.ts`): one at a time, so an
-RPC's timeout counts only its own render; requests that arrive during a render are applied together and
-rendered once (`coalesced`), as core's `StoryRender.rerender()` enqueues one re-render; one for another story
-supersedes the request still waiting (409); a screenshot or a test story holds the device from its render to
-its capture. Screenshots use `simctl`/`adb`
+RPC's timeout starts with its own render; requests that arrive during a render are applied together and
+rendered once (`coalesced`) where that matches applying them in order, as core's `StoryRender.rerender()`
+enqueues one re-render, and a rejected value that replaced an earlier one is followed by a render of the
+earlier one; a request for another story supersedes the one still waiting (409, `reason: "superseded"`,
+nothing applied), except globals-only requests, which move on to it; a screenshot or a test story holds the
+queue from its render to its capture (the `adb`/`simctl` calls have timeouts). The manager's frames and
+follower syncs reach the device outside the queue. Screenshots use `simctl`/`adb`
 cropped to the reported frame; the MCP screenshot's image is area-averaged down to points (dp), and the
 file it saves keeps the device pixels. `/storybook-nitroui/api/info` returns `version`, `root`, `pid`,
 `storybookPort`, `devServerPort`, `devServerHost`, `listenHost` and the connected devices.

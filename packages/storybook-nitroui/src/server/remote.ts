@@ -77,7 +77,10 @@ function query(request: Request) {
 function route(handler: (request: Request, response: ServerResponse) => Promise<void>): Handler {
   return (request, response) => {
     handler(request, response).catch((error: unknown) => {
-      if (!response.headersSent) json(response, error instanceof RequestError ? error.status : 500, { error: error instanceof Error ? error.message : String(error) })
+      if (!response.headersSent) {
+        const reason = error instanceof RequestError && error.reason !== undefined ? { reason: error.reason } : {}
+        json(response, error instanceof RequestError ? error.status : 500, { error: error instanceof Error ? error.message : String(error), ...reason })
+      }
       else response.end()
     })
   }

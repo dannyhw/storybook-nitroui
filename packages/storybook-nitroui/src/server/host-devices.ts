@@ -22,7 +22,7 @@ type HostDevice = Pick<DeviceInfo, 'key' | 'platform' | 'label' | 'serverURL'>
 type Simulator = { udid: string; name: string; state: string }
 
 async function simulators(): Promise<Simulator[]> {
-  const { stdout } = await run('xcrun', ['simctl', 'list', 'devices', '--json'])
+  const { stdout } = await run('xcrun', ['simctl', 'list', 'devices', '--json'], { timeout: 15_000 })
   return Object.values((JSON.parse(stdout) as { devices: Record<string, Simulator[]> }).devices).flat()
 }
 
@@ -37,7 +37,7 @@ async function bootedSimulators(): Promise<string[]> {
 export async function simulatorFor(device: HostDevice): Promise<string> {
   if (UDID.test(device.label)) return device.label
   const booted = await bootedSimulators()
-  const { stdout } = await run('ps', ['-axww', '-o', 'args=']).catch(() => ({ stdout: '' }))
+  const { stdout } = await run('ps', ['-axww', '-o', 'args='], { timeout: 5000 }).catch(() => ({ stdout: '' }))
   const launched = stdout.split('\n')
     .filter((line) => line.includes(`-NitroUIDevServerURL ${device.serverURL}`))
     .map((line) => /CoreSimulator\/Devices\/([0-9A-F-]{36})\//i.exec(line)?.[1])
@@ -62,7 +62,7 @@ export function adbBinary(): string {
 }
 
 export async function androidSerialFor(device: HostDevice): Promise<string> {
-  const { stdout } = await run(adbBinary(), ['devices'])
+  const { stdout } = await run(adbBinary(), ['devices'], { timeout: 5000 })
   const serials = stdout.split('\n').slice(1).map((line) => line.split('\t')).filter(([, state]) => state?.trim() === 'device').map(([serial]) => serial!)
   if (serials.includes(device.label)) return device.label
   if (serials.length === 1) return serials[0]!
