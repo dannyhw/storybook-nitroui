@@ -72,6 +72,12 @@ export type RenderResult = {
   window?: { width: number; height: number }
   /** False when the canvas view is not attached (for example a custom manager is not showing it). */
   canvasVisible: boolean
+  /**
+   * How many requests this render applied, when more than one: requests for a device that arrive while
+   * it renders are applied together and rendered once, as core folds arg updates made during a render
+   * into one re-render. Set by the server, not the device.
+   */
+  coalesced?: number
 }
 
 

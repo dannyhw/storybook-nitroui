@@ -14,6 +14,7 @@ import type { IndexEntry, StoryIndex } from 'storybook/internal/types'
 import { deviceTitle, type RenderResult } from '../remote/protocol.ts'
 import { selectStories, type StoryFilter } from '../server/device-tools.ts'
 import { getRelay } from '../server/relay.ts'
+import { exclusive, renderNow } from '../server/render-queue.ts'
 import { RequestError } from '../server/requests.ts'
 import { captureScreen, cropToFrame, diffImages } from '../server/screenshot.ts'
 
@@ -98,7 +99,8 @@ async function runTests(index: StoryIndex, options: TestRunOptions, onResult?: (
 
   const results: StoryTestResult[] = []
   for (const entry of stories) {
-    const result = await testStory(device.id, entry, options)
+    // Render and screenshot in one turn, so an agent's render on the same device can't slip in between.
+    const result = await exclusive(device.id, () => testStory(device.id, entry, options))
     results.push(result)
     statuses.set([{
       storyId: entry.id,
@@ -117,12 +119,11 @@ async function runTests(index: StoryIndex, options: TestRunOptions, onResult?: (
 }
 
 async function testStory(deviceId: string, entry: IndexEntry, options: TestRunOptions): Promise<StoryTestResult> {
-  const relay = getRelay()
   const base = { storyId: entry.id, title: entry.title, name: entry.name }
   let rendered: RenderResult
   try {
     // A fresh mount with the initial args, so state from a previous run or a manual edit is gone.
-    rendered = await relay.rpc(deviceId, 'render', { storyId: entry.id, resetArgs: true, remount: true, timeoutMs: options.timeoutMs ?? 15_000 }, (options.timeoutMs ?? 15_000) + 10_000)
+    rendered = await renderNow(deviceId, { storyId: entry.id, resetArgs: true, remount: true, timeoutMs: options.timeoutMs ?? 15_000 }, { graceMs: 10_000 })
   } catch (error) {
     return { ...base, status: 'failed', durationMs: 0, errors: [{ message: error instanceof Error ? error.message : String(error) }] }
   }

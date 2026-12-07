@@ -255,7 +255,7 @@ animations slower and costs several cores; one with a window, or `-gpu host`, us
 After a story commits natively and two frames have passed, the device channel emits
 `storybook-nitroui/story-rendered-natively` with this payload:
 
-`{ storyId, status: 'rendered' | 'errored' | 'missing', errors, warnings?, durationMs, frame, window, canvasVisible }`
+`{ storyId, status: 'rendered' | 'errored' | 'missing', errors, warnings?, durationMs, frame, window, canvasVisible, coalesced? }`
 
 `errors` includes render errors, `STORY_THREW_EXCEPTION`, and uncaught timer, `requestAnimationFrame` and
 promise errors. `warnings` lists problems that don't fail the render, such as a skipped `play` function. `frame`
@@ -287,7 +287,18 @@ recently connected device.
 
 Errors are JSON `{ error }` that say what to fix: 400 for a body that is not JSON or has a field the route does
 not take, 413 for a body over 1 MB, 404 for a device selector that matches nothing, 409 while a test run is in
-progress, and 503 when no device is connected. `POST /test` answers these before its NDJSON stream starts.
+progress or for a render a newer one superseded (below), 503 when no device is connected (or it disconnects
+mid-call), and 504 when the device doesn't answer. `POST /test` answers these before its NDJSON stream starts.
+
+Requests can overlap: an agent may send renders without waiting for replies, and the HTTP API, MCP and
+`storybook tools` share one device. Each device renders one request at a time, and a request's `timeoutMs`
+counts only its own render, not the wait. As in web Storybook, where arg changes made during a render are
+applied at once and rendered once more, requests that arrive while the device renders are applied together
+in one render: each answers with that render, `result.coalesced` saying how many requests it applied, and
+`result.rejected` listing only that request's own args and globals. A request that selects another story
+supersedes one still waiting, as a new selection does in web Storybook: the waiting one isn't rendered or
+applied and answers 409. A request that resets args or remounts, a screenshot and a test run wait their turn,
+and nothing renders between a screenshot's render and its capture.
 
 A `storyId` (here, in the device tools and in `nitro-storybook --story`) is resolved against the story index
 before anything reaches the device, as the web manager's `selectStory` does. It can be:
