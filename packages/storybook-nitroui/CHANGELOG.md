@@ -1,5 +1,16 @@
 # storybook-nitroui
 
+## 0.5.1
+
+### Patch Changes
+
+- [#49](https://github.com/dannyhw/storybook-nitroui/pull/49) [`a3c2233`](https://github.com/dannyhw/storybook-nitroui/commit/a3c223325fef94b0e2b5ff04fbbd86ee204c2cc3) Thanks [@dannyhw](https://github.com/dannyhw)! - The `AGENTS.md` section `init` writes, the MCP instructions and the `nitroui` toolset's description say that stories also run on phones, and the `AGENTS.md` section says the app hides its own Storybook UI while the web Storybook shows it and every preview has **Device UI** off. It also says `screenshot` doesn't work on physical iPhones or iPads, and that a `--screenshots` run writes missing baselines instead of comparing them. The screenshot tool's description says it doesn't work on physical iPhones or iPads. `nitro-storybook --help` lists the `booted` and `story` JSON events.
+
+- [#49](https://github.com/dannyhw/storybook-nitroui/pull/49) [`a3c2233`](https://github.com/dannyhw/storybook-nitroui/commit/a3c223325fef94b0e2b5ff04fbbd86ee204c2cc3) Thanks [@dannyhw](https://github.com/dannyhw)! - A follower whose sync to the lead device still differed after three tries is synced again on the lead's next render, instead of staying on its last story until the preview rebinds.
+- Updated dependencies []:
+  - storybook-nitroui-containers@0.5.1
+  - storybook-nitroui-controls@0.5.1
+
 ## 0.5.0
 
 ### Minor Changes
