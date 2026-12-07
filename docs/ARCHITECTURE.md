@@ -60,8 +60,10 @@ app's tsconfig `include` (`launch/tsconfig.ts`), writes a section for coding age
    `STORYBOOK_NITROUI_HOST`, `STORYBOOK_NITROUI_PORT` and `STORYBOOK_NITROUI_STORY` override `main.ts`.
 2. **Index and docgen** (`builder/index.ts`): `presets.apply('storyIndexGenerator')`, `getIndex()`, and
    `getService('core/docgen', { internal: true }).queries.docgen.loaded({ id })` per component id.
-   `onInvalidated()` regenerates. In `storybook dev`, a subscription to `docgenForAllComponents` rewrites
-   `argtypes` when core refreshes a component's docgen (an edit to the component or to a file it imports).
+   `onInvalidated()` regenerates. In `storybook dev`, a subscription to `docgenForAllComponents` (at `basic`
+   detail, so its load reuses what is stored) rewrites `argtypes` when core refreshes a component's docgen
+   (an edit to the component or to a file it imports), and the device merges it again into the stories it
+   has prepared.
 3. **Builder** `start()`: picks the device dev server port (a configured one must be free; unset, the first
    free port from 8082), `startRemote()` (relay, proxy page, API, MCP, test provider), `generate()`, then
    `spawn bun dev-server.ts --root --entry --app-entry --generated --react-compiler --plugins --port [--host]`. It writes
@@ -282,7 +284,6 @@ services, a separate MCP endpoint, the story tree's cold first `List` bind warni
 - The native packages (and `nitro-mmkv`) are linked into Release binaries, because NitroUI links only direct
   `dependencies`. The JS stays out.
 - The web Testing widget's Run button never compares screenshots; baselines are compared from the CLI or MCP.
-- argTypes HMR does not update the open story; it keeps its merged argTypes until it is prepared again.
 - `storybook build` writes only device bundles, so a static web Storybook has no working preview.
 - DOM tools (measure, outline, highlight) have no equivalent.
 

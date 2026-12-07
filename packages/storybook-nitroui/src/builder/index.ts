@@ -83,10 +83,14 @@ function followDocgen(features: Options['features'], write: (argTypes: Record<st
   if (features?.docgenServer !== true) return undefined
   try {
     const docgen = getService('core/docgen', { internal: true })
-    return docgen.queries.docgenForAllComponents.subscribe({ detail: 'full' }, ({ data }) => {
+    // At `basic` detail the query's load reuses the payloads `generate()` stored, where `full` would
+    // extract every component again. Only full payloads (no `detail` field) carry argTypes.
+    return docgen.queries.docgenForAllComponents.subscribe({ detail: 'basic' }, ({ data }) => {
       if (data === undefined) return
       const argTypes: Record<string, unknown> = {}
-      for (const payload of Object.values(data)) if (payload.argTypes !== undefined) argTypes[payload.id] = payload.argTypes
+      for (const payload of Object.values(data)) {
+        if (payload.detail === undefined && payload.argTypes !== undefined) argTypes[payload.id] = payload.argTypes
+      }
       write(argTypes)
     })
   } catch (error) {
