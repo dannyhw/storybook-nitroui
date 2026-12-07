@@ -172,8 +172,9 @@ Storybook) and the web preview shows every connected device in a tile:
 ![Three devices in the web preview with Device UI on, each showing its own Storybook UI around the story](docs/screenshots/device-ui.png)
 
 - **Lead and followers.** One device leads: the manager's Controls, Actions and toolbar come from it. The
-  others follow its story, args and globals as you change them in the browser. Args and globals that an agent
-  sets stay on the device it targets. **Lead** on a tile hands the lead to that device.
+  others follow its story, args and globals, whether you change them in the browser or an agent changes them on
+  the lead. An agent's call that targets a follower changes only that follower. **Lead** on a tile hands the
+  lead to that device.
 - **Live video.** A tile shows a screenshot after each render. **Live video** turns it into live video that
   you can click, scroll and type into, on a simulator, an emulator or an Android phone on USB. It needs an
   Apple Silicon Mac and the optional `expo-device-hub` (Android also needs `ffmpeg` with libx264), and is
@@ -198,8 +199,8 @@ claude mcp add --transport http storybook http://127.0.0.1:6006/storybook-nitrou
 ![Claude Code using the Storybook MCP server to select a story on a Pixel 7 and describe a screenshot](docs/screenshots/agent-mcp.png)
 
 Each call goes to one device (`--device`, or the most recently connected one). Calls that select a story or
-set args or globals wait for the native render, then answer with errors, warnings and timing. Selecting a story on the lead also moves its followers
-in the web preview. The [package README](packages/storybook-nitroui/README.md#agents-storybook-tools-nitroui)
+set args or globals wait for the native render, then answer with errors, warnings and timing. A story, args or
+globals set on the lead also reach its followers in the web preview. The [package README](packages/storybook-nitroui/README.md#agents-storybook-tools-nitroui)
 lists the tools, the HTTP routes and how story ids, args and globals are checked.
 
 ## Repository

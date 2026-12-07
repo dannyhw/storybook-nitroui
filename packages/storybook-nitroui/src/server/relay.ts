@@ -27,6 +27,7 @@ import {
   type ProxyToRelay,
   type RelayToDevice,
   type RelayToProxy,
+  type RenderParams,
   type RenderResult,
   type RpcMethod,
   type RpcMethods,
@@ -55,8 +56,11 @@ type ProxyConnection = {
   bound?: string
   /** Keys of devices that follow the bound one (they get its manager's frames, not the reverse). */
   followKeys: string[]
-  /** Followers already synced to the bound device, by id, so a join syncs once. */
-  synced: Set<string>
+  /**
+   * Followers synced (or syncing) to the bound device, by id, so a join syncs once. The value numbers
+   * the sync, so a newer sync of the same follower stops an older one.
+   */
+  synced: Map<string, number>
   mirror: boolean
   /** Keys of devices the page asked to show as live video (see `streams`). */
   streamKeys: string[]
@@ -82,6 +86,8 @@ export class Relay {
   private readonly hostIds = new Map<string, string>()
   private readonly wss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 * 1024 })
   private rpcId = 0
+  /** Counts follower syncs (see `ProxyConnection.synced`). */
+  private syncs = 0
   /** Why live video is off per platform, as the preview page is told; nothing streams until it is set. */
   private liveVideo: LiveVideoSupport = { ios: 'Live video is not set up.', android: 'Live video is not set up.' }
 
@@ -301,7 +307,7 @@ export class Relay {
   // ---- proxies ----
 
   private acceptProxy(socket: WebSocket, local: boolean) {
-    const proxy: ProxyConnection = { socket, followKeys: [], synced: new Set(), mirror: false, streamKeys: [], local, deviceUi: false }
+    const proxy: ProxyConnection = { socket, followKeys: [], synced: new Map(), mirror: false, streamKeys: [], local, deviceUi: false }
     this.proxies.add(proxy)
     socket.on('message', (raw, isBinary) => {
       if (isBinary) return
@@ -364,44 +370,62 @@ export class Relay {
 
   /**
    * Brings followers that just joined (or whose leader changed) to the bound device's story, args
-   * and globals; after that the manager's frames keep them in step.
+   * and globals; after that the manager's frames, and `leaderChanged` after an agent's render, keep them in step.
    */
   private syncFollowers(proxy: ProxyConnection) {
     const leader = proxy.bound
     const followers = this.followers(proxy)
-    for (const id of [...proxy.synced]) if (!followers.includes(id)) proxy.synced.delete(id)
+    for (const id of [...proxy.synced.keys()]) if (!followers.includes(id)) proxy.synced.delete(id)
     const joined = followers.filter((id) => !proxy.synced.has(id))
     if (leader === undefined || joined.length === 0) return
-    for (const id of joined) {
-      proxy.synced.add(id)
-      void this.syncFollower(proxy, leader, id)
+    for (const id of joined) this.startSync(proxy, leader, id)
+  }
+
+  private startSync(proxy: ProxyConnection, leader: string, id: string) {
+    const sync = ++this.syncs
+    proxy.synced.set(id, sync)
+    void this.syncFollower(proxy, leader, id, sync)
+  }
+
+  /**
+   * After an agent's render on a device (the HTTP API, MCP or `storybook tools`), brings the followers
+   * of every preview it leads to its new story, args and globals, as Controls edits reach them through
+   * the manager's frames. A render on a follower stays on that follower.
+   */
+  leaderChanged(deviceId: string) {
+    for (const proxy of this.proxies) {
+      if (proxy.bound !== deviceId) continue
+      for (const id of this.followers(proxy)) this.startSync(proxy, deviceId, id)
     }
   }
 
   /**
-   * Renders the leader's story, args and globals on a follower. The manager's frames reach the follower
-   * while this runs, so the follower is compared with the leader afterwards and synced again if either
-   * moved on (up to three times). A sync that fails, or finds no story on the leader yet, is retried on
-   * the leader's next render.
+   * Brings a follower to the leader's story, args and globals exactly: args reset to the story's
+   * initial args, globals to the initial globals, then the leader's values applied (see `syncParams`).
+   * The manager's frames reach the follower while this runs, so both are compared before each render,
+   * and the sync stops once they match (up to three renders). A sync that fails, or finds no story on
+   * the leader yet, is retried on the leader's next render.
    */
-  private async syncFollower(proxy: ProxyConnection, leader: string, id: string) {
+  private async syncFollower(proxy: ProxyConnection, leader: string, id: string, sync: number) {
+    const current = () => proxy.bound === leader && proxy.synced.get(id) === sync
     try {
-      for (let attempt = 0; attempt < 3; attempt++) {
-        const state = await this.rpc(leader, 'state', {}, 10_000)
-        if (proxy.bound !== leader || !proxy.synced.has(id)) return
+      for (let attempt = 0; ; attempt++) {
+        const [state, follower] = await Promise.all([this.rpc(leader, 'state', {}, 10_000), this.rpc(id, 'state', {}, 10_000)])
+        if (!current()) return
         // No story on the leader yet: retried on its first render.
-        if (state.storyId === undefined) {
-          proxy.synced.delete(id)
-          return
+        if (state.storyId === undefined) break
+        if (sameState(state, follower)) return
+        if (attempt === 3) {
+          logger.debug(`storybook-nitroui: follower ${id} still differs from ${leader} after three syncs`)
+          break
         }
-        await this.rpc(id, 'render', { storyId: state.storyId, args: state.args, resetArgs: true, globals: state.globals }, 30_000)
-        const [now, follower] = await Promise.all([this.rpc(leader, 'state', {}, 10_000), this.rpc(id, 'state', {}, 10_000)])
-        if (sameState(now, follower)) return
+        await this.rpc(id, 'render', syncParams(state, follower), 30_000)
+        if (!current()) return
       }
     } catch (error: unknown) {
       logger.debug(`storybook-nitroui: follower sync failed: ${String(error)}`)
     }
-    proxy.synced.delete(id)
+    if (proxy.synced.get(id) === sync) proxy.synced.delete(id)
   }
 
   private devicesMessage(proxy: ProxyConnection): RelayToProxy {
@@ -505,9 +529,25 @@ function keysOf(keys: unknown): string[] {
   return Array.isArray(keys) ? keys.filter((key): key is string => typeof key === 'string') : []
 }
 
-/** Same story, args and globals; key order does not matter. */
-function sameState(a: DeviceState, b: DeviceState) {
-  return a.storyId === b.storyId && stable(a.args) === stable(b.args) && stable(a.globals) === stable(b.globals)
+/** Same story, args and globals (every key, both ways); key order does not matter. */
+export function sameState(a: Pick<DeviceState, 'storyId' | 'args' | 'globals'>, b: Pick<DeviceState, 'storyId' | 'args' | 'globals'>) {
+  return a.storyId === b.storyId && stable(a.args ?? {}) === stable(b.args ?? {}) && stable(a.globals) === stable(b.globals)
+}
+
+/**
+ * The render that gives a follower the leader's state exactly, with core's reset semantics: args reset
+ * to the story's initial args (`resetArgs`), then the leader's args; globals the leader's, with `null`
+ * for each global the follower has and the leader does not, which resets it to its initial value (JSON
+ * has no `undefined`). An arg the follower has on the same story and the leader does not is unset with
+ * `null` too. An initial arg the leader unset shows on the follower only after the reset, so it is
+ * unset on the next pass.
+ */
+export function syncParams(leader: Pick<DeviceState, 'storyId' | 'args' | 'globals'>, follower: Pick<DeviceState, 'storyId' | 'args' | 'globals'>): RenderParams {
+  const args: Record<string, unknown> = { ...leader.args }
+  if (follower.storyId === leader.storyId) for (const key of Object.keys(follower.args ?? {})) if (!(key in args)) args[key] = null
+  const globals: Record<string, unknown> = { ...leader.globals }
+  for (const key of Object.keys(follower.globals)) if (!(key in globals)) globals[key] = null
+  return { storyId: leader.storyId, args, resetArgs: true, globals }
 }
 
 function stable(value: unknown): string {

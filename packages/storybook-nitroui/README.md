@@ -192,8 +192,9 @@ it into a live video you can click, scroll and type into. The preview remembers 
 - **Lead and followers.** One device leads: it answers the web manager, so Controls, Actions and the toolbar
   come from it. The others follow its story, args and globals. **Lead** on a tile moves the lead to that device.
   The checkboxes in the header hide or show a device; the preview remembers both choices. Followers track the
-  manager: an agent's call (`storybook tools`, MCP or the HTTP API) renders on the one device it names, and
-  selecting a story on the lead also moves the followers, but args and globals it sets stay on that device.
+  manager: an agent's call (`storybook tools`, MCP or the HTTP API) renders on the one device it names, and a
+  story, args or globals it sets on the lead then reach the followers too. A call that names a follower changes
+  only that follower, until it syncs to the lead again (a new lead, or a page reload).
 - **Screen or Canvas.** Screen shows the whole device. Canvas crops the same video to the story, from the frame
   the device reports after each render; nothing is re-encoded and taps still land where you click.
 - **Device UI.** While a web preview shows a device, the app hides its own Storybook UI (bottom bar, sheets,
