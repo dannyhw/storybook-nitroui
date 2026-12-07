@@ -12,16 +12,8 @@ native widgets and web Storybook's look.
 | --- | --- | --- |
 | ![Phone with the addons sheet open](docs/screenshots/ios-phone-addons.png) | ![Phone with the navigation sheet in dark mode](docs/screenshots/ios-phone-navigation-dark.png) | ![iPad in landscape](docs/screenshots/ios-ipad-landscape.png) |
 
-The web Storybook shows every connected device side by side, here a Pixel 7 on USB, an Android emulator and
-an iPhone simulator streaming live video:
-
-![The web Storybook with three devices streaming live video, following the lead device's story and args](docs/media/live-devices.gif)
-
-
 
 https://github.com/user-attachments/assets/a38c3b15-1134-4602-b7f0-1540d1346a57
-
-
 
 > **Status: experimental.** Pinned to `storybook@11.0.1` and NitroUI `0.3.0`, both of which move fast.
 > Developed and tested on macOS with iOS simulators, Android emulators and an Android phone.
