@@ -33,7 +33,6 @@ function describeRender(result: RenderResult, label: string) {
   for (const error of result.errors) lines.push(`- ${error.message}`)
   for (const rejected of result.rejected ?? []) lines.push(`- ${rejected}`)
   for (const warning of result.warnings ?? []) lines.push(`- Warning: ${warning}`)
-  if (result.coalesced !== undefined) lines.push(`Applied together with ${result.coalesced - 1} other request${result.coalesced === 2 ? '' : 's'} for this device that arrived during the previous render, and rendered once.`)
   if (!result.canvasVisible) lines.push('The canvas is not on screen on the device (a sheet may cover it, or a custom manager hides it).')
   return lines.join('\n')
 }

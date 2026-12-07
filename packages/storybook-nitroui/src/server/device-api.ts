@@ -55,15 +55,12 @@ export function httpDeviceApi(origin: string): DeviceApi {
     if (!response.ok) {
       const text = await response.text()
       let message = text
-      let reason: string | undefined
       try {
-        const body = JSON.parse(text) as { error?: string; reason?: string }
-        message = body.error ?? text
-        reason = body.reason
+        message = (JSON.parse(text) as { error?: string }).error ?? text
       } catch {
         // Not JSON.
       }
-      throw new RequestError(message || `Storybook answered ${response.status} for ${path}`, response.status, reason)
+      throw new RequestError(message || `Storybook answered ${response.status} for ${path}`, response.status)
     }
     return response
   }

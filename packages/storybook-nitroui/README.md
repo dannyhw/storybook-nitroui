@@ -287,28 +287,15 @@ recently connected device.
 
 Errors are JSON `{ error }` that say what to fix: 400 for a body that is not JSON or has a field the route does
 not take, 413 for a body over 1 MB, 404 for a device selector that matches nothing, 409 while a test run is in
-progress or for a render a newer one superseded (below; its body has `reason: "superseded"`), 503 when no
-device is connected (or it disconnects mid-call), and 504 when the device doesn't answer. `POST /test` answers these before its NDJSON stream starts.
+progress, 503 when no device is connected (or it disconnects mid-call), and 504 when the device doesn't
+answer a render in time. `POST /test` answers these before its NDJSON stream starts.
 
 Requests can overlap: an agent may send renders without waiting for replies, and the HTTP API, MCP,
-`storybook tools` and the test runner share one device. The server renders a device's requests one at a time,
-and a request waiting its turn doesn't time out: its `timeoutMs` starts with its own render. Each request is
-either applied as it would be in order, or not at all:
-- As in web Storybook, where arg changes made during a render are applied at once and rendered once more,
-  requests that arrive while the device renders are applied together in one render, where that gives the
-  same result as applying them in order (the same story or the one shown, and no reset or remount after
-  the first). Each answers with that render: `result.coalesced` says how many requests it applied, and
-  `result.rejected` lists only the values that request sent. Where a rejected value replaced an earlier
-  one, the earlier one is rendered next, as in order.
-- A request that selects another story supersedes one still waiting, as a new selection does in web
-  Storybook: the waiting one isn't rendered or applied and answers 409 with `reason: "superseded"`, except
-  a request that only sets globals, which is applied with the newer one. A request without a `storyId` is
-  never superseded.
-- A request that resets args or remounts waits its turn, and so does a screenshot or a test story, which
-  holds the device until its capture.
-
-The queue orders the server's own requests: edits in the web UI's Controls and the sync of following
-devices reach the device directly.
+`storybook tools` and the test runner share one device. The server sends a device one render at a time, in
+the order they arrive, so a request waiting its turn doesn't time out: its `timeoutMs` starts with its own
+render. Each request renders on its own and gets its own result, so a burst of N requests takes about N
+renders. A screenshot or a test story holds the device's turn from its render to its capture. Edits in the
+web UI's Controls and the sync of following devices reach the device directly, outside this order.
 
 A `storyId` (here, in the device tools and in `nitro-storybook --story`) is resolved against the story index
 before anything reaches the device, as the web manager's `selectStory` does. It can be:
