@@ -12,14 +12,8 @@ native widgets and web Storybook's look.
 | --- | --- | --- |
 | ![Phone with the addons sheet open](docs/screenshots/ios-phone-addons.png) | ![Phone with the navigation sheet in dark mode](docs/screenshots/ios-phone-navigation-dark.png) | ![iPad in landscape](docs/screenshots/ios-ipad-landscape.png) |
 
-The web Storybook shows every connected device side by side, here a Pixel 7 on USB, an Android emulator and
-an iPhone simulator streaming live video:
 
-![The web Storybook with three devices streaming live video, following the lead device's story and args](docs/media/live-devices.gif)
-
-Videos, about 4 minutes each: the [demo](docs/media/storybook-nitroui-demo.mp4) and a
-[walkthrough with less editing](docs/media/storybook-nitroui-walkthrough.mp4). Both show several devices in the
-browser, the CLI, HTTP API and MCP driving them, the Storybook UI on a device, and setup with `init`.
+https://github.com/user-attachments/assets/a38c3b15-1134-4602-b7f0-1540d1346a57
 
 > **Status: experimental.** Pinned to `storybook@11.0.1` and NitroUI `0.3.0`, both of which move fast.
 > Developed and tested on macOS with iOS simulators, Android emulators and an Android phone.
@@ -172,8 +166,9 @@ Storybook) and the web preview shows every connected device in a tile:
 ![Three devices in the web preview with Device UI on, each showing its own Storybook UI around the story](docs/screenshots/device-ui.png)
 
 - **Lead and followers.** One device leads: the manager's Controls, Actions and toolbar come from it. The
-  others follow its story, args and globals as you change them in the browser. Args and globals that an agent
-  sets stay on the device it targets. **Lead** on a tile hands the lead to that device.
+  others follow its story, args and globals, whether you change them in the browser or an agent changes them on
+  the lead. An agent's call that targets a follower changes only that follower. **Lead** on a tile hands the
+  lead to that device.
 - **Live video.** A tile shows a screenshot after each render. **Live video** turns it into live video that
   you can click, scroll and type into, on a simulator, an emulator or an Android phone on USB. It needs an
   Apple Silicon Mac and the optional `expo-device-hub` (Android also needs `ffmpeg` with libx264), and is
@@ -197,8 +192,9 @@ claude mcp add --transport http storybook http://127.0.0.1:6006/storybook-nitrou
 
 ![Claude Code using the Storybook MCP server to select a story on a Pixel 7 and describe a screenshot](docs/screenshots/agent-mcp.png)
 
-Each call goes to one device (`--device`, or the most recently connected one). Calls that select a story or
-set args or globals wait for the native render, then answer with errors, warnings and timing. Selecting a story on the lead also moves its followers
+Each call goes to one device: `--device`, or else the lead of the open web preview (the most recently connected
+device when no preview is open). Calls that select a story or set args or globals wait for the native render,
+then answer with errors, warnings and timing. A story, args or globals set on the lead also reach its followers
 in the web preview. The [package README](packages/storybook-nitroui/README.md#agents-storybook-tools-nitroui)
 lists the tools, the HTTP routes and how story ids, args and globals are checked.
 

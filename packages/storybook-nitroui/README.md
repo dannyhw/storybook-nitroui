@@ -192,8 +192,11 @@ it into a live video you can click, scroll and type into. The preview remembers 
 - **Lead and followers.** One device leads: it answers the web manager, so Controls, Actions and the toolbar
   come from it. The others follow its story, args and globals. **Lead** on a tile moves the lead to that device.
   The checkboxes in the header hide or show a device; the preview remembers both choices. Followers track the
-  manager: an agent's call (`storybook tools`, MCP or the HTTP API) renders on the one device it names, and
-  selecting a story on the lead also moves the followers, but args and globals it sets stay on that device.
+  manager: an agent's call (`storybook tools`, MCP or the HTTP API) renders on one device, the one it names with
+  `--device` or else the lead, and a story, args or globals it sets on the lead then reach the followers too. A
+  call that names a follower changes only that follower, until the next sync replaces it: a new lead, a page
+  reload, a story selected in the manager, or the next agent call on the lead. A follower that can't match the
+  lead (it rejects a value, say) is logged once in the Storybook terminal and left as it is.
 - **Screen or Canvas.** Screen shows the whole device. Canvas crops the same video to the story, from the frame
   the device reports after each render; nothing is re-encoded and taps still land where you click.
 - **Device UI.** While a web preview shows a device, the app hides its own Storybook UI (bottom bar, sheets,
@@ -281,9 +284,21 @@ routes and what each takes:
   alone, and `null` leaves it to the web previews again
 - `GET /wait-for-device`, `POST /test` (NDJSON)
 
+Without `device`, a call goes to the lead device of the open web preview (the one used last, when several
+are open), as web Storybook's tools act on the story the manager shows; with no preview open, to the most
+recently connected device.
+
 Errors are JSON `{ error }` that say what to fix: 400 for a body that is not JSON or has a field the route does
 not take, 413 for a body over 1 MB, 404 for a device selector that matches nothing, 409 while a test run is in
-progress, and 503 when no device is connected. `POST /test` answers these before its NDJSON stream starts.
+progress, 503 when no device is connected (or it disconnects mid-call), and 504 when the device doesn't
+answer a render in time. `POST /test` answers these before its NDJSON stream starts.
+
+Requests can overlap: an agent may send renders without waiting for replies, and the HTTP API, MCP,
+`storybook tools` and the test runner share one device. The server sends a device one render at a time, in
+the order they arrive, so a request waiting its turn doesn't time out: its `timeoutMs` starts with its own
+render. Each request renders on its own and gets its own result, so a burst of N requests takes about N
+renders. A screenshot or a test story holds the device's turn from its render to its capture. Edits in the
+web UI's Controls and the sync of following devices reach the device directly, outside this order.
 
 A `storyId` (here, in the device tools and in `nitro-storybook --story`) is resolved against the story index
 before anything reaches the device, as the web manager's `selectStory` does. It can be:

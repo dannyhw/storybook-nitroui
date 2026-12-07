@@ -23,7 +23,7 @@ const USAGE = `Usage: nitro-storybook test [options]
                          (eventcard--sold-out) or component (eventcard), comma separated
                          (default: stories tagged "test"; ends don't run untagged stories)
   --tags <list>          Only stories with these tags
-  --device <selector>    Device id, key (ios:<udid>), label, name or platform (default: most recent)
+  --device <selector>    Device id, key (ios:<udid>), label, name or platform (default: the web preview's lead, else the most recent)
   --screenshots          Compare each canvas with .storybook/screenshots/<platform>/<id>.png
   --update               Write the screenshot baselines instead of comparing
   --screenshot-dir <dir> Baseline directory, relative to the project root

@@ -172,7 +172,12 @@ in MMKV); the relay looks up a display `name` on the host (`server/host-devices.
 to `dist/preview-web.js` at `prepack`, or from source by `core/server/preview-web.ts` in the repo). A proxy
 binds one device, its lead, and sends `follow` with the other device keys it shows. The relay forwards the
 manager's frames to the lead and its followers, answers only from the lead, and brings each follower to the
-lead's story, args and globals (`state` RPC on the lead, `render` on the follower) when it starts following.
+lead's story, args and globals (`state` RPC on both, then `render` on the follower) when it starts following,
+when the lead changes, when the lead moves to another story (a follower moved by the manager's frames keeps
+its own edited args for that story), and after an agent's render on the lead. A sync compares first and gives
+up after three renders, logging the difference once. A sync reproduces the lead's state exactly: on the same
+story, the args and globals that differ, with `null` for those the follower has and the lead lacks (`null` counts
+as unset); on another story, `resetArgs` and the lead's args too. An agent's call with no device goes to the lead.
 `rendered` results go to every proxy that shows the device. A device viewed by a proxy is sent
 `presentation { presented: true }` (unless a viewing proxy sent `device-ui { visible: true }`), and `PhoneLayout`/`DesktopLayout`
 hide their chrome in place, so `StoryCanvas` is never remounted.
@@ -211,11 +216,16 @@ streamable HTTP) serves it plus core's `docs` toolset. Core's `storybook tools n
 in its own process and attaches to the running Storybook, but runs toolset methods in that process, so
 `server/device-api.ts` sends their device calls to `/storybook-nitroui/api` when the relay is not in-process.
 `GET /storybook-nitroui/api` lists the routes; request errors are `RequestError`s (`server/requests.ts`) with
-their HTTP status, bodies are capped at 1 MB (413), and state changes (`/render`, `/device-ui`, `/test`, clearing actions)
-take a POST. `set-device-ui` (`POST /device-ui`) sets a per-device-key override in the relay that wins over
-the previews' **Device UI** when it computes `presentation` (`true` also sends `showUi`, so the default
-layouts leave a saved fullscreen), then, when the device shows a story, renders once so the result has the
-new layout; with no story it returns no render result. Screenshots use `simctl`/`adb`
+their HTTP status (an RPC to a device that is gone is a 503, one it doesn't answer a 504), bodies are capped at
+1 MB (413), and state changes (`/render`, `/device-ui`, `/test`, clearing actions) take a POST.
+`set-device-ui` (`POST /device-ui`) sets a per-device-key override in the relay that wins over the previews'
+**Device UI** when it computes `presentation` (`true` also sends `showUi`, so the default layouts leave a saved
+fullscreen), then, when the device shows a story, renders once so the result has the new layout; with no story
+it returns no render result. Renders from the API, MCP,
+the tools and the test runner go through a per-device queue (`server/render-queue.ts`): one at a time, in
+order, so an RPC's timeout starts with its own render; a screenshot or a test story holds the queue from its
+render to its capture (the `adb`/`simctl` calls have timeouts). The manager's frames and follower syncs reach
+the device outside the queue. Screenshots use `simctl`/`adb`
 cropped to the reported frame; the MCP screenshot's image is area-averaged down to points (dp), and the
 file it saves keeps the device pixels. `/storybook-nitroui/api/info` returns `version`, `root`, `pid`,
 `storybookPort`, `devServerPort`, `devServerHost`, `listenHost` and the connected devices.

@@ -24,7 +24,7 @@ export type ToolsetEnvironment = {
   testScreenshotDirectory: string
 }
 
-const device = v.optional(v.pipe(v.string(), v.description('Device id, key (ios:<udid>), label, name or platform. Defaults to the most recently connected device.')))
+const device = v.optional(v.pipe(v.string(), v.description('Device id, key (ios:<udid>), label, name or platform. Defaults to the lead device of the open web preview, else the most recently connected device.')))
 const record = v.record(v.string(), v.unknown())
 const remount = v.optional(v.pipe(v.boolean(), v.description('Mount the story again even when it is already shown, as the web toolbar\'s Remount does (state and effects start over).')))
 const timeoutMs = v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.description('How long to wait for the native render, in ms. Default 15000.')))

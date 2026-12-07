@@ -1,6 +1,6 @@
 {
   "name": "storybook-nitroui",
-  "version": "0.5.0",
+  "version": "0.5.2",
   "description": "Storybook framework for NitroUI apps: on-device preview and manager, Node-side indexing and docgen.",
   "type": "module",
   "license": "MIT",

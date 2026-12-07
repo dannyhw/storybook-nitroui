@@ -2,6 +2,7 @@
 import type { IndexEntry, StoryIndex } from 'storybook/internal/types'
 import type { DeviceState, DeviceSummary, DeviceUiState, RenderParams, RenderResult } from '../remote/protocol.ts'
 import { getRelay } from './relay.ts'
+import { exclusive, queueRender, renderNow } from './render-queue.ts'
 import { RequestError, requireStoryId, resolveStoryId } from './requests.ts'
 import { captureScreen, cropToFrame, screenScale } from './screenshot.ts'
 
@@ -46,7 +47,7 @@ export async function renderOnDevice(selector: DeviceSelector, input: RenderPara
   const relay = getRelay()
   const device = relay.findDevice(selector)
   const params = await resolveParams(input, getIndex)
-  const result = await relay.rpc(device.id, 'render', params, (params.timeoutMs ?? 15_000) + 5_000)
+  const result = await queueRender(device.id, params)
   return { device, result }
 }
 
@@ -69,9 +70,12 @@ export async function deviceState(selector: DeviceSelector): Promise<{ device: D
 export async function setDeviceUi(selector: DeviceSelector, visible: boolean | null): Promise<{ device: DeviceSummary; deviceUi: DeviceUiState; result?: RenderResult }> {
   const relay = getRelay()
   const device = relay.findDevice(selector)
-  relay.setDeviceUi(device.id, visible ?? undefined)
-  // The device gets `presentation` before this rpc on the same socket; the render settles after a layout pass.
-  const result = device.storyId === undefined ? undefined : await relay.rpc(device.id, 'render', {})
+  // In the device's turn, so the layout never changes between a queued screenshot's render and its capture.
+  // The device gets `presentation` before the render on the same socket; it settles after a layout pass.
+  const result = await exclusive(device.id, async () => {
+    relay.setDeviceUi(device.id, visible ?? undefined)
+    return device.storyId === undefined ? undefined : await renderNow(device.id, {})
+  })
   return { device, deviceUi: deviceUiState(device.id), ...(result === undefined ? {} : { result }) }
 }
 
@@ -94,10 +98,11 @@ export async function screenshot(selector: DeviceSelector, getIndex: GetIndex, o
   const relay = getRelay()
   const device = relay.findDevice(selector)
   const render = options.render === undefined ? undefined : await resolveParams(options.render, getIndex)
-  const result = render !== undefined
-    ? await relay.rpc(device.id, 'render', render, (render.timeoutMs ?? 15_000) + 5_000)
-    : await relay.rpc(device.id, 'render', {})
-  const screen = await captureScreen(device)
+  // No other render may change the screen between this one and the capture.
+  const { result, screen } = await exclusive(device.id, async () => {
+    const result = await renderNow(device.id, render ?? {}, { agent: render !== undefined })
+    return { result, screen: await captureScreen(device) }
+  })
   const scale = result.window === undefined ? undefined : screenScale(screen, result.window)
   if (options.scope === 'screen') return { device, result, png: screen, scale }
   if (result.frame === undefined || result.window === undefined || !result.canvasVisible) {
