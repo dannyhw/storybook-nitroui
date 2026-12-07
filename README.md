@@ -17,9 +17,11 @@ an iPhone simulator streaming live video:
 
 ![The web Storybook with three devices streaming live video, following the lead device's story and args](docs/media/live-devices.gif)
 
-Videos, about 4 minutes each: the [demo](docs/media/storybook-nitroui-demo.mp4) and a
-[walkthrough with less editing](docs/media/storybook-nitroui-walkthrough.mp4). Both show several devices in the
-browser, the CLI, HTTP API and MCP driving them, the Storybook UI on a device, and setup with `init`.
+
+
+https://github.com/user-attachments/assets/a38c3b15-1134-4602-b7f0-1540d1346a57
+
+
 
 > **Status: experimental.** Pinned to `storybook@11.0.1` and NitroUI `0.3.0`, both of which move fast.
 > Developed and tested on macOS with iOS simulators, Android emulators and an Android phone.
