@@ -50,8 +50,8 @@ Options for ios and android (all optional)
                         not limited by it: a cold one takes several minutes
   --project <dir>       The NitroUI app directory (default: the current directory)
   --config-dir <dir>    Storybook config directory (default: <project>/.storybook)
-  --json                Print one JSON event per line on stdout (device, storybook, building, built,
-                        installed, launched, connected, ready, error); logs go to stderr
+  --json                Print one JSON event per line on stdout (device, booted, storybook, building,
+                        built, installed, launched, connected, story, ready, error); logs go to stderr
   -- <args>             Passed to \`storybook dev\`
 
 Examples

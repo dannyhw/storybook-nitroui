@@ -9,11 +9,11 @@ detail. Pinned to `storybook@11.0.1` and NitroUI `0.3.0`. `core/` below means `p
 | Where | What runs | Key files |
 | --- | --- | --- |
 | Bun, `nitro-storybook` (optional) | The launcher: picks a device, starts or reuses `storybook dev`, builds and installs the app when native code changed, launches it and waits for it to connect | `core/cli.ts`, `core/launch/*` |
-| Node, `storybook dev` on 6006 | Storybook CLI and presets, `StoryIndexGenerator`, `core/docgen`, the builder, the relay, the proxy `iframe.html`, `/storybook-nitroui/api/*`, MCP, the device test runner and Storybook's status and test-provider stores | `core/preset.ts`, `core/builder/*`, `core/server/*`, `core/mcp/*`, `core/test-runner/*` |
+| Node, `storybook dev` on 6006 | Storybook CLI and presets, `StoryIndexGenerator`, `core/docgen`, the builder, the relay, the proxy `iframe.html`, `/storybook-nitroui/api/*`, MCP, the device test runner, Storybook's status and test-provider stores, and (on the first live video) the `expo-device-hub` child process behind `/storybook-nitroui/hub` | `core/preset.ts`, `core/builder/*`, `core/server/*`, `core/server/stream/*`, `core/mcp/*`, `core/test-runner/*` |
 | Bun on 8082 (or the next free port) | A Rolldown dev engine per platform that bundles `.storybook/index.tsx` and speaks NitroUI's launcher protocol (`/client.js`, `/app.js`, `/hmr`, `/symbolicate`, `/open-in-editor`, `/assets`) | `core/server/dev-server.ts`, `core/server/plugins.ts`, `core/server/openInEditor.ts` |
 | Device, one Hermes VM | Core's DOM-free `PreviewWithSelection`, an in-process `Channel`, a native manager root and a separate story root | `core/device/*`, `core/renderer/*`, `core/remote/device.ts` |
 | Native views | Nitro view modules: controls, a non-modal sheet, a vector icon, the preview container | `packages/storybook-nitroui-controls`, `packages/storybook-nitroui-containers` |
-| Browser (optional) | Stock web manager; its preview iframe is a proxy page that forwards the channel to the device | `core/server/proxy-iframe.ts`, `core/manager/manager.tsx` |
+| Browser (optional) | Stock web manager; its preview iframe is a proxy page (a small React app) that forwards the channel to the lead device and shows every device as a screenshot or `@expo/hub-client` live video | `core/server/proxy-iframe.ts`, `core/preview-web/*`, `core/manager/manager.tsx` |
 
 Rule of thumb: reuse Storybook core everywhere, replace only the DOM (renderer, builder, manager, widgets).
 
@@ -43,7 +43,7 @@ Rule of thumb: reuse Storybook core everywhere, replace only the DOM (renderer, 
 
 Flags: `--device`, `--story`, `--port`, `--device-port`, `--host`, `--url`, `--new`, `--rebuild`, `--no-build`,
 `--team`, `--detach`, `--open`, `--verbose`, `--timeout`, `--project`, `--config-dir`, `--json` (NDJSON events:
-`device`, `storybook`, `building`, `built`, `installed`, `launched`, `connected`, `ready`, `error`) and `-- <storybook dev
+`device`, `booted`, `storybook`, `building`, `built`, `installed`, `launched`, `connected`, `story`, `ready`, `error`) and `-- <storybook dev
 args>`. Ctrl+C stops what it started; `--detach` leaves Storybook running. Other commands: `devices`, `status`,
 `stop`, `init` (adds `.storybook/{main.ts,preview.tsx,index.tsx}` and scripts, adds `.storybook/**/*` to the
 app's tsconfig `include` (`launch/tsconfig.ts`), writes a section for coding agents to `AGENTS.md`
@@ -56,7 +56,7 @@ app's tsconfig `include` (`launch/tsconfig.ts`), writes a section for coding age
    (the Node half of `@storybook/react/preset`: docgen provider, manifests, CSF enrichment),
    `features.docgenServer: true`, DOM tools off, `previewAnnotations` = `renderer/entry-preview.ts` only,
    `managerEntries` adds the Testing widget. `FrameworkOptions` (`core/frameworkOptions.ts`): `entry`,
-   `devServer: { host?, port? }`, `initialStoryId`, `lazyStories` (true), `reactCompiler`.
+   `devServer: { host?, port? }`, `initialStoryId`, `lazyStories` (true), `reactCompiler`, `liveVideo` (true).
    `STORYBOOK_NITROUI_HOST`, `STORYBOOK_NITROUI_PORT` and `STORYBOOK_NITROUI_STORY` override `main.ts`.
 2. **Index and docgen** (`builder/index.ts`): `presets.apply('storyIndexGenerator')`, `getIndex()`, and
    `getService('core/docgen', { internal: true }).queries.docgen.loaded({ id })` per component id.
@@ -174,7 +174,7 @@ binds one device, its lead, and sends `follow` with the other device keys it sho
 manager's frames to the lead and its followers, answers only from the lead, and brings each follower to the
 lead's story, args and globals (`state` RPC on the lead, `render` on the follower) when it starts following.
 `rendered` results go to every proxy that shows the device. A device viewed by a proxy is sent
-`presentation: true` (unless a viewing proxy sent `device-ui: true`), and `PhoneLayout`/`DesktopLayout`
+`presentation { presented: true }` (unless a viewing proxy sent `device-ui { visible: true }`), and `PhoneLayout`/`DesktopLayout`
 hide their chrome in place, so `StoryCanvas` is never remounted.
 
 Video is opt-in per tile. The page remembers which device keys it streams and sends them as `stream`; the
@@ -264,8 +264,8 @@ services, a separate MCP endpoint, the story tree's cold first `List` bind warni
 - Screenshots (MCP, tests, mirror) need a simulator, an emulator or an Android device on `adb`; physical
   iPhones and iPads are not supported. Anything drawn over the canvas is included.
 - Live video needs an Apple Silicon Mac, `expo-device-hub`, and `ffmpeg` with libx264 for Android. Physical
-  iPhones get neither video nor screenshots; Android phones on USB should stream through the hub's scrcpy mode
-  (untested). Only a browser on this computer gets video; off `localhost` and HTTPS it is MJPEG.
+  iPhones get neither video nor screenshots; Android phones on USB stream through the hub's scrcpy mode (checked on a
+  Pixel 7). Only a browser on this computer gets video; off `localhost` and HTTPS it is MJPEG.
 - No deep links to a story: NitroUI has no incoming URL API.
 - The native packages (and `nitro-mmkv`) are linked into Release binaries, because NitroUI links only direct
   `dependencies`. The JS stays out.

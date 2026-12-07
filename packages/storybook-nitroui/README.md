@@ -99,7 +99,7 @@ bunx nitro-storybook ios       # or android
 
 This picks a device, starts `storybook dev` (or reuses this project's running one), builds and installs the
 app when native code changed, forwards ports on Android, and opens the app on Storybook. The
-[root README](../../README.md#the-nitro-storybook-command) lists the flags; `nitro-storybook --help` has
+[root README](https://github.com/dannyhw/storybook-nitroui#the-nitro-storybook-command) lists the flags; `nitro-storybook --help` has
 them all, and `--json` prints machine-readable events.
 
 Without the launcher, `storybook dev` starts Storybook on 6006 and the device dev server on 8082 (or the
@@ -147,10 +147,10 @@ The static bundle is minified, has no HMR runtime and needs no Storybook server.
 | `devServer.port` | `8082`, or the next free port | Bun dev server port. Env: `STORYBOOK_NITROUI_PORT`. |
 | `initialStoryId` | the last story | Story opened at launch. Env: `STORYBOOK_NITROUI_STORY`. |
 | `lazyStories` | `true` | Evaluate a story file only when it is selected. `false` imports all of them at startup. |
-| `liveVideo` | `true` | Offer live video of simulators and emulators in the web preview ([Live device video](#live-device-video)). `false` never offers it; tiles show a screenshot after each render. |
+| `liveVideo` | `true` | Offer live video of simulators, emulators and Android phones in the web preview ([Live device video](#live-device-video)). `false` never offers it; tiles show a screenshot after each render. |
 | `reactCompiler` | from `app.json` | Run the React Compiler on app code. |
 
-See [docs/perf.md](../../docs/perf.md) for startup numbers with 500 story files.
+See [docs/perf.md](https://github.com/dannyhw/storybook-nitroui/blob/main/docs/perf.md) for startup numbers with 500 story files.
 
 ## Release builds
 
@@ -184,19 +184,23 @@ browser Storybook. The device stays the source of truth:
 ### Live device video
 
 The web preview shows every connected device side by side, to compare them. A tile shows a screenshot of the
-canvas after each render. On a simulator or emulator, **Live video** on the tile turns it into a live video you
-can click, scroll and type into. The preview remembers that per device, so a reload keeps it.
+canvas after each render. On a simulator, an emulator or an Android phone on USB, **Live video** on the tile turns
+it into a live video you can click, scroll and type into. The preview remembers that per device, so a reload keeps it.
 
-![Android emulator and iPhone simulator side by side in the web preview, cropped to the story](../../docs/screenshots/live-streams-canvas.png)
+![A Pixel 7, an Android emulator and an iPhone simulator streaming live video in the web preview](https://raw.githubusercontent.com/dannyhw/storybook-nitroui/main/docs/screenshots/live-multi-device.png)
 
 - **Lead and followers.** One device leads: it answers the web manager, so Controls, Actions and the toolbar
   come from it. The others follow its story, args and globals. **Lead** on a tile moves the lead to that device.
-  The checkboxes in the header hide or show a device; the preview remembers both choices.
+  The checkboxes in the header hide or show a device; the preview remembers both choices. Followers track the
+  manager: an agent's call (`storybook tools`, MCP or the HTTP API) renders on the one device it names, and
+  selecting a story on the lead also moves the followers, but args and globals it sets stay on that device.
 - **Screen or Canvas.** Screen shows the whole device. Canvas crops the same video to the story, from the frame
   the device reports after each render; nothing is re-encoded and taps still land where you click.
 - **Device UI.** While a web preview shows a device, the app hides its own Storybook UI (bottom bar, sheets,
   desktop sidebar) and shows the story alone. Check **Device UI** to bring it back. The app restores it when the
   last browser closes.
+
+  ![Device UI on: each tile shows the app's own Storybook UI around the story](https://raw.githubusercontent.com/dannyhw/storybook-nitroui/main/docs/screenshots/device-ui.png)
 - **Always connected.** Nothing streams until you turn on a device's video. The first time, it takes about
   a second on Android and about 4 s on iOS. The video then stays connected across story changes, and a reload
   of the page or of the app shows it again in about a second. Turning it off goes back to screenshots.
@@ -359,7 +363,7 @@ tool list, so the device tools live on their own endpoint.
 
 ## Stories as tests
 
-`nitro-storybook test` renders each story on a simulator or emulator through a running `storybook dev`. A story
+`nitro-storybook test` renders each story on a device through a running `storybook dev`. A story
 fails on a render error, an exception or an uncaught error, or when its screenshot differs from the baseline.
 Results stream to the terminal and show in the web sidebar and the Testing widget. The widget's **Run** button
 starts the same run.
@@ -391,7 +395,7 @@ It uses web's light and dark theme tokens and follows the system appearance.
 
 | Phone | Phone, dark | Tablet |
 | --- | --- | --- |
-| ![Phone with the addons sheet](../../docs/screenshots/ios-phone-addons.png) | ![Phone with the navigation sheet in dark mode](../../docs/screenshots/ios-phone-navigation-dark.png) | ![iPad in landscape](../../docs/screenshots/ios-ipad-landscape.png) |
+| ![Phone with the addons sheet](https://raw.githubusercontent.com/dannyhw/storybook-nitroui/main/docs/screenshots/ios-phone-addons.png) | ![Phone with the navigation sheet in dark mode](https://raw.githubusercontent.com/dannyhw/storybook-nitroui/main/docs/screenshots/ios-phone-navigation-dark.png) | ![iPad in landscape](https://raw.githubusercontent.com/dannyhw/storybook-nitroui/main/docs/screenshots/ios-ipad-landscape.png) |
 
 - **Phones** (narrower than 600 points or dp), after web's mobile UI and React Native Storybook:
   - The story fills the screen and stays mounted.
@@ -564,7 +568,7 @@ Each is marked with a `// TODO:` in the source.
 - A `View` laid out at 0 by 0 inside a sheet that is open in its first update does not recover. `BottomSheet` mounts closed and opens right after its first layout.
 - There are no dynamic system colors yet (#895), so the theme picks colors from `useColorScheme`.
 - Storybook's `core/docgen` service is internal-only. It is read with `{ internal: true }`.
-- There is no native view snapshot API, so screenshots use `simctl`/`adb` and crop to the canvas frame. They do not work on physical devices and include anything drawn over the canvas, such as the manager sheet or the error toast.
+- There is no native view snapshot API, so screenshots use `simctl`/`adb` and crop to the canvas frame. They do not work on physical iPhones or iPads, and include anything drawn over the canvas, such as the manager sheet or the error toast.
 - NitroUI's dev client reports every `console.error` in its dev error pill, with no way to log an error without a report or to remove one report. A story's render error shows in the canvas, as on web, so its logs go to the native log only (`src/device/shims.ts`, `src/renderer/storyErrors.ts`). This gives up the pill's source card and open-in-editor for story render errors; the canvas error card shows the symbolicated stack. Other console errors and build errors still show.
 - `View` has no accessibility props (label, role, state). Icon buttons, tabs and text buttons in the manager use the `Accessible` view from `storybook-nitroui-containers`, which sets them natively.
 - NitroUI has no JS API for the device's own name, so `src/server/host-devices.ts` looks it up with `simctl`, `devicectl` or `adb` from the UDID or serial in the server URL. A physical phone launched without one, for example from Xcode, shows its ID instead.

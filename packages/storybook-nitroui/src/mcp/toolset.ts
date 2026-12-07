@@ -57,7 +57,7 @@ export function createNitroToolset(env: ToolsetEnvironment) {
   const api = (ctx: ToolsetCtx) => deviceApi(ctx.origin, env)
   return defineToolset({
     id: 'nitroui',
-    description: 'Drive stories rendered natively on NitroUI devices (iOS simulator, Android emulator).',
+    description: 'Drive stories rendered natively on NitroUI devices (iOS simulators, Android emulators and phones).',
     methods: {
       listDevices: {
         title: 'List NitroUI devices',
@@ -147,7 +147,7 @@ export function createNitroToolset(env: ToolsetEnvironment) {
       },
       screenshot: {
         title: 'Screenshot the story canvas',
-        description: 'Captures the story canvas (or the whole screen) after it has rendered natively. Renders `storyId` with `args` first when given. Returns the image in points (dp on Android), the size the layout is designed in, and saves the full-resolution PNG in device pixels.',
+        description: 'Captures the story canvas (or the whole screen) after it has rendered natively. Renders `storyId` with `args` first when given. Returns the image in points (dp on Android), the size the layout is designed in, and saves the full-resolution PNG in device pixels. Not available on physical iPhones or iPads.',
         input: v.strictObject({
           storyId: v.optional(story),
           args: v.optional(record),

@@ -398,7 +398,6 @@ export class Relay {
         const [now, follower] = await Promise.all([this.rpc(leader, 'state', {}, 10_000), this.rpc(id, 'state', {}, 10_000)])
         if (sameState(now, follower)) return
       }
-      return
     } catch (error: unknown) {
       logger.debug(`storybook-nitroui: follower sync failed: ${String(error)}`)
     }

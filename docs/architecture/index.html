@@ -218,6 +218,7 @@ footer { margin-top: 56px; padding-top: 16px; border-top: 1px solid var(--border
     <li><a href="#globals">6. Globals and environment</a></li>
     <li><a href="#native">7. Native modules</a></li>
     <li><a href="#remote">8. The web remote</a></li>
+    <li class="sub"><a href="#multi-device">Several devices, live video</a></li>
     <li><a href="#mcp">9. MCP, rendered signal, screenshots</a></li>
     <li><a href="#tests">10. Test runner</a></li>
     <li><a href="#production">11. Production</a></li>
@@ -232,7 +233,7 @@ footer { margin-top: 56px; padding-top: 16px; border-top: 1px solid var(--border
 <header class="hero">
   <h1>How storybook-nitroui works</h1>
   <p>storybook-nitroui is a Storybook framework for apps built with NitroUI (<code>margelo/nitro-ui</code>): React that renders real UIKit and Android views from a single Hermes VM, not React Native. Stories are plain CSF. Storybook's Node side indexes them and computes argTypes; a Bun and Rolldown server bundles a dev-only entry; the app renders the story list, the canvas and the controls natively on the device.</p>
-  <p class="meta">Pinned to <code>storybook@11.0.1</code> and NitroUI <code>0.3.0</code>. Paths are relative to the repository root; <code>core/</code> means <code>packages/storybook-nitroui/src/</code>.</p>
+  <p class="meta">Covers <code>storybook-nitroui</code> 0.4 plus the multi-device preview. Pinned to <code>storybook@11.0.1</code> and NitroUI <code>0.3.0</code>. Paths are relative to the repository root; <code>core/</code> means <code>packages/storybook-nitroui/src/</code>.</p>
   <ul class="chips" aria-label="Colour key used in the diagrams">
     <li class="c-node">Node: <code>storybook dev</code></li>
     <li class="c-bun">Bun: device bundle server</li>
@@ -373,26 +374,26 @@ footer { margin-top: 56px; padding-top: 16px; border-top: 1px solid var(--border
 <p><code>nitro-storybook</code> is the bin of the <code>storybook-nitroui</code> package (<code>core/cli.ts</code>); <code>storybook-nitroui</code> is the same CLI under its old name. <code>nitro-storybook ios</code> or <code>nitro-storybook android</code> (<code>core/launch/run.ts</code>) goes from nothing to Storybook on a device:</p>
 <ol class="steps">
   <li><strong>Pick a device</strong> (<code>launch/devices.ts</code>): <code>--device</code> (a name, UDID, adb serial or AVD, or <code>simulator</code>, <code>phone</code>, <code>emulator</code>), else the device used last, a running simulator or emulator, a USB phone, else it boots one. Simulators come from <code>simctl</code>, iPhones and iPads from <code>devicectl</code>, Android devices from <code>adb</code> and <code>emulator</code>.</li>
-  <li><strong>Start or reuse Storybook.</strong> The builder writes <code>.nitro/storybook-nitroui/server-&lt;port&gt;.json</code> for every running <code>storybook dev</code>; the launcher reuses this project's one if <code>/storybook-nitroui/api/info</code> answers (<code>--url</code> names one, <code>--new</code> skips reuse). Otherwise it starts <code>storybook dev --ci --exact-port</code> on 6006 or the next free port, passing <code>--host</code> and <code>--device-port</code> as <code>STORYBOOK_NITROUI_HOST</code> and <code>STORYBOOK_NITROUI_PORT</code>. For a phone on Wi-Fi, Storybook listens on <code>0.0.0.0</code>.</li>
+  <li><strong>Start or reuse Storybook.</strong> The builder writes <code>.nitro/storybook-nitroui/server-&lt;port&gt;.json</code> for every running <code>storybook dev</code>; the launcher reuses this project's one if <code>/storybook-nitroui/api/info</code> answers (<code>--url</code> names one, <code>--new</code> skips reuse). Otherwise it starts <code>storybook dev --ci --no-version-updates --exact-port</code> on 6006 or the next free port, passing <code>--host</code> and <code>--device-port</code> as <code>STORYBOOK_NITROUI_HOST</code> and <code>STORYBOOK_NITROUI_PORT</code>. For a phone on Wi-Fi, Storybook listens on <code>0.0.0.0</code>.</li>
   <li><strong>Build and install only when needed</strong> (<code>launch/app.ts</code>, in parallel with step 2). A fingerprint covers the lockfile, <code>app.json</code>, <code>package.json</code> and the native sources of the app and its local or linked native packages. Simulators and Android build with <code>nitro-ui ios|android --build-only</code>; physical iPhones and iPads with <code>xcodebuild</code> (signing team from Xcode or <code>--team</code>). Installs use <code>simctl</code>, <code>devicectl</code> or <code>adb install</code>. <code>--rebuild</code> and <code>--no-build</code> override the check.</li>
   <li><strong>Forward ports on Android.</strong> With a loopback host it runs <code>adb reverse</code> for the device dev server port and the Storybook port, checks them every 5 s and restores them when an emulator reconnects.</li>
   <li><strong>Launch the app</strong> with <code>-NitroUIDevServerURL http://&lt;host&gt;:&lt;port&gt;/device/&lt;id&gt;</code> (<code>simctl launch</code>, <code>devicectl device process launch</code> or <code>am start --es</code>). The host is <code>localhost</code> for simulators, emulators and USB Android, and this computer's network address for a physical iPhone or <code>--host lan</code>.</li>
-  <li><strong>Wait for the device</strong> to connect to the relay (<code>/api/devices</code>), then open <code>--story</code> through <code>/api/render</code>.</li>
+  <li><strong>Wait for the device</strong> to connect to the relay (<code>/api/devices</code>), then open <code>--story</code> through <code>/api/render</code>. The story is resolved on the server, as the MCP tools and the HTTP API resolve it.</li>
 </ol>
 <div class="table-wrap"><table>
 <thead><tr><th>Flag</th><th>Effect</th></tr></thead>
 <tbody>
-<tr><td><code>--device</code>, <code>--story</code></td><td>Choose the device; open a story (a unique part of an id is enough).</td></tr>
+<tr><td><code>--device</code>, <code>--story</code></td><td>Choose the device; open a story: an id, <code>Title/Name</code>, a component (its first story), or the end of one id from a component boundary (<code>eventcard--sold-out</code>). Resolved on the server.</td></tr>
 <tr><td><code>--port</code>, <code>--device-port</code>, <code>--host</code></td><td>Storybook port, device dev server port, and the address devices use to reach this computer (<code>lan</code> for the network address).</td></tr>
 <tr><td><code>--url</code>, <code>--new</code></td><td>Use the Storybook at this URL and start nothing; or start a new one even if one runs.</td></tr>
 <tr><td><code>--rebuild</code>, <code>--no-build</code>, <code>--team</code></td><td>Always build; never build; Apple development team for physical devices.</td></tr>
 <tr><td><code>--detach</code>, <code>--open</code></td><td>Exit once the device is ready and leave Storybook running (log in <code>.nitro/storybook-nitroui/</code>); also open the web Storybook.</td></tr>
 <tr><td><code>--verbose</code>, <code>--timeout</code></td><td>Stream the native build output (default: <code>.nitro/storybook-nitroui/build-*.log</code>); how long to wait, default 300 s.</td></tr>
 <tr><td><code>--project</code>, <code>--config-dir</code></td><td>The app directory and the Storybook config directory.</td></tr>
-<tr><td><code>--json</code></td><td>One JSON event per line on stdout: <code>device</code>, <code>storybook</code>, <code>built</code>, <code>installed</code>, <code>launched</code>, <code>connected</code>, <code>ready</code>, <code>error</code>. Logs go to stderr.</td></tr>
+<tr><td><code>--json</code></td><td>One JSON event per line on stdout: <code>device</code>, <code>booted</code>, <code>storybook</code>, <code>building</code>, <code>built</code>, <code>installed</code>, <code>launched</code>, <code>connected</code>, <code>story</code>, <code>ready</code>, <code>error</code>. Logs go to stderr.</td></tr>
 <tr><td><code>-- &lt;args&gt;</code></td><td>Passed to <code>storybook dev</code>.</td></tr>
 </tbody></table></div>
-<p>Ctrl+C stops what the command started; a reused Storybook keeps running. Other commands: <code>devices</code> (lists simulators, emulators and phones), <code>status</code> and <code>stop</code> (this project's running Storybooks), <code>init</code> (adds <code>.storybook/{main.ts,preview.tsx,index.tsx}</code> and package scripts), <code>test</code> (section 10) and <code>serve</code> (section 11). The launcher remembers the last device and the builds in <code>.nitro/storybook-nitroui/</code>.</p>
+<p>Ctrl+C stops what the command started; a reused Storybook keeps running. Other commands: <code>devices</code> (lists simulators, emulators and phones), <code>status</code> and <code>stop</code> (this project's running Storybooks), <code>init</code> (adds <code>.storybook/{main.ts,preview.tsx,index.tsx}</code> and package scripts, adds <code>.storybook/**/*</code> to the app's tsconfig <code>include</code> (<code>launch/tsconfig.ts</code>), and writes a storybook-nitroui section for coding agents to <code>AGENTS.md</code>, and to <code>CLAUDE.md</code> when it doesn't import <code>AGENTS.md</code>, between <code>BEGIN</code>/<code>END</code> markers that a later run replaces (<code>launch/agents.ts</code>)), <code>test</code> (section 10) and <code>serve</code> (section 11). The launcher remembers the last device and the builds in <code>.nitro/storybook-nitroui/</code>.</p>
 
 <!-- ============================================================ 3 -->
 <h2 id="dev-flow"><span class="num">3</span><code>storybook dev</code>, start to first story rendered</h2>
@@ -482,7 +483,7 @@ footer { margin-top: 56px; padding-top: 16px; border-top: 1px solid var(--border
   <li><code>previewAnnotations</code> to just <code>renderer/entry-preview.ts</code> (render, renderToCanvas, mount, applyDecorators). Core and addon preview annotations target the DOM.</li>
   <li><code>managerEntries</code> adds <code>manager/manager.tsx</code>, the Testing widget entry for device tests.</li>
 </ul>
-<p><code>renderer-preset.ts</code> re-exports only the Node half of <code>@storybook/react/preset</code>: <code>experimental_docgenProvider</code>, <code>experimental_manifests</code>, <code>experimental_enrichCsf</code>, <code>experimental_storyDocsProvider</code> and friends. NitroUI components are React and TypeScript, so React docgen works as is. TypeScript 7 has no compiler API, which is why the README installs TypeScript 6 under the <code>typescript</code> name.</p>
+<p><code>renderer-preset.ts</code> re-exports only the Node half of <code>@storybook/react/preset</code>: <code>experimental_docgenProvider</code>, <code>experimental_manifests</code>, <code>experimental_enrichCsf</code>, <code>experimental_storyDocsProvider</code> and friends. NitroUI components are React and TypeScript, so React docgen works as is. TypeScript 7 has no compiler API, so the app keeps its own TypeScript and docgen uses the TypeScript 6 (<code>@typescript/typescript6</code>) that <code>storybook-nitroui</code> depends on.</p>
 <p><code>FrameworkOptions</code> (<code>core/frameworkOptions.ts</code>, read with <code>getFrameworkOptions(options)</code>):</p>
 <div class="table-wrap"><table>
 <thead><tr><th>Option</th><th>Default</th><th>Effect</th></tr></thead>
@@ -493,6 +494,7 @@ footer { margin-top: 56px; padding-top: 16px; border-top: 1px solid var(--border
 <tr><td><code>initialStoryId</code></td><td>none</td><td>Opened at launch; wins over the restored session.</td></tr>
 <tr><td><code>lazyStories</code></td><td><code>true</code></td><td><code>false</code> generates static imports, only to measure what laziness saves.</td></tr>
 <tr><td><code>reactCompiler</code></td><td><code>app.json</code></td><td>Adds NitroUI's <code>reactCompiler()</code> Rolldown plugin.</td></tr>
+<tr><td><code>liveVideo</code></td><td><code>true</code></td><td>Offers live device video in the web preview (section 8). <code>false</code> never starts the hub; set it before sharing the server through a tunnel.</td></tr>
 </tbody></table></div>
 <p><code>STORYBOOK_NITROUI_HOST</code>, <code>STORYBOOK_NITROUI_PORT</code> and <code>STORYBOOK_NITROUI_STORY</code> override <code>devServer.host</code>, <code>devServer.port</code> and <code>initialStoryId</code>; the launcher sets them from its flags.</p>
 
@@ -787,83 +789,88 @@ const SwitchHost = registerView('StorybookSwitch', () =&gt; new NativeSwitch(), 
 
 <!-- ============================================================ 8 -->
 <h2 id="remote"><span class="num">8</span>The web remote</h2>
-<p>The web Storybook at <code>http://localhost:6006</code> keeps its stock manager. Its preview is not a rendered story but a proxy page, served by a route that <code>startRemote()</code> registers on Storybook's own router (<code>router.get('/iframe.html')</code>). The page bridges the manager's <code>postMessage</code> channel to a websocket on the relay; the relay forwards frames to the device unparsed.</p>
+<p>The web Storybook at <code>http://localhost:6006</code> keeps its stock manager. Its preview is not a rendered story but a proxy page that shows every connected device, served by a route that <code>startRemote()</code> registers on Storybook's own router (<code>router.get('/iframe.html')</code>). The page bridges the manager's <code>postMessage</code> channel to a websocket on the relay; the relay forwards frames to the device unparsed.</p>
 
 <figure class="diagram" id="fig-relay">
 <p class="scroll-hint">Scroll the diagram sideways on narrow screens.</p>
 <svg viewBox="0 0 1000 500" role="img" aria-labelledby="rl-title rl-desc">
   <title id="rl-title">Remote relay topology</title>
-  <desc id="rl-desc">Devices connect to the relay in storybook dev with role device. Proxy pages in browser tabs connect with role proxy and bind to one device. Agents and the test runner call RPCs on a device through the relay. The relay captures screenshots with simulator tooling for the mirror.</desc>
+  <desc id="rl-desc">Devices connect to the relay in storybook dev with role device. A proxy page in a browser tab connects with role proxy, binds one device as its lead and sends follow with the other devices it shows. The relay forwards the manager's frames to the lead and its followers and answers only from the lead. Live video comes from an expo-device-hub child process that storybook dev proxies under /storybook-nitroui/hub. Agents and the test runner call RPCs on a device through the relay. The relay captures screenshots with host tooling for tiles without video.</desc>
   <defs>
     <marker id="a5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="marker" d="M0,0 L10,5 L0,10 z"/></marker>
   </defs>
   <!-- devices -->
   <rect class="box-device" x="20" y="36" width="230" height="110" rx="10"/>
-  <text class="t-title" x="34" y="60">iPhone simulator</text>
+  <text class="t-title" x="34" y="60">iPhone simulator (lead)</text>
   <text class="t-mono" x="34" y="82">ios:&lt;UDID&gt;</text>
-  <text class="t-small" x="34" y="104">RemoteTransport attached:</text>
+  <text class="t-small" x="34" y="104">Attached: answers the manager,</text>
   <text class="t-small" x="34" y="120">channel events serialised</text>
   <text class="t-small" x="34" y="136">with telejson</text>
   <rect class="box-device" x="20" y="176" width="230" height="110" rx="10"/>
   <text class="t-title" x="34" y="200">Android emulator</text>
   <text class="t-mono" x="34" y="222">android:emulator-5554</text>
-  <text class="t-small" x="34" y="244">Not bound: idle, transport</text>
-  <text class="t-small" x="34" y="260">send() returns before</text>
-  <text class="t-small" x="34" y="276">serialising anything</text>
+  <text class="t-small" x="34" y="244">Gets the manager's frames;</text>
+  <text class="t-small" x="34" y="260">synced to the lead's story,</text>
+  <text class="t-small" x="34" y="276">args and globals when it joins</text>
   <!-- host tools -->
   <rect class="box-agent" x="20" y="330" width="230" height="140" rx="10"/>
   <text class="t-title" x="34" y="354">Host tooling</text>
   <text class="t-mono" x="34" y="380">xcrun simctl io screenshot</text>
   <text class="t-mono" x="34" y="400">adb exec-out screencap</text>
   <text class="t-small" x="34" y="426">captureScreen(), cropToFrame()</text>
-  <text class="t-small" x="34" y="444">to the reported canvas frame</text>
+  <text class="t-small" x="34" y="444">for tiles without live video</text>
 
   <!-- relay -->
   <rect class="box-node" x="350" y="20" width="300" height="460" rx="12"/>
   <text class="t-title" x="366" y="44">Relay (server/relay.ts)</text>
   <text class="t-small" x="366" y="62">in storybook dev, ws /storybook-nitroui/relay</text>
   <rect class="inner" x="366" y="76" width="268" height="40" rx="6"/><text class="t-label" x="376" y="94">upgrade check: token, role,</text><text class="t-label" x="376" y="109">Origin via isValidHost</text>
-  <rect class="inner" x="366" y="124" width="268" height="40" rx="6"/><text class="t-label" x="376" y="142">devices: Map&lt;id, DeviceConnection&gt;</text><text class="t-small" x="376" y="157">hello, welcome, storyId, lastRender</text>
-  <rect class="inner" x="366" y="172" width="268" height="40" rx="6"/><text class="t-label" x="376" y="190">proxies: Set&lt;ProxyConnection&gt;</text><text class="t-small" x="376" y="205">bound, preferredKey, mirror</text>
-  <rect class="inner" x="366" y="220" width="268" height="40" rx="6"/><text class="t-label" x="376" y="238">bind, rebindProxies,</text><text class="t-small" x="376" y="253">updateAttachment: attach / detach</text>
-  <rect class="inner" x="366" y="268" width="268" height="40" rx="6"/><text class="t-label" x="376" y="286">channel frames forwarded</text><text class="t-small" x="376" y="301">unparsed, both ways</text>
+  <rect class="inner" x="366" y="124" width="268" height="40" rx="6"/><text class="t-label" x="376" y="142">devices: Map&lt;id, DeviceConnection&gt;</text><text class="t-small" x="376" y="157">hello, welcome, hostId, lastRender</text>
+  <rect class="inner" x="366" y="172" width="268" height="40" rx="6"/><text class="t-label" x="376" y="190">proxies: Set&lt;ProxyConnection&gt;</text><text class="t-small" x="376" y="205">bound (lead), followKeys, streamKeys</text>
+  <rect class="inner" x="366" y="220" width="268" height="40" rx="6"/><text class="t-label" x="376" y="238">bind, syncFollowers,</text><text class="t-small" x="376" y="253">attach / detach, presentation</text>
+  <rect class="inner" x="366" y="268" width="268" height="40" rx="6"/><text class="t-label" x="376" y="286">channel frames forwarded unparsed</text><text class="t-small" x="376" y="301">to lead + followers; the lead answers</text>
   <rect class="inner" x="366" y="316" width="268" height="40" rx="6"/><text class="t-label" x="376" y="334">rpc(deviceId, method, params)</text><text class="t-small" x="376" y="349">state, render, actions; pending map</text>
-  <rect class="inner" x="366" y="364" width="268" height="40" rx="6"/><text class="t-label" x="376" y="382">onRender listeners</text><text class="t-small" x="376" y="397">mirror PNG per device</text>
-  <rect class="inner" x="366" y="412" width="268" height="52" rx="6"/><text class="t-label" x="376" y="430">/api/*, MCP toolset,</text><text class="t-label" x="376" y="446">test provider</text>
+  <rect class="inner" x="366" y="364" width="268" height="40" rx="6"/><text class="t-label" x="376" y="382">onRender listeners</text><text class="t-small" x="376" y="397">mirror PNG if a proxy shows it without video</text>
+  <rect class="inner" x="366" y="412" width="268" height="52" rx="6"/><text class="t-label" x="376" y="430">/api/*, MCP toolset, test provider,</text><text class="t-label" x="376" y="446">/hub proxy (local, allow-list)</text>
 
-  <!-- browsers -->
-  <rect class="box-web" x="750" y="36" width="230" height="120" rx="10"/>
-  <text class="t-title" x="764" y="60">Browser tab A</text>
+  <!-- browser -->
+  <rect class="box-web" x="750" y="36" width="230" height="130" rx="10"/>
+  <text class="t-title" x="764" y="60">Browser tab</text>
   <rect class="inner" x="764" y="70" width="202" height="30" rx="6"/><text class="t-label" x="774" y="90">Web manager</text>
-  <rect class="inner" x="764" y="112" width="202" height="30" rx="6"/><text class="t-label" x="774" y="132">iframe.html proxy</text>
-  <rect class="box-web" x="750" y="176" width="230" height="120" rx="10"/>
-  <text class="t-title" x="764" y="200">Browser tab B</text>
-  <rect class="inner" x="764" y="210" width="202" height="30" rx="6"/><text class="t-label" x="774" y="230">Web manager</text>
-  <rect class="inner" x="764" y="252" width="202" height="30" rx="6"/><text class="t-label" x="774" y="272">iframe.html proxy</text>
+  <rect class="inner" x="764" y="112" width="202" height="30" rx="6"/><text class="t-label" x="774" y="132">iframe.html (preview-web)</text>
+  <text class="t-small" x="764" y="158">tiles: iPhone (lead), Android</text>
+  <!-- hub -->
+  <rect class="box-node" x="750" y="186" width="230" height="120" rx="10"/>
+  <text class="t-title" x="764" y="210">expo-device-hub</text>
+  <text class="t-small" x="764" y="230">child process, port from 47400,</text>
+  <text class="t-small" x="764" y="246">started on the first video request</text>
+  <text class="t-small" x="764" y="266">serve-sim (iOS), serve-emu</text>
+  <text class="t-small" x="764" y="282">(Android): one stream per hostId</text>
+  <!-- agents -->
   <rect class="box-agent" x="750" y="330" width="230" height="140" rx="10"/>
   <text class="t-title" x="764" y="354">Agents and CI</text>
-  <text class="t-label" x="764" y="380">MCP tools</text>
+  <text class="t-label" x="764" y="380">MCP tools, storybook tools</text>
   <text class="t-label" x="764" y="402">nitro-storybook test</text>
   <text class="t-label" x="764" y="424">Testing widget "Run"</text>
   <text class="t-small" x="764" y="450">no Origin header needed</text>
 
   <!-- links -->
   <path class="arrow" d="M252 90 H348" marker-start="url(#a5)" marker-end="url(#a5)"/>
-  <text class="t-msg" x="262" y="84">attached</text>
-  <path class="arrow dashed" d="M252 230 H348" marker-start="url(#a5)" marker-end="url(#a5)"/>
-  <text class="t-msg" x="262" y="224">control only</text>
+  <text class="t-msg" x="262" y="84">lead</text>
+  <path class="arrow" d="M252 230 H348" marker-start="url(#a5)" marker-end="url(#a5)"/>
+  <text class="t-msg" x="262" y="224">follower</text>
   <path class="arrow" d="M762 127 H700 V190 H652" marker-start="url(#a5)" marker-end="url(#a5)"/>
-  <path class="arrow" d="M762 267 H700 V200 H652" marker-start="url(#a5)" marker-end="url(#a5)"/>
-  <text class="t-small" x="764" y="316">both proxies bound to ios:&lt;UDID&gt;</text>
+  <text class="t-msg" x="696" y="160" text-anchor="end">proxy</text>
   <path class="arrow" d="M817 100 V110" />
-  <path class="arrow" d="M817 240 V250" />
+  <path class="arrow dashed" d="M748 246 H652" marker-start="url(#a5)" marker-end="url(#a5)"/>
+  <text class="t-msg" x="664" y="240">video</text>
   <path class="arrow" d="M748 400 H652" marker-end="url(#a5)"/>
   <text class="t-msg" x="664" y="394">HTTP</text>
   <path class="arrow dotted" d="M348 384 H252" marker-end="url(#a5)"/>
   <path class="arrow dotted" d="M135 330 V288" marker-end="url(#a5)"/>
   <text class="t-msg" x="142" y="318">capture</text>
 </svg>
-<figcaption>One relay, many devices and proxies. A device is attached only while at least one proxy is bound to it; the relay never parses channel frames.</figcaption>
+<figcaption>One relay, many devices and proxies. A proxy drives its lead device and shows its followers next to it; a device is attached while a proxy is bound to it, and the relay never parses channel frames. The page reaches the hub's video only through <code>storybook dev</code>'s <code>/storybook-nitroui/hub</code> proxy.</figcaption>
 </figure>
 
 <h3>Protocol</h3>
@@ -872,9 +879,9 @@ const SwitchHost = registerView('StorybookSwitch', () =&gt; new NativeSwitch(), 
 <thead><tr><th>Direction</th><th>Messages</th></tr></thead>
 <tbody>
 <tr><td>Device to relay</td><td><code>hello { device: { key, platform, label, serverURL }, token }</code>, <code>rpc-result { id, result | error }</code>, <code>rendered { result }</code></td></tr>
-<tr><td>Relay to device</td><td><code>welcome { id }</code>, <code>attach</code>, <code>detach</code>, <code>snapshot</code>, <code>rpc { id, method, params }</code></td></tr>
-<tr><td>Proxy to relay</td><td><code>bind { key?, id? }</code>, <code>mirror { enabled }</code></td></tr>
-<tr><td>Relay to proxy</td><td><code>devices { devices, bound }</code>, <code>rendered { deviceId, result }</code>, <code>mirror { url }</code></td></tr>
+<tr><td>Relay to device</td><td><code>welcome { id }</code>, <code>attach</code>, <code>detach</code>, <code>presentation { presented }</code>, <code>snapshot</code>, <code>rpc { id, method, params }</code></td></tr>
+<tr><td>Proxy to relay</td><td><code>bind { key?, id? }</code>, <code>mirror { enabled }</code>, <code>follow { keys }</code>, <code>device-ui { visible }</code>, <code>stream { keys }</code></td></tr>
+<tr><td>Relay to proxy</td><td><code>devices { devices, bound, followers }</code>, <code>rendered { deviceId, result }</code>, <code>mirror { deviceId, storyId, url }</code></td></tr>
 </tbody></table></div>
 <h3>Device side</h3>
 <p><code>DeviceRemote</code> (<code>core/remote/device.ts</code>) opens a <code>nitro-networking</code> <code>WebSocket</code> to <code>ws://&lt;host of the dev server URL&gt;:&lt;Storybook port&gt;/storybook-nitroui/relay?role=device&amp;token=</code>, with port and token taken from the generated <code>config</code>. It pushes a <code>RemoteTransport</code> into the channel's private <code>transports</code> array. <code>send(event)</code> returns immediately unless <code>attached</code>, so with no remote the in-process channel pays one boolean check per event. Incoming channel frames are parsed with telejson and delivered through <code>channel.receive</code>, which fires local listeners without echoing back.</p>
@@ -886,10 +893,22 @@ const SwitchHost = registerView('StorybookSwitch', () =&gt; new NativeSwitch(), 
 </ul>
 <h3>Devices and reconnects</h3>
 <ul>
-  <li>Devices are named by the server URL path: <code>-NitroUIDevServerURL http://localhost:8082/device/&lt;UDID or adb serial&gt;</code>; the Bun server strips the prefix, the device's <code>key</code> becomes <code>&lt;platform&gt;:&lt;label&gt;</code>. An unnamed device's label is <code>&lt;platform&gt;-&lt;id&gt;</code>, with a random id kept in the app's MMKV storage (<code>remote/installId.ts</code>), so it is unique per simulator and stable across reloads. The proxy shows a device picker when two or more are connected and remembers the key in <code>localStorage</code>; <code>rebindProxies()</code> moves a proxy back to its preferred device when that device reconnects.</li>
+  <li>Devices are named by the server URL path: <code>-NitroUIDevServerURL http://localhost:8082/device/&lt;UDID or adb serial&gt;</code>; the Bun server strips the prefix, the device's <code>key</code> becomes <code>&lt;platform&gt;:&lt;label&gt;</code>. An unnamed device's label is <code>&lt;platform&gt;-&lt;id&gt;</code>, with a random id kept in the app's MMKV storage (<code>remote/installId.ts</code>), so it is unique per simulator and stable across reloads. The proxy shows a tile per device, one lead and the others following it (next section), and remembers the lead's key in <code>localStorage</code>; <code>rebindProxies()</code> moves a proxy back to its preferred device when that device reconnects. The relay looks up a display <code>name</code> and a <code>hostId</code> (<code>ios:&lt;udid&gt;</code>, <code>android:&lt;serial&gt;</code>) on the host when a device connects (<code>server/host-devices.ts</code>).</li>
   <li>The device retries with exponential backoff from 1 s to 10 s; the proxy from 500 ms to 5 s. A device reconnect gets a new <code>id</code> but keeps its <code>key</code>.</li>
-  <li><strong>Mirror canvas</strong> (proxy checkbox): on each <code>rendered</code>, if a mirroring proxy is bound and the canvas is visible, the relay captures and crops a screenshot and sends a versioned <code>/api/mirror/&lt;id&gt;.png</code> URL. Not on physical iPhones or iPads (section 9).</li>
+  <li><strong>Mirror screenshots</strong>: the server mirrors every device a viewing proxy does not stream. On each <code>rendered</code> with a visible canvas it captures and crops a screenshot (one capture per device at a time; renders meanwhile fold into one) and sends <code>mirror { deviceId, storyId, url }</code> with <code>/storybook-nitroui/api/mirror/&lt;device key&gt;.png?v=&lt;version&gt;</code>. When a tile turns its video off, it captures at once from the last render. Not on physical iPhones or iPads (section 9).</li>
   <li>Security: the token is random per <code>storybook dev</code> and embedded in the generated <code>config</code> and the proxy page. Upgrades and API routes from browsers must pass Storybook's <code>isValidHost</code> check on <code>Origin</code>, against DNS rebinding.</li>
+</ul>
+
+<h3 id="multi-device">Several devices and live video</h3>
+<p>The proxy page's UI is a small React app in <code>core/preview-web/</code>, bundled to <code>dist/preview-web.js</code> at <code>prepack</code> (in the repository, <code>core/server/preview-web.ts</code> bundles it from source). It shows a tile per connected device.</p>
+<ul>
+  <li><strong>Lead and followers.</strong> A proxy binds one device, its lead, and sends <code>follow</code> with the keys of the other devices it shows. The relay forwards the manager's channel frames to the lead and its followers, but answers the manager only from the lead. When a device starts following, the relay brings it to the lead's story, args and globals: a <code>state</code> RPC on the lead, then <code>render</code> on the follower. <code>rendered</code> results go to every proxy that shows the device. A tile's Lead button rebinds.</li>
+  <li><strong>Presentation mode.</strong> A device some proxy shows is sent <code>presentation { presented: true }</code>, unless a viewing proxy sent <code>device-ui { visible: true }</code>. <code>PhoneLayout</code> and <code>DesktopLayout</code> then hide their sidebar, bar and sheets in place, so <code>StoryCanvas</code> never remounts. A device no proxy shows keeps its own UI.</li>
+  <li><strong>Live video, opt-in per tile.</strong> The page remembers which device keys it streams and sends them as <code>stream</code>. Video comes from <code>expo-device-hub</code> (<code>core/server/stream/hub.ts</code>), spawned on the first request under <code>/storybook-nitroui/hub</code> as a child process with its own state directory, a free port from 47400 and a preloaded <code>hub-watchdog.mjs</code> that stops it when <code>storybook dev</code> is gone. In the page, <code>@expo/hub-client</code> draws one stream per <code>hostId</code>, keyed so story changes and app reloads keep the connection.</li>
+  <li><strong>Screen and Canvas.</strong> Screen shows the whole device; Canvas is a CSS crop of the same video to the render's <code>frame</code> and <code>window</code>. Tiles without video show the mirror screenshot instead.</li>
+  <li><strong>What the proxy lets through.</strong> The hub's token and its write routes can run commands on this computer, so <code>storybook dev</code> forwards only <code>/storybook-nitroui/hub/&lt;relay token&gt;/vendor/serve-sim|serve-emu/*</code>: GET and HEAD of the reads <code>@expo/hub-client</code> makes (config, events, app and device state, streams; not serve-sim's page, logs, captured traffic, crashes or devtools), <code>POST …/serve-sim/grid/api/start</code>, and the websockets <code>serve-sim/helper/…/ws</code> and <code>serve-emu/ws</code> (not <code>exec-ws</code>). It removes <code>execToken</code> (the hub's token) from serve-sim's config and its events stream, and adds the hub's token server-side.</li>
+  <li><strong>Only this computer.</strong> A request counts as local when it comes from one of this computer's addresses and its <code>Host</code> (and <code>Origin</code>) name <code>localhost</code> or one of them, so tunnels and DNS-rebinding pages don't, except a tunnel that rewrites <code>Host</code> to <code>localhost</code> and sends no <code>Origin</code> or rewrites it too. Set the framework option <code>liveVideo: false</code> before sharing the server through any tunnel. A page from elsewhere is told live video is off, and the relay mirrors any device it cannot stream to that page.</li>
+  <li><strong>Settings and logs.</strong> <code>STORYBOOK_NITROUI_HUB_ARGS</code> appends flags to the hub's command line (its defaults are kept). Its output, token hidden, is kept in memory (the last 200 lines, shown if it stops on its own) and written to <code>hub.log</code> only with <code>STORYBOOK_NITROUI_HUB_LOG</code>.</li>
 </ul>
 
 <!-- ============================================================ 9 -->
@@ -900,6 +919,8 @@ const SwitchHost = registerView('StorybookSwitch', () =&gt; new NativeSwitch(), 
   storyId: string
   status: 'rendered' | 'errored' | 'missing' | 'timeout'
   errors: { message: string; stack?: string }[]   // render errors, STORY_THREW_EXCEPTION, uncaught timer/rAF/promise errors
+  warnings?: string[]    // non-fatal, e.g. a play function the device skipped
+  rejected?: string[]    // args and globals of the request not applied, and why; fails MCP and CLI calls (POST /render still answers 200)
   durationMs: number
   frame?: Frame          // canvas rect in window points, from getFrameInWindow()
   window?: { width: number; height: number }
@@ -907,9 +928,10 @@ const SwitchHost = registerView('StorybookSwitch', () =&gt; new NativeSwitch(), 
 }</code></pre>
 <p>Errors of one render share one result (<code>pendingSettle</code>) and are de-duplicated by message. During a render RPC, <code>captureUncaughtErrors()</code> wraps <code>setTimeout</code>, <code>setInterval</code> and <code>requestAnimationFrame</code> and enables Hermes' promise rejection tracker, so a throw after mount fails the story. The wrappers record and rethrow, so NitroUI's <code>GlobalErrorHandler</code> still reports the error, and the originals are restored when the RPC ends. Hermes cannot remove a rejection tracker, so it stays installed but records only during an RPC.</p>
 <h3>RPCs</h3>
-<p><code>render(params)</code> is serialised per device and composes the same channel commands a person would: reset args if asked, <code>selectStory</code> or <code>FORCE_REMOUNT</code>, then <code>updateArgs</code>, then <code>updateGlobals</code>, each step awaiting the next native render through <code>renderStep()</code> (with <code>STORY_UNCHANGED</code> handled and a timeout, 15 s by default). <code>state()</code> returns story, args (telejson round trip, depth 6), globals, canvas status and frame. <code>actions({ since, clear })</code> returns the last 200 <code>storybook/actions/action-event</code> records.</p>
+<p><code>render(params)</code> is serialised per device and composes the same channel commands a person would: reset args if asked, <code>selectStory</code> or <code>FORCE_REMOUNT</code>, then <code>updateArgs</code>, then <code>updateGlobals</code>, each step awaiting the next native render through <code>renderStep()</code> (with <code>STORY_UNCHANGED</code> handled and a timeout, 15 s by default). <code>state()</code> returns story, args (telejson round trip, depth 6), the story's <code>argTypes</code> and the preview's <code>globalTypes</code> (compact: type, options, whether an arg is an action), globals, canvas status, frame and warnings for saved globals the device ignores. <code>render</code> checks args and globals against them first (<code>remote/validate.ts</code>): an unknown name, an action, a value outside the options or of the wrong type is left out and listed in <code>rejected</code> and the rest is applied. Options aren't checked for args with a free control (text, number, range, color, date, object, file), and types are checked only for string, number, boolean, array and object; others, such as unions, pass. The RPC still answers with the result; the MCP and CLI tools treat a non-empty <code>rejected</code> as a failed call, and <code>POST /render</code> answers 200 with it. <code>actions({ since, clear })</code> returns the last 200 <code>storybook/actions/action-event</code> records.</p>
 <h3>MCP endpoint</h3>
 <p><code>createNitroToolset()</code> (<code>core/mcp/toolset.ts</code>) defines a <code>nitroui</code> toolset with <code>defineToolset</code> from <code>storybook/open-service</code>, registered in Storybook's toolset registry. <code>createMcpHandler()</code> (<code>core/mcp/server.ts</code>) serves it plus core's <code>docs</code> toolset (<code>list</code>, <code>show</code>, <code>showStory</code>) over <code>tmcp</code> with the streamable HTTP transport at <code>/storybook-nitroui/mcp</code>. A tool returning <code>data.image</code> becomes an MCP image block. It is a separate endpoint because <code>@storybook/addon-mcp</code> 11.0 serves a fixed tool list at <code>/mcp</code>.</p>
+<p>The same toolset runs from a shell as <code>storybook tools nitroui &lt;tool&gt;</code>: core's CLI loads the project in its own process and attaches to the running Storybook, but runs toolset methods in that process, so <code>server/device-api.ts</code> sends their device calls to <code>/storybook-nitroui/api</code> when the relay is not in-process. Story ids are resolved on the server (<code>resolveStoryId()</code> in <code>server/requests.ts</code>) for the tools, the HTTP API and the launcher's <code>--story</code> alike: an id, <code>Title/Name</code>, a component (its first story), or the end of one id from a component boundary.</p>
 <div class="table-wrap"><table>
 <thead><tr><th>Tool</th><th>Does</th></tr></thead>
 <tbody>
@@ -917,14 +939,14 @@ const SwitchHost = registerView('StorybookSwitch', () =&gt; new NativeSwitch(), 
 <tr><td><code>nitroui-list-stories</code></td><td>Index entries filtered by id, title or glob, and tags. No device needed.</td></tr>
 <tr><td><code>nitroui-select-story</code>, <code>nitroui-set-args</code>, <code>nitroui-set-globals</code></td><td>A <code>render</code> RPC; returns status, errors and timing.</td></tr>
 <tr><td><code>nitroui-get-state</code></td><td>The <code>state</code> RPC.</td></tr>
-<tr><td><code>nitroui-screenshot</code></td><td>Render, capture, crop; saves under <code>.nitro/storybook/screenshots</code> and returns the PNG.</td></tr>
+<tr><td><code>nitroui-screenshot</code></td><td>Render, capture, crop; returns the image to the model resized to points (dp on Android) when the scale is known, or in device pixels when the app window does not fill the screen, and saves the full-resolution PNG in device pixels under <code>.nitro/storybook/screenshots</code>.</td></tr>
 <tr><td><code>nitroui-get-actions</code></td><td>Logged <code>fn()</code> and action calls since a sequence number.</td></tr>
 <tr><td><code>nitroui-run-tests</code></td><td>Section 10's run, with optional screenshot baselines.</td></tr>
 </tbody></table></div>
 <h3>Screenshots</h3>
 <p><code>core/server/screenshot.ts</code> captures the whole screen with <code>xcrun simctl io &lt;udid&gt; screenshot</code> or <code>adb -s &lt;serial&gt; exec-out screencap -p</code>, then <code>cropToFrame(png, frame, window)</code> computes the scale from the PNG width and crops with <code>pngjs</code>. The simulator is found from a UDID label, else from <code>ps</code> output matching the app's <code>-NitroUIDevServerURL</code>, else the only booted one. Android phones on <code>adb</code> work; physical iPhones and iPads are not supported. Anything drawn over the canvas (a sheet, an error toast) is included.</p>
 <h3>HTTP API</h3>
-<p><code>startRemote()</code> also serves <code>/storybook-nitroui/api/*</code> for the CLIs and scripts (no browser <code>Origin</code> needed): <code>info</code> (<code>version</code>, <code>root</code>, <code>pid</code>, <code>storybookPort</code>, <code>devServerPort</code>, <code>devServerHost</code>, <code>listenHost</code> and the connected devices), <code>devices</code>, <code>wait-for-device</code>, <code>render</code>, <code>screenshot</code>, <code>actions</code>, <code>test</code> (NDJSON) and <code>mirror/&lt;id&gt;.png</code>.</p>
+<p><code>startRemote()</code> also serves <code>/storybook-nitroui/api/*</code> for the CLIs and scripts (no browser <code>Origin</code> needed): <code>info</code> (<code>version</code>, <code>root</code>, <code>pid</code>, <code>storybookPort</code>, <code>devServerPort</code>, <code>devServerHost</code>, <code>listenHost</code> and the connected devices), <code>devices</code>, <code>wait-for-device</code>, <code>state</code>, <code>render</code>, <code>screenshot</code>, <code>actions</code>, <code>test</code> (NDJSON) and <code>mirror/&lt;device key&gt;.png</code>. <code>GET /storybook-nitroui/api</code> lists the routes and what each takes. Errors are JSON <code>{ error }</code> with an HTTP status (<code>RequestError</code> in <code>server/requests.ts</code>): an unknown field or a bad body says what to fix, bodies are capped at 1 MB (413), and state changes (<code>/render</code>, <code>/test</code>, clearing actions) take a POST. One GET also changes state: <code>/screenshot?storyId=&lt;id&gt;</code> renders that story before the capture.</p>
 
 <!-- ============================================================ 10 -->
 <h2 id="tests"><span class="num">10</span>The test runner and Storybook's status stores</h2>
@@ -935,7 +957,7 @@ const SwitchHost = registerView('StorybookSwitch', () =&gt; new NativeSwitch(), 
   <li>The status store <code>storybook-nitroui/device-test</code> first gets every story as <code>status-value:pending</code>; each result becomes <code>success</code> or <code>error</code> with the messages as description. The sidebar shows them like any test status.</li>
   <li>Each story is a <code>render</code> RPC with <code>{ resetArgs: true, remount: true }</code>. It passes when status is <code>rendered</code> with no errors. With screenshots on, the cropped canvas is compared to <code>.storybook/screenshots/&lt;platform&gt;/&lt;id&gt;.png</code> with <code>pixelmatch</code> (threshold 0.1, at most 0.1% of pixels); a mismatch writes <code>__failures__/&lt;id&gt;.png</code> and <code>&lt;id&gt;.diff.png</code>.</li>
 </ul>
-<p>Three entry points share it: the CLI <code>nitro-storybook test</code> (<code>core/test-runner/cli.ts</code>; default <code>--url</code> is this project's running Storybook, else <code>http://localhost:6006</code>) waits for <code>/api/info</code> and <code>/api/wait-for-device</code>, POSTs <code>/api/test</code> and streams NDJSON results, writes JUnit and exits 1 on failure (2 on setup errors); <code>--start</code> spawns <code>storybook dev</code> and <code>--launch ios|android</code> launches the app with a <code>/device/&lt;id&gt;</code> URL (and both <code>adb reverse</code>s). The MCP tool calls it directly. The web widget's Run button (<code>core/manager/manager.tsx</code>, <code>internal_fullTestProviderStore.runAll()</code>) reaches <code>registerTestProvider()</code>'s <code>onRunAll</code>. Play functions are not run: NitroUI has no way to query views or simulate input.</p>
+<p>Three entry points share it: the CLI <code>nitro-storybook test</code> (<code>core/test-runner/cli.ts</code>; default <code>--url</code> is this project's running Storybook, else <code>http://127.0.0.1:6006</code>) waits for <code>/api/info</code> and <code>/api/wait-for-device</code>, POSTs <code>/api/test</code> and streams NDJSON results, writes JUnit and exits 1 on failure (2 on setup errors); <code>--start</code> spawns <code>storybook dev</code> and <code>--launch ios|android</code> launches the app with a <code>/device/&lt;id&gt;</code> URL (and both <code>adb reverse</code>s). The MCP tool calls it directly. The web widget's Run button (<code>core/manager/manager.tsx</code>, <code>internal_fullTestProviderStore.runAll()</code>) reaches <code>registerTestProvider()</code>'s <code>onRunAll</code>. Play functions are not run: NitroUI has no way to query views or simulate input.</p>
 
 <!-- ============================================================ 11 -->
 <h2 id="production"><span class="num">11</span>Production: <code>storybook build</code>, static serve and release builds</h2>
@@ -998,7 +1020,7 @@ const SwitchHost = registerView('StorybookSwitch', () =&gt; new NativeSwitch(), 
 <tr><td><code>@storybook/addon-mcp</code> serves a fixed tool list</td><td>Separate MCP endpoint</td><td><code>mcp/server.ts</code></td></tr>
 <tr><td><code>List</code> warns in dev when a row bind exceeds 8.3 ms, once per row type, and its first bind is always cold</td><td>The warning after the story tree's first row bind is logged with <code>console.info</code> instead of raising the dev "1 Warning" toast; story lists and later binds still warn</td><td><code>ui/sidebar/coldListBind.ts</code></td></tr>
 <tr><td>Web addon preview annotations touch <code>window</code></td><td>Filtered out of the device bundle</td><td><code>builder/codegen.ts</code> <code>previewAnnotationPaths()</code></td></tr>
-<tr><td>TypeScript 7 has no compiler API</td><td>Install TypeScript 6 as <code>typescript</code> for docgen</td><td>README setup</td></tr>
+<tr><td>TypeScript 7 has no compiler API</td><td>Docgen uses the TypeScript 6 (<code>@typescript/typescript6</code>) that <code>storybook-nitroui</code> depends on; the app keeps its own TypeScript</td><td><code>preset.ts</code> (<code>docgenSpecifier</code>)</td></tr>
 </tbody></table></div>
 
 <!-- ============================================================ 14 -->
@@ -1007,13 +1029,14 @@ const SwitchHost = registerView('StorybookSwitch', () =&gt; new NativeSwitch(), 
   <li><strong>No play functions or interaction tests.</strong> NitroUI has no way to query views or simulate input, and no accessibility props or test IDs (nitro-ui#838). <code>features.interactions</code> is off, and tests are render smoke tests.</li>
   <li><strong>No docs pages on device.</strong> <code>NitroView.prepareForDocs()</code> shows an error; docs stay available through the web UI and the MCP <code>docs</code> tools.</li>
   <li><strong>NitroUI's own views ignore the per-story environment.</strong> <code>Text</code> and <code>View</code> colours are fixed, <code>Text</code> sizes are fixed and layout is always left to right, so they do not follow a per-subtree colour scheme, Dynamic Type or RTL (#895, #893, #945, #879). Stories adapt with <code>usePreviewEnvironment()</code>. Locale has no per-view mechanism on either platform.</li>
-  <li><strong>Screenshots need host tooling.</strong> MCP screenshots, screenshot tests and the mirror canvas work on simulators, emulators and Android devices on <code>adb</code>, not on physical iPhones or iPads. Anything drawn over the canvas is included.</li>
+  <li><strong>Screenshots need host tooling.</strong> MCP screenshots, screenshot tests and mirror screenshots work on simulators, emulators and Android phones on <code>adb</code>. Physical iPhones and iPads get no screenshots and no video. Anything drawn over the canvas is included.</li>
+  <li><strong>Live video has requirements.</strong> An Apple Silicon Mac, <code>expo-device-hub</code>, and <code>ffmpeg</code> with libx264 for Android. Android phones on <code>adb</code> get live video as well as screenshots (tested on a Pixel 7). Only a browser on this computer gets video; other pages get mirror screenshots.</li>
   <li><strong>No deep links</strong> to a story: NitroUI has no incoming URL API.</li>
   <li><strong>Native code in Release binaries.</strong> NitroUI links only direct <code>dependencies</code>, so the controls and containers packages (and <code>nitro-mmkv</code>) are compiled into Release apps. The JS stays out; the native code and its binary size do not.</li>
   <li><strong>The web Run button never compares screenshots.</strong> <code>server/remote.ts</code> registers the test provider with <code>screenshots: undefined</code>; baselines are compared only from the CLI or MCP.</li>
   <li><strong>argTypes HMR is partial.</strong> <code>ManagerStore.replaceGenerated({ docgenArgTypes })</code> affects only stories prepared afterwards; the open story keeps its merged argTypes until it is prepared again.</li>
   <li><strong>No static web preview.</strong> <code>storybook build</code> writes only device bundles. The proxy <code>iframe.html</code> exists only as a dev route, so a static web Storybook has no working preview.</li>
-  <li><strong>No DOM tools.</strong> Measure, outline and highlight have no equivalent.</li>
+  <li><strong>No DOM tools.</strong> Measure, outline and highlight have no equivalent. Their globals (<code>measureEnabled</code>, <code>outline</code>) are accepted but do nothing on the device.</li>
 </ul>
 
 <!-- ============================================================ 15 -->
