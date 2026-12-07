@@ -213,8 +213,9 @@ in its own process and attaches to the running Storybook, but runs toolset metho
 `GET /storybook-nitroui/api` lists the routes; request errors are `RequestError`s (`server/requests.ts`) with
 their HTTP status, bodies are capped at 1 MB (413), and state changes (`/render`, `/device-ui`, `/test`, clearing actions)
 take a POST. `set-device-ui` (`POST /device-ui`) sets a per-device-key override in the relay that wins over
-the previews' **Device UI** when it computes `presentation`, then renders once so the result has the new
-layout. Screenshots use `simctl`/`adb`
+the previews' **Device UI** when it computes `presentation` (`true` also sends `showUi`, so the default
+layouts leave a saved fullscreen), then, when the device shows a story, renders once so the result has the
+new layout; with no story it returns no render result. Screenshots use `simctl`/`adb`
 cropped to the reported frame; the MCP screenshot's image is area-averaged down to points (dp), and the
 file it saves keeps the device pixels. `/storybook-nitroui/api/info` returns `version`, `root`, `pid`,
 `storybookPort`, `devServerPort`, `devServerHost`, `listenHost` and the connected devices.

@@ -8,7 +8,7 @@ import { BottomBarToggleIcon, CloseIcon, ExpandIcon, MenuIcon } from '../icons/s
 import { Inspector } from '../Inspector'
 import { useRenderCount } from '../perf'
 import { setCanvasInsets } from '../preview/canvasInsets'
-import { useRemotePresentation } from '../preview/remotePresentation'
+import { useRemotePresentation, useRemoteShowUi } from '../preview/remotePresentation'
 import { IconButton, useTap } from '../primitives'
 import { readUiValue, writeUiValue } from '../session'
 import { Sidebar } from '../sidebar/Sidebar'
@@ -40,8 +40,11 @@ export function PhoneLayout() {
   const [sheet, setSheetState] = useState<OpenSheet>(() => readUiValue<OpenSheet>('phoneSheet', 'none'))
   const [navigationDetent, setNavigationDetent] = useState<SheetDetent>(() => readUiValue<SheetDetent>('navigationDetent', 'medium'))
   const [addonsDetent, setAddonsDetent] = useState<SheetDetent>(() => readUiValue<SheetDetent>('addonsDetent', 'medium'))
-  const [fullscreen, setFullscreenState] = useState<boolean>(() => readUiValue('fullscreen', false))
+  const [savedFullscreen, setFullscreenState] = useState<boolean>(() => readUiValue('fullscreen', false))
   const presented = useRemotePresentation()
+  // An agent asked for the device UI: leave fullscreen without forgetting it.
+  const showUi = useRemoteShowUi()
+  const fullscreen = savedFullscreen && !showUi
 
   const setSheet = useCallback((next: OpenSheet) => {
     setSheetState(next)

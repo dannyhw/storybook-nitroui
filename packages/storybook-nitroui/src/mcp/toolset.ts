@@ -152,7 +152,7 @@ export function createNitroToolset(env: ToolsetEnvironment) {
       },
       setDeviceUi: {
         title: 'Show or hide the app\'s Storybook UI',
-        description: 'Whether the app shows its own Storybook UI (sidebar, bar and sheets) or the story alone, so a `screen` screenshot shows what you need. `visible: false` shows the story alone, `true` the device UI, and `null` leaves it to the web previews again (the story alone while a web preview with Device UI off shows the device, else the device UI). The choice outlasts reloads of the app and wins over the web previews until set to null. Waits for the story to lay out again.',
+        description: 'Whether the app shows its own Storybook UI (sidebar, bar and sheets) or the story alone, so a `screen` screenshot shows what you need. `visible: false` shows the story alone, `true` the device UI (leaving a saved fullscreen while it is set), and `null` leaves it to the web previews again (the story alone while at least one web preview shows the device and every one showing it has Device UI off, else the device UI). With a custom manager, only what its own layout hides goes away. The choice outlasts reloads of the app and wins over the web previews until set to null. When the device shows a story, waits for it to lay out again and returns the render result.',
         input: v.strictObject({ visible: v.nullable(v.boolean()), device }),
         requiresDevServer: true,
         handler: async ({ visible, device: selector }, ctx) => {

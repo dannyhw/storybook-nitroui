@@ -45,7 +45,7 @@ type DeviceConnection = {
   named: Promise<void>
   pending: Map<number, { resolve: (value: unknown) => void; reject: (error: Error) => void; timer: NodeJS.Timeout }>
   /** The last `presentation` sent, so changes are sent once. */
-  presented?: boolean
+  presented?: string
 }
 
 type ProxyConnection = {
@@ -160,7 +160,9 @@ export class Relay {
       // Callers print the device, so give the name lookup a moment (devicectl can take seconds).
       const named = this.devices.get(found.id)?.named
       if (named !== undefined) await Promise.race([named, new Promise((resolve) => setTimeout(resolve, 3000))])
-      return this.listDevices().find((device) => device.id === found.id) ?? found
+      // It may have disconnected meanwhile (a reload): wait for whichever connection matches next.
+      const current = this.listDevices().find((device) => device.id === found.id)
+      if (current !== undefined) return current
     }
   }
 
@@ -495,10 +497,12 @@ export class Relay {
    */
   private updatePresentation() {
     for (const device of this.devices.values()) {
-      const presented = this.presentation(device.info.id).presented
-      if (device.presented === presented) continue
-      device.presented = presented
-      this.sendDevice(device, { nitroui: 'presentation', presented })
+      const { presented, override } = this.presentation(device.info.id)
+      const message: RelayToDevice = { nitroui: 'presentation', presented, ...(override === true ? { showUi: true as const } : {}) }
+      const sent = JSON.stringify(message)
+      if (device.presented === sent) continue
+      device.presented = sent
+      this.sendDevice(device, message)
     }
   }
 

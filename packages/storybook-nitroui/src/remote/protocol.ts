@@ -135,7 +135,12 @@ export type RelayToDevice =
    * Whether a web preview shows this device and wants the story alone on screen (no on-device
    * sidebar, bar or sheets). Sent on every change; false when no preview shows the device.
    */
-  | { nitroui: 'presentation'; presented: boolean }
+  | {
+    nitroui: 'presentation'
+    presented: boolean
+    /** An agent asked for the device's own UI (`set-device-ui` true): leave a saved fullscreen, without changing it. */
+    showUi?: true
+  }
   /** A proxy bound to this device: replay the state a freshly loaded web manager needs. */
   | { nitroui: 'snapshot' }
   | { nitroui: 'rpc'; id: number; method: RpcMethod; params: unknown }

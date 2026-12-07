@@ -34,7 +34,7 @@ import type { StorybookRuntime } from '../device/runtime'
 import { PLAY_FUNCTION_SKIPPED } from '../device/PreviewNitro'
 import { symbolicateStack } from '../device/symbolicate'
 import { canvasInsets } from '../device/ui/preview/canvasInsets'
-import { remotePresentation } from '../device/ui/preview/remotePresentation'
+import { remotePresentation, remoteShowUi } from '../device/ui/preview/remotePresentation'
 import { installId } from './installId'
 import { checkArgs, checkGlobals, describeArgTypes, describeGlobals, ignoredGlobals } from './validate'
 import {
@@ -456,6 +456,7 @@ export class DeviceRemote {
         break
       case 'presentation':
         remotePresentation.set(message.presented)
+        remoteShowUi.set(message.showUi === true)
         break
       case 'rpc':
         this.rpc(message.method, message.params).then(

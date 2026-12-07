@@ -6,7 +6,7 @@ import { BottomBarIcon, BottomBarToggleIcon, CloseIcon, ExpandIcon, MenuIcon, Si
 import { Inspector } from '../Inspector'
 import { useRenderCount } from '../perf'
 import { setCanvasInsets } from '../preview/canvasInsets'
-import { useRemotePresentation } from '../preview/remotePresentation'
+import { useRemotePresentation, useRemoteShowUi } from '../preview/remotePresentation'
 import { IconButton } from '../primitives'
 import { readUiValue, writeUiValue } from '../session'
 import { Sidebar } from '../sidebar/Sidebar'
@@ -58,7 +58,9 @@ export function DesktopLayout() {
   const [savedFullscreen, setFullscreen] = useSavedState('desktopFullscreen', () => false)
   // A web Storybook driving the device shows the story alone, as fullscreen does, without the exit button.
   const presented = useRemotePresentation()
-  const fullscreen = savedFullscreen || presented
+  // An agent asked for the device UI: leave fullscreen without forgetting it.
+  const showUi = useRemoteShowUi()
+  const fullscreen = (savedFullscreen && !showUi) || presented
 
   const showSidebar = sidebarOpen && !fullscreen
   const showPanel = panelOpen && !fullscreen
@@ -131,7 +133,7 @@ export function DesktopLayout() {
           />
         </View>
       ) : null}
-      {savedFullscreen && !presented ? <ExitFullscreenButton onPress={() => setFullscreen(false)} /> : null}
+      {savedFullscreen && !presented && !showUi ? <ExitFullscreenButton onPress={() => setFullscreen(false)} /> : null}
     </View>
   )
 }
