@@ -178,7 +178,11 @@ export class Relay {
       }
       // Callers print the device, so give the name lookup a moment (devicectl can take seconds).
       const named = this.devices.get(found.id)?.named
-      if (named !== undefined) await Promise.race([named, new Promise((resolve) => setTimeout(resolve, Math.max(0, Math.min(3000, deadline - Date.now()))))])
+      if (named !== undefined) {
+        let timer: ReturnType<typeof setTimeout> | undefined
+        await Promise.race([named, new Promise((resolve) => (timer = setTimeout(resolve, Math.max(0, Math.min(3000, deadline - Date.now())))))])
+        clearTimeout(timer)
+      }
       // It may have disconnected meanwhile (a reload): wait for whichever connection matches next.
       const current = this.listDevices().find((device) => device.id === found.id)
       if (current !== undefined) return current
@@ -384,6 +388,12 @@ export class Relay {
         this.updatePresentation()
       } else if (message.nitroui === 'device-ui') {
         proxy.deviceUi = message.visible
+        // A person's toggle wins over an agent's earlier set-device-ui for the devices this preview shows.
+        if (message.changed === true) {
+          for (const device of this.devices.values()) {
+            if (proxy.bound === device.info.id || this.followers(proxy).includes(device.info.id)) this.deviceUiOverrides.delete(device.info.key)
+          }
+        }
         this.updatePresentation()
       } else if (message.nitroui === 'stream') {
         const before = [...this.devices.values()].map((device) => this.streams(proxy, device.info))

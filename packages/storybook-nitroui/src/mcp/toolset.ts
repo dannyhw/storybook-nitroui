@@ -13,7 +13,7 @@ import type { Options, StoryIndex } from 'storybook/internal/types'
 import { selectStories } from '../server/device-tools.ts'
 import { toPoints } from '../server/screenshot.ts'
 import { deviceApi } from '../server/device-api.ts'
-import { deviceTitle, type DeviceUiState, type RenderResult } from '../remote/protocol.ts'
+import { deviceTitle, MAX_RENDER_TIMEOUT_MS, MAX_WAIT_FOR_DEVICE_MS, type DeviceUiState, type RenderResult } from '../remote/protocol.ts'
 
 export type ToolsetEnvironment = {
   getIndex: () => Promise<StoryIndex>
@@ -27,7 +27,7 @@ export type ToolsetEnvironment = {
 const device = v.optional(v.pipe(v.string(), v.description('Device id, key (ios:<udid>), label, name or platform. Defaults to the lead device of the open web preview, else the most recently connected device.')))
 const record = v.record(v.string(), v.unknown())
 const remount = v.optional(v.pipe(v.boolean(), v.description('Mount the story again even when it is already shown, as the web toolbar\'s Remount does (state and effects start over).')))
-const timeoutMs = v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.description('How long to wait for the native render, in ms. Default 15000.')))
+const timeoutMs = v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(MAX_RENDER_TIMEOUT_MS), v.description(`How long to wait for the native render, in ms. Default 15000, at most ${MAX_RENDER_TIMEOUT_MS}.`)))
 const story = v.pipe(v.string(), v.description('A story id from nitroui-list-stories, such as `components-button--primary`. Also accepts `Title/Name`, a component title or id (its first story), or the end of one id from a component boundary (`eventcard--sold-out`). An unknown id is an error that lists the closest ids.'))
 
 function describeRender(result: RenderResult, label: string) {
@@ -84,10 +84,10 @@ export function createNitroToolset(env: ToolsetEnvironment) {
       },
       waitForDevice: {
         title: 'Wait for a NitroUI device',
-        description: 'Waits until a device matching `device` (or, without it, any device) connects to this Storybook, as after launching or reloading the app, and returns it. Fails after `timeoutMs` (default 120000).',
+        description: 'Waits until a device matching `device` (or, without it, any device) connects to this Storybook, as after launching or reloading the app, and returns it. Fails after `timeoutMs` (default 120000, at most ' + MAX_WAIT_FOR_DEVICE_MS + ').',
         input: v.strictObject({
           device,
-          timeoutMs: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(600_000))),
+          timeoutMs: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(MAX_WAIT_FOR_DEVICE_MS))),
         }),
         requiresDevServer: true,
         handler: async ({ device: selector, timeoutMs: timeout }, ctx) => {
@@ -152,13 +152,14 @@ export function createNitroToolset(env: ToolsetEnvironment) {
       },
       setDeviceUi: {
         title: 'Show or hide the app\'s Storybook UI',
-        description: 'Whether the app shows its own Storybook UI (sidebar, bar and sheets) or the story alone, so a `screen` screenshot shows what you need. `visible: false` shows the story alone, `true` the device UI (leaving a saved fullscreen while it is set), and `null` leaves it to the web previews again (the story alone while at least one web preview shows the device and every one showing it has Device UI off, else the device UI). With a custom manager, only what its own layout hides goes away. The choice outlasts reloads of the app and wins over the web previews until set to null. When the device shows a story, waits for it to lay out again and returns the render result.',
+        description: 'Whether the app shows its own Storybook UI (sidebar, bar and sheets) or the story alone, so a `screen` screenshot shows what you need. `visible: false` shows the story alone, `true` the device UI (leaving a saved fullscreen while it is set), and `null` leaves it to the web previews again (the story alone while at least one web preview shows the device and every one showing it has Device UI off, else the device UI). With a custom manager, only what its own layout hides goes away. The choice outlasts reloads of the app and wins over the web previews until set to null, or until a person toggles Device UI in a preview showing the device. When the device shows a story, waits for it to lay out again and returns the render result.',
         input: v.strictObject({ visible: v.nullable(v.boolean()), device }),
         requiresDevServer: true,
         handler: async ({ visible, device: selector }, ctx) => {
           const { device: d, deviceUi, result } = await api(ctx).deviceUi(selector, visible)
           return {
-            ok: result === undefined || rendered(result),
+            // The choice is applied either way; a story that errors or is missing errors in any layout.
+            ok: result?.status !== 'timeout',
             data: { device: d.key, deviceUi, result },
             markdown: [describeDeviceUi(deviceUi), ...(result === undefined ? [] : [describeRender(result, deviceTitle(d))])].join('\n'),
           }

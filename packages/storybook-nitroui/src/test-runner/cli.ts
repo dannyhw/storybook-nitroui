@@ -11,7 +11,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { ENV } from '../frameworkOptions.ts'
-import { API_PATH, deviceTitle, type DeviceInfo } from '../remote/protocol.ts'
+import { API_PATH, deviceTitle, MAX_WAIT_FOR_DEVICE_MS, type DeviceInfo } from '../remote/protocol.ts'
 import { storybookUrl } from '../launch/net.ts'
 import { runningServers } from '../launch/state.ts'
 import type { StoryTestResult, TestRunSummary } from './run.ts'
@@ -82,7 +82,7 @@ export async function main(argv: string[]) {
       console.log(`Launched ${values['bundle-id']} on ${device}`)
     }
 
-    const waited = await fetch(`${api('/wait-for-device')}?${new URLSearchParams({ ...(device === undefined ? {} : { device }), timeout: String(wait) })}`)
+    const waited = await fetch(`${api('/wait-for-device')}?${new URLSearchParams({ ...(device === undefined ? {} : { device }), timeout: String(Math.min(wait, MAX_WAIT_FOR_DEVICE_MS)) })}`)
     const { device: connected, error } = await waited.json() as { device?: DeviceInfo; error?: string }
     if (connected === undefined) throw new Error(error ?? 'No device connected')
     console.log(`Testing on ${deviceTitle(connected)} (${connected.key})`)

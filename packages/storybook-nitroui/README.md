@@ -202,7 +202,7 @@ it into a live video you can click, scroll and type into. The preview remembers 
 - **Device UI.** While a web preview shows a device, the app hides its own Storybook UI (bottom bar, sheets,
   desktop sidebar) and shows the story alone. Check **Device UI** to bring it back. The app restores it when the
   last browser closes. An agent can choose either with `set-device-ui`, which wins over the web previews until
-  it is set back to `null`.
+  it is set back to `null` or someone toggles **Device UI** in a preview showing the device.
 
   ![Device UI on: each tile shows the app's own Storybook UI around the story](https://raw.githubusercontent.com/dannyhw/storybook-nitroui/main/docs/screenshots/device-ui.png)
 - **Always connected.** Nothing streams until you turn on a device's video. The first time, it takes about

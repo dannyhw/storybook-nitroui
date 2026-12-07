@@ -15,6 +15,13 @@ export const RELAY_PATH = '/storybook-nitroui/relay'
 export const MCP_PATH = '/storybook-nitroui/mcp'
 /** HTTP API used by the `nitro-storybook test` CLI. */
 export const API_PATH = '/storybook-nitroui/api'
+/**
+ * The longest render timeout a caller may ask for. `storybook tools` waits on HTTP, and Node's fetch
+ * gives up on a response whose headers take more than 300 s, so a render and its queue stay well inside that.
+ */
+export const MAX_RENDER_TIMEOUT_MS = 120_000
+/** The longest `wait-for-device` timeout, inside the same 300 s fetch limit. */
+export const MAX_WAIT_FOR_DEVICE_MS = 280_000
 
 export const CHANNEL_KEY = 'storybook-channel'
 /** Custom channel event the device emits once a story has committed and laid out natively. */
@@ -162,8 +169,12 @@ export type ProxyToRelay =
    * manager.
    */
   | { nitroui: 'follow'; keys: string[] }
-  /** Show the devices' own Storybook UI (sidebar, bar, sheets) instead of the story alone. */
-  | { nitroui: 'device-ui'; visible: boolean }
+  /**
+   * Show the devices' own Storybook UI (sidebar, bar, sheets) instead of the story alone. `changed`
+   * marks a person's toggle (not the value re-sent on connect): it clears an agent's `set-device-ui`
+   * choice for the devices the preview shows.
+   */
+  | { nitroui: 'device-ui'; visible: boolean; changed?: true }
   /** Devices (by key) the proxy shows as live video, so the server sends no screenshot mirror for them. */
   | { nitroui: 'stream'; keys: string[] }
 

@@ -11,9 +11,9 @@ import { logger } from 'storybook/internal/node-logger'
 import type { Options, StoryIndex } from 'storybook/internal/types'
 import { createMcpHandler } from '../mcp/server.ts'
 import { registerNitroToolset } from '../mcp/toolset.ts'
-import { API_PATH, MCP_PATH, type DeviceInfo, type RenderResult } from '../remote/protocol.ts'
+import { API_PATH, MAX_WAIT_FOR_DEVICE_MS, MCP_PATH, type DeviceInfo, type RenderResult } from '../remote/protocol.ts'
 import { isRunning, registerTestProvider, runDeviceTests, type TestRunOptions } from '../test-runner/run.ts'
-import { deviceActions, deviceState, renderOnDevice, screenshot, setDeviceUi } from './device-tools.ts'
+import { checkTimeout, deviceActions, deviceState, renderOnDevice, screenshot, setDeviceUi, waitForDevice } from './device-tools.ts'
 import { PREVIEW_SCRIPT_PATH, proxyIframeHtml } from './proxy-iframe.ts'
 import { previewWebScript } from './preview-web.ts'
 import { attachHubUpgrades, HUB_PATH, liveVideoSupport, proxyHubRequest } from './stream/hub.ts'
@@ -199,13 +199,13 @@ export async function startRemote({ router, server, options, getIndex, devServer
   const routes = {
     'GET /info': 'Version, project root, ports and connected devices',
     'GET /devices': 'Connected devices, most recent first',
-    'GET /state?device=': 'The story shown on the device, its args and argTypes, the globals and globalTypes, the last render, and warnings for saved globals the device ignores',
+    'GET /state?device=': 'The story shown on the device, its args and argTypes, the globals and globalTypes, the last render, whether the relay asks for the device UI (deviceUi), and warnings for saved globals the device ignores',
     'POST /render': `Select a story and/or change it, then wait for the native render. JSON body: { ${renderFields.join(', ')} }, all optional`,
     'GET /screenshot?storyId=&scope=canvas|screen&device=': 'PNG of the story canvas (or the whole screen) after it rendered',
     'POST /screenshot': `Renders like POST /render, then captures it. JSON body: { ${screenshotFields.join(', ')} }; answers { device, result, scale, png } with the PNG in base64`,
     'GET /actions?since=&device=': 'Logged actions (onPress and other handlers) after seq `since`',
     'POST /actions': `The same, and \`clear: true\` empties the log after reading it. JSON body: { ${actionsFields.join(', ')} }`,
-    'GET /wait-for-device?device=&timeout=': 'Waits until a device connects (timeout in ms, default 120000)',
+    'GET /wait-for-device?device=&timeout=': `Waits until a device connects (timeout in ms, default 120000, at most ${MAX_WAIT_FOR_DEVICE_MS})`,
     'POST /device-ui': `Shows the app's own Storybook UI (visible: true), the story alone (false), or leaves it to the web previews again (null), then waits for the re-layout. JSON body: { ${deviceUiFields.join(', ')} }`,
     'POST /test': `Renders stories as tests and streams NDJSON results. JSON body: { ${testFields.join(', ')} }`,
   }
@@ -215,8 +215,10 @@ export async function startRemote({ router, server, options, getIndex, devServer
   router.get(`${API_PATH}/devices`, guard((_request, response) => json(response, 200, { devices: relay.listDevices() })))
   router.get(`${API_PATH}/wait-for-device`, guard(route(async (request, response) => {
     const params = query(request)
-    const device = await relay.waitForDevice(params.get('device') ?? undefined, Number(params.get('timeout') ?? 120_000))
-    json(response, 200, { device })
+    const timeout = params.get('timeout')
+    const timeoutMs = timeout === null || timeout === '' ? undefined : Number(timeout)
+    checkTimeout(timeoutMs, MAX_WAIT_FOR_DEVICE_MS, 'timeout')
+    json(response, 200, await waitForDevice(params.get('device') ?? undefined, timeoutMs))
   })))
   router.get(`${API_PATH}/state`, guard(route(async (request, response) => {
     json(response, 200, await deviceState(query(request).get('device') ?? undefined))

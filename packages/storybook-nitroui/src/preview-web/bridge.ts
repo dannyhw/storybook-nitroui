@@ -155,7 +155,7 @@ export function createBridge() {
     setDeviceUi(visible: boolean) {
       deviceUi = visible
       storage.set('deviceUi', visible ? '1' : '0')
-      control({ nitroui: 'device-ui', visible })
+      control({ nitroui: 'device-ui', visible, changed: true })
       for (const listener of listeners) listener()
     },
     /** Device keys shown as live video; the others show a screenshot after each render. */

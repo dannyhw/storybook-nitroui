@@ -97,7 +97,8 @@ export function PhoneLayout() {
         <BottomBar
           onMenu={() => setSheet(sheet === 'navigation' ? 'none' : 'navigation')}
           onAddons={() => setSheet(sheet === 'addons' ? 'none' : 'addons')}
-          onFullscreen={() => setFullscreen(true)}
+          // While an agent asks for the device UI, fullscreen would not show, so the button is hidden.
+          onFullscreen={showUi ? undefined : () => setFullscreen(true)}
         />
       )}
       <BottomSheet
@@ -140,7 +141,7 @@ export function PhoneLayout() {
  * Web's `MobileNavigation` bar: the menu icon and the story's full name (both open the navigation
  * sheet), then fullscreen and the addon panel toggle. It re-renders only when the story changes.
  */
-function BottomBar({ onMenu, onAddons, onFullscreen }: { onMenu: () => void; onAddons: () => void; onFullscreen: () => void }) {
+function BottomBar({ onMenu, onAddons, onFullscreen }: { onMenu: () => void; onAddons: () => void; onFullscreen?: () => void }) {
   useRenderCount('BottomBar')
   const theme = useTheme()
   const insets = useSafeAreaInsets()
@@ -165,7 +166,7 @@ function BottomBar({ onMenu, onAddons, onFullscreen }: { onMenu: () => void; onA
           <Text fontSize={13} fontWeight="bold" color={theme.barTextColor} numberOfLines={1} layout={{ flexShrink: 1 }}>{name}</Text>
         </Accessible>
         <View layout={{ flexDirection: 'row', alignItems: 'center' }}>
-          <IconButton icon={ExpandIcon} label="Enter full screen" onPress={onFullscreen} />
+          {onFullscreen === undefined ? null : <IconButton icon={ExpandIcon} label="Enter full screen" onPress={onFullscreen} />}
           <IconButton icon={BottomBarToggleIcon} label="Open addon panel" onPress={onAddons} />
         </View>
       </View>

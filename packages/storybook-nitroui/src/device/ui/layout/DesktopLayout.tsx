@@ -105,7 +105,8 @@ export function DesktopLayout() {
           panelOpen={showPanel}
           onSidebar={() => setSidebarOpen(!sidebarOpen)}
           onPanel={() => setPanelOpen(!panelOpen)}
-          onFullscreen={() => setFullscreen(true)}
+          // While an agent asks for the device UI, fullscreen would not show, so the button is hidden.
+          onFullscreen={showUi ? undefined : () => setFullscreen(true)}
         />
       )}
       {showPanel ? (
@@ -148,7 +149,7 @@ function Toolbar({ left, sidebarOpen, panelOpen, onSidebar, onPanel, onFullscree
   panelOpen: boolean
   onSidebar: () => void
   onPanel: () => void
-  onFullscreen: () => void
+  onFullscreen?: () => void
 }) {
   const theme = useTheme()
   const insets = useSafeAreaInsets()
@@ -158,7 +159,7 @@ function Toolbar({ left, sidebarOpen, panelOpen, onSidebar, onPanel, onFullscree
       <View layout={{ flexDirection: 'row', alignItems: 'center', height: TOOLBAR_HEIGHT, paddingHorizontal: 6, gap: 4 }}>
         {sidebarOpen ? null : <IconButton icon={MenuIcon} label="Show sidebar" onPress={onSidebar} />}
         <Text fontSize={13} fontWeight="bold" color={theme.barTextColor} numberOfLines={1} layout={{ flex: 1, paddingHorizontal: 8 }}>{name}</Text>
-        <IconButton icon={ExpandIcon} label="Enter full screen" onPress={onFullscreen} />
+        {onFullscreen === undefined ? null : <IconButton icon={ExpandIcon} label="Enter full screen" onPress={onFullscreen} />}
         <IconButton icon={BottomBarToggleIcon} label={panelOpen ? 'Hide addon panel' : 'Show addon panel'} active={panelOpen} onPress={onPanel} />
       </View>
       <View layout={{ height: 1 }} style={{ background: theme.appBorderColor }} />

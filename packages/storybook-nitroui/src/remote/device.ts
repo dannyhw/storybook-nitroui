@@ -405,6 +405,7 @@ export class DeviceRemote {
       closed = true
       this.transport.attached = false
       remotePresentation.set(false)
+      remoteShowUi.set(false)
       if (this.socket === socket) this.socket = undefined
       this.retry()
     }
