@@ -6,7 +6,7 @@
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { build } from 'rolldown'
-import { inlinePlatform, nativeAssets, reactCompiler, type BundlePlatform } from 'nitro-ui-bundler/internal'
+import { appPlugins, inlinePlatform, nativeAssets, reactCompiler, type BundlePlatform } from 'nitro-ui-bundler/internal'
 import { optimizeNitroReexports, serverArguments, storybookVirtualModules } from './plugins.ts'
 
 const options = serverArguments()
@@ -21,6 +21,8 @@ for (const platform of platforms) {
     input: options.entry,
     plugins: [
       storybookVirtualModules(options.generated),
+      // app.json `bundler.plugins`, which NitroUI's builds run before its own plugins.
+      appPlugins(options.appPlugins, platform, 'production'),
       inlinePlatform(platform),
       // Images are embedded for the dev server path, so the bundle can load them from /assets.
       nativeAssets(options.appEntry, { devServer: { images: new Map() } }),
@@ -28,7 +30,8 @@ for (const platform of platforms) {
       ...(options.reactCompiler ? [reactCompiler()] : []),
     ],
     platform: 'neutral',
-    resolve: { mainFields: ['module', 'main'] },
+    // `nitro-ui` picks a package's NitroUI entry, as NitroUI's bundler does.
+    resolve: { conditionNames: ['nitro-ui'], mainFields: ['module', 'main'] },
     // No HMR in a static bundle; the generated modules check `import.meta.hot`.
     transform: { define: { __DEV__: 'false', 'process.env.NODE_ENV': '"production"', 'import.meta.hot': 'undefined' } },
     onLog(level, log, handler) {

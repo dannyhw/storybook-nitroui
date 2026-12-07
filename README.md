@@ -15,7 +15,7 @@ native widgets and web Storybook's look.
 
 https://github.com/user-attachments/assets/a38c3b15-1134-4602-b7f0-1540d1346a57
 
-> **Status: experimental.** Pinned to `storybook@11.0.1` and NitroUI `0.3.0`, both of which move fast.
+> **Status: experimental.** Pinned to `storybook@11.0.3` and NitroUI `0.4.0`, both of which move fast.
 > Developed and tested on macOS with iOS simulators, Android emulators and an Android phone.
 
 ## Features

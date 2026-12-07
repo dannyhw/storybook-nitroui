@@ -1,6 +1,6 @@
 # Example app
 
-A NitroUI 0.3.0 app (from `create-nitro-ui`) with Storybook set up. The framework is developed against it.
+A NitroUI 0.4.0 app (from `create-nitro-ui`) with Storybook set up. The framework is developed against it.
 
 ```sh
 bun install                    # at the repository root

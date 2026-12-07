@@ -46,7 +46,8 @@ const config: StorybookConfig = {
 export default config
 ```
 
-`.storybook/index.tsx` is the dev-only entry. The Storybook server bundles it instead of `src/index.tsx`:
+`.storybook/index.tsx` is the dev-only entry. The Storybook server bundles it instead of `src/index.tsx`,
+with the same Rolldown plugins as `nitro-ui start`, including those in `app.json` `bundler.plugins`:
 
 ```tsx
 import { registerApp } from 'nitro-ui-renderer'

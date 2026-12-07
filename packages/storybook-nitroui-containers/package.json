@@ -58,9 +58,9 @@
   },
   "peerDependencies": {
     "nitro-core": "1.0.0-alpha.nightly.137.gd4793c40b8b8",
-    "nitro-ui-renderer": "0.3.0",
+    "nitro-ui-renderer": "0.4.0",
     "react": "19.3.0",
-    "nitro-ui-glass": "0.3.0"
+    "nitro-ui-glass": "0.4.0"
   },
   "peerDependenciesMeta": {
     "nitro-ui-glass": {
@@ -70,11 +70,11 @@
   "devDependencies": {
     "@types/react": "19.3.0",
     "nitro-core": "1.0.0-alpha.nightly.137.gd4793c40b8b8",
-    "nitro-ui-cli": "0.3.0",
-    "nitro-ui-core": "0.3.0",
-    "nitro-ui-glass": "0.3.0",
-    "nitro-ui-navigation": "0.3.0",
-    "nitro-ui-renderer": "0.3.0",
+    "nitro-ui-cli": "0.4.0",
+    "nitro-ui-core": "0.4.0",
+    "nitro-ui-glass": "0.4.0",
+    "nitro-ui-navigation": "0.4.0",
+    "nitro-ui-renderer": "0.4.0",
     "nitrogen": "1.0.0-alpha.nightly.137.gd4793c40b8b8",
     "react": "19.3.0",
     "typescript": "7.0.2"
