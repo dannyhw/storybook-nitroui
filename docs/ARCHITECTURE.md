@@ -173,8 +173,11 @@ to `dist/preview-web.js` at `prepack`, or from source by `core/server/preview-we
 binds one device, its lead, and sends `follow` with the other device keys it shows. The relay forwards the
 manager's frames to the lead and its followers, answers only from the lead, and brings each follower to the
 lead's story, args and globals (`state` RPC on both, then `render` on the follower) when it starts following,
-when the lead changes, and after an agent's render on the lead. A sync reproduces the lead's state exactly:
-`resetArgs`, the lead's args and globals, and `null` for args and globals the follower has and the lead lacks.
+when the lead changes, when the lead moves to another story (a follower moved by the manager's frames keeps
+its own edited args for that story), and after an agent's render on the lead. A sync compares first and gives
+up after three renders, logging the difference once. A sync reproduces the lead's state exactly: on the same
+story, the args and globals that differ, with `null` for those the follower has and the lead lacks (`null` counts
+as unset); on another story, `resetArgs` and the lead's args too.
 `rendered` results go to every proxy that shows the device. A device viewed by a proxy is sent
 `presentation { presented: true }` (unless a viewing proxy sent `device-ui { visible: true }`), and `PhoneLayout`/`DesktopLayout`
 hide their chrome in place, so `StoryCanvas` is never remounted.

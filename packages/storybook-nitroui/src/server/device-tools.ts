@@ -46,8 +46,7 @@ export async function renderOnDevice(selector: DeviceSelector, input: RenderPara
   const relay = getRelay()
   const device = relay.findDevice(selector)
   const params = await resolveParams(input, getIndex)
-  const result = await relay.rpc(device.id, 'render', params, (params.timeoutMs ?? 15_000) + 5_000)
-  relay.leaderChanged(device.id)
+  const result = await relay.agentRender(device.id, params, (params.timeoutMs ?? 15_000) + 5_000)
   return { device, result }
 }
 
@@ -73,9 +72,8 @@ export async function screenshot(selector: DeviceSelector, getIndex: GetIndex, o
   const device = relay.findDevice(selector)
   const render = options.render === undefined ? undefined : await resolveParams(options.render, getIndex)
   const result = render !== undefined
-    ? await relay.rpc(device.id, 'render', render, (render.timeoutMs ?? 15_000) + 5_000)
+    ? await relay.agentRender(device.id, render, (render.timeoutMs ?? 15_000) + 5_000)
     : await relay.rpc(device.id, 'render', {})
-  if (render !== undefined) relay.leaderChanged(device.id)
   const screen = await captureScreen(device)
   const scale = result.window === undefined ? undefined : screenScale(screen, result.window)
   if (options.scope === 'screen') return { device, result, png: screen, scale }
