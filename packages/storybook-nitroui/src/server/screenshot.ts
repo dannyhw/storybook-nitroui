@@ -17,19 +17,21 @@ import type { DeviceInfo, Frame } from '../remote/protocol.ts'
 import { adbBinary, androidSerialFor, simulatorFor } from './host-devices.ts'
 
 const run = promisify(execFile)
+/** A capture holds the device's render queue (`render-queue.ts`), so a wedged `adb` or `simctl` must not hang it. */
+const CAPTURE_TIMEOUT_MS = 30_000
 
 /** A PNG of the whole device screen. */
 export async function captureScreen(device: DeviceInfo): Promise<Buffer> {
   if (device.platform === 'android') {
     const serial = await androidSerialFor(device)
-    const { stdout } = await run(adbBinary(), ['-s', serial, 'exec-out', 'screencap', '-p'], { encoding: 'buffer', maxBuffer: 64 * 1024 * 1024 })
+    const { stdout } = await run(adbBinary(), ['-s', serial, 'exec-out', 'screencap', '-p'], { encoding: 'buffer', maxBuffer: 64 * 1024 * 1024, timeout: CAPTURE_TIMEOUT_MS })
     return stdout as unknown as Buffer
   }
   const udid = await simulatorFor(device)
   const directory = await mkdtemp(join(tmpdir(), 'storybook-nitroui-'))
   try {
     const path = join(directory, 'screen.png')
-    await run('xcrun', ['simctl', 'io', udid, 'screenshot', '--type=png', path])
+    await run('xcrun', ['simctl', 'io', udid, 'screenshot', '--type=png', path], { timeout: CAPTURE_TIMEOUT_MS })
     return await readFile(path)
   } finally {
     await rm(directory, { recursive: true, force: true })

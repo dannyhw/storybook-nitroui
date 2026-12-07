@@ -287,7 +287,15 @@ recently connected device.
 
 Errors are JSON `{ error }` that say what to fix: 400 for a body that is not JSON or has a field the route does
 not take, 413 for a body over 1 MB, 404 for a device selector that matches nothing, 409 while a test run is in
-progress, and 503 when no device is connected. `POST /test` answers these before its NDJSON stream starts.
+progress, 503 when no device is connected (or it disconnects mid-call), and 504 when the device doesn't
+answer a render in time. `POST /test` answers these before its NDJSON stream starts.
+
+Requests can overlap: an agent may send renders without waiting for replies, and the HTTP API, MCP,
+`storybook tools` and the test runner share one device. The server sends a device one render at a time, in
+the order they arrive, so a request waiting its turn doesn't time out: its `timeoutMs` starts with its own
+render. Each request renders on its own and gets its own result, so a burst of N requests takes about N
+renders. A screenshot or a test story holds the device's turn from its render to its capture. Edits in the
+web UI's Controls and the sync of following devices reach the device directly, outside this order.
 
 A `storyId` (here, in the device tools and in `nitro-storybook --story`) is resolved against the story index
 before anything reaches the device, as the web manager's `selectStory` does. It can be:

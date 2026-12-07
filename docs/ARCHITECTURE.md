@@ -216,8 +216,12 @@ streamable HTTP) serves it plus core's `docs` toolset. Core's `storybook tools n
 in its own process and attaches to the running Storybook, but runs toolset methods in that process, so
 `server/device-api.ts` sends their device calls to `/storybook-nitroui/api` when the relay is not in-process.
 `GET /storybook-nitroui/api` lists the routes; request errors are `RequestError`s (`server/requests.ts`) with
-their HTTP status, bodies are capped at 1 MB (413), and state changes (`/render`, `/test`, clearing actions)
-take a POST. Screenshots use `simctl`/`adb`
+their HTTP status (an RPC to a device that is gone is a 503, one it doesn't answer a 504), bodies are capped at
+1 MB (413), and state changes (`/render`, `/test`, clearing actions) take a POST. Renders from the API, MCP,
+the tools and the test runner go through a per-device queue (`server/render-queue.ts`): one at a time, in
+order, so an RPC's timeout starts with its own render; a screenshot or a test story holds the queue from its
+render to its capture (the `adb`/`simctl` calls have timeouts). The manager's frames and follower syncs reach
+the device outside the queue. Screenshots use `simctl`/`adb`
 cropped to the reported frame; the MCP screenshot's image is area-averaged down to points (dp), and the
 file it saves keeps the device pixels. `/storybook-nitroui/api/info` returns `version`, `root`, `pid`,
 `storybookPort`, `devServerPort`, `devServerHost`, `listenHost` and the connected devices.

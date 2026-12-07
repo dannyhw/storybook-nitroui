@@ -190,14 +190,15 @@ export class Relay {
     })
   }
 
+  /** Fails with a {@link RequestError}: 503 when the device is or goes away, 504 when it does not answer in time. */
   rpc<M extends RpcMethod>(deviceId: string, method: M, params: RpcMethods[M]['params'], timeoutMs = 60_000): Promise<RpcMethods[M]['result']> {
     const device = this.devices.get(deviceId)
-    if (device === undefined) return Promise.reject(new Error(`Device ${deviceId} is not connected`))
+    if (device === undefined) return Promise.reject(new RequestError(`Device ${deviceId} is not connected`, 503))
     const id = ++this.rpcId
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
         device.pending.delete(id)
-        reject(new Error(`Device ${device.info.label} did not answer ${method} within ${timeoutMs} ms`))
+        reject(new RequestError(`Device ${device.info.label} did not answer ${method} within ${timeoutMs} ms`, 504))
       }, timeoutMs)
       device.pending.set(id, { resolve: resolve as (value: unknown) => void, reject, timer })
       this.sendDevice(device, { nitroui: 'rpc', id, method, params })
@@ -305,7 +306,7 @@ export class Relay {
       this.devices.delete(device.info.id)
       for (const pending of device.pending.values()) {
         clearTimeout(pending.timer)
-        pending.reject(new Error(`Device ${device.info.label} disconnected`))
+        pending.reject(new RequestError(`Device ${device.info.label} disconnected`, 503))
       }
       logger.info(`storybook-nitroui: device disconnected: ${device.info.key}`)
       for (const proxy of this.proxies) {
