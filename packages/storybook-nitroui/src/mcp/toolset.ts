@@ -166,7 +166,7 @@ export function createNitroToolset(env: ToolsetEnvironment) {
       },
       getState: {
         title: 'Get device state',
-        description: 'The story shown on the device, its args and argTypes (type, options, actions), the globals and globalTypes (the values each takes), the last render result, whether the app shows its own Storybook UI (`deviceUi`), and warnings for saved globals the device ignores.',
+        description: 'The story shown on the device, its args and argTypes (type, options, actions), the globals and globalTypes (the values each takes), the last render result, whether the relay asks the app for its own Storybook UI (`deviceUi`; a fullscreen saved on the device can still hide it), and warnings for saved globals the device ignores.',
         input: v.strictObject({ device }),
         requiresDevServer: true,
         handler: async ({ device: selector }, ctx) => {

@@ -101,7 +101,7 @@ export function PhoneLayout() {
         />
       )}
       <BottomSheet
-        open={!presented && sheet === 'navigation'}
+        open={!presented && !fullscreen && sheet === 'navigation'}
         detents={SHEET_DETENTS}
         detent={navigationDetent}
         mediumFraction={0.55}
@@ -117,7 +117,7 @@ export function PhoneLayout() {
         <Sidebar onSelect={select} trailing={<IconButton icon={CloseIcon} label="Close menu" onPress={closeSheet} />} />
       </BottomSheet>
       <BottomSheet
-        open={!presented && sheet === 'addons'}
+        open={!presented && !fullscreen && sheet === 'addons'}
         detents={SHEET_DETENTS}
         detent={addonsDetent}
         mediumFraction={0.45}

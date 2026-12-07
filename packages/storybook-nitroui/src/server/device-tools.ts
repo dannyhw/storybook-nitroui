@@ -74,7 +74,9 @@ export async function setDeviceUi(selector: DeviceSelector, visible: boolean | n
   // The device gets `presentation` before the render on the same socket; it settles after a layout pass.
   const result = await exclusive(device.id, async () => {
     relay.setDeviceUi(device.id, visible ?? undefined)
-    return device.storyId === undefined ? undefined : await renderNow(device.id, {})
+    // Read now: a render queued before this turn may have selected the first story.
+    const storyId = relay.listDevices().find((d) => d.id === device.id)?.storyId
+    return storyId === undefined ? undefined : await renderNow(device.id, {})
   })
   return { device, deviceUi: deviceUiState(device.id), ...(result === undefined ? {} : { result }) }
 }

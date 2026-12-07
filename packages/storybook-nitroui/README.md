@@ -281,7 +281,7 @@ routes and what each takes:
   (JSON with the render result and the PNG in base64)
 - `GET /actions?since=…`, or `POST /actions` with `{ since, clear, device }` to also empty the log
 - `POST /device-ui` with `{ visible, device }`: `true` shows the app's own Storybook UI, `false` the story
-  alone, and `null` leaves it to the web previews again
+  alone (with the default manager; a custom manager stays on screen), and `null` leaves it to the web previews again
 - `GET /wait-for-device`, `POST /test` (NDJSON)
 
 Without `device`, a call goes to the lead device of the open web preview (the one used last, when several
@@ -371,8 +371,8 @@ Tools:
 | `nitroui-select-story` | Renders a story with optional args and globals, and waits for the native commit. `remount` mounts it again when it is already shown; `timeoutMs` sets how long to wait. |
 | `nitroui-set-args` | Changes args on the device. Takes `reset`, `remount` and `timeoutMs`. |
 | `nitroui-set-globals` | Changes globals on the device (`colorScheme`, `layoutDirection`, `contentSizeCategory`, `locale`, `backgrounds`, `viewport` and toolbar globals; `null` resets one). |
-| `nitroui-set-device-ui` | Shows the app's own Storybook UI (`visible: true`) or the story alone (`false`), or leaves it to the web previews (`null`). |
-| `nitroui-get-state` | Returns the current story, its args and argTypes, the globals and globalTypes, whether the app shows its own Storybook UI, and warnings for saved globals the device ignores. |
+| `nitroui-set-device-ui` | Shows the app's own Storybook UI (`visible: true`) or the story alone (`false`, with the default manager), or leaves it to the web previews (`null`). |
+| `nitroui-get-state` | Returns the current story, its args and argTypes, the globals and globalTypes, whether the relay asks the app for its own Storybook UI (`deviceUi`; a fullscreen saved on the device can still hide it), and warnings for saved globals the device ignores. |
 | `nitroui-screenshot` | Returns an image block in points (dp on Android) and saves the full-resolution PNG under `.nitro/storybook/screenshots`. Takes the render fields of `nitroui-select-story`. |
 | `nitroui-get-actions` | Returns logged `onPress`/`fn()` calls. |
 | `nitroui-run-tests` | Runs stories as tests. |

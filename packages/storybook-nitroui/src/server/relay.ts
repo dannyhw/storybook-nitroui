@@ -178,10 +178,11 @@ export class Relay {
       }
       // Callers print the device, so give the name lookup a moment (devicectl can take seconds).
       const named = this.devices.get(found.id)?.named
-      if (named !== undefined) await Promise.race([named, new Promise((resolve) => setTimeout(resolve, 3000))])
+      if (named !== undefined) await Promise.race([named, new Promise((resolve) => setTimeout(resolve, Math.max(0, Math.min(3000, deadline - Date.now()))))])
       // It may have disconnected meanwhile (a reload): wait for whichever connection matches next.
       const current = this.listDevices().find((device) => device.id === found.id)
       if (current !== undefined) return current
+      if (Date.now() > deadline) throw new RequestError(`No device matching ${selector === undefined || selector === '' ? 'any selector' : `"${selector}"`} stayed connected within ${timeoutMs} ms`, 503)
     }
   }
 
