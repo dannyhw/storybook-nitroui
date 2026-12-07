@@ -33,7 +33,7 @@
     },
     "packages/storybook-nitroui": {
       "name": "storybook-nitroui",
-      "version": "0.5.1",
+      "version": "0.5.2",
       "bin": {
         "nitro-storybook": "./src/cli.ts",
         "storybook-nitroui": "./src/cli.ts",
@@ -94,7 +94,7 @@
     },
     "packages/storybook-nitroui-containers": {
       "name": "storybook-nitroui-containers",
-      "version": "0.5.1",
+      "version": "0.5.2",
       "devDependencies": {
         "@types/react": "19.3.0",
         "nitro-core": "1.0.0-alpha.nightly.137.gd4793c40b8b8",
@@ -119,7 +119,7 @@
     },
     "packages/storybook-nitroui-controls": {
       "name": "storybook-nitroui-controls",
-      "version": "0.5.1",
+      "version": "0.5.2",
       "devDependencies": {
         "@types/react": "19.3.0",
         "nitro-core": "1.0.0-alpha.nightly.137.gd4793c40b8b8",
