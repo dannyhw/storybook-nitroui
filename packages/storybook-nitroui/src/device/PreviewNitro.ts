@@ -33,10 +33,21 @@ export function createPreview(options: {
   // TODO: run play functions once NitroUI can query views and simulate input.
   // `prepareForStory` is the last call before core starts the render it just made current.
   const { view } = options
+  const patched = new WeakSet<object>()
   view.onPrepareForStory = (story) => {
     const render = preview?.currentRender as unknown as StoryRenderInternals | undefined
     if (render?.type === 'story' && render.story === story) {
       render.renderOptions.autoplay = false
+      // Core's `remount()` (Remount, `select-story --remount`) calls `teardown()` directly, not through
+      // `teardownRender`, so the render's own teardown waits for it to finish too.
+      if (!patched.has(render)) {
+        patched.add(render)
+        const teardown = render.teardown.bind(render)
+        render.teardown = async (teardownOptions) => {
+          await finishRender(render)
+          return teardown(teardownOptions)
+        }
+      }
       // A play function that destructures `mount` would otherwise be what mounts the story.
       if (story.playFunction !== undefined) story.usesMount = false
     }
@@ -80,16 +91,9 @@ export function createPreview(options: {
       reportStoryError(error, () => super.renderStoryLoadingException(storySpecifier, error))
     }
 
-    // Core's teardown gives a render that is still in progress three timer ticks, then reloads the page
-    // and waits forever. A render here waits for the canvas to commit it, which can take longer: an arg
-    // update renders as a transition in the manager's React root, and a custom manager may not show
-    // the canvas at all for a while. So wait for the render to finish first.
     teardownRender: TeardownRender = async (render, options) => {
       this.storyRenders = this.storyRenders.filter((r) => r !== render)
-      // Cancel first, as core's teardown does, so loaders and play see the abort while we wait.
-      const pending = render as { isPending?: () => boolean; cancelRender?: () => void } | undefined
-      pending?.cancelRender?.()
-      while (pending?.isPending?.() === true) await new Promise<void>((resolve) => setTimeout(() => resolve(), 16))
+      if (render !== undefined) await finishRender(render as Partial<StoryRenderInternals>)
       await render?.teardown?.(options)
     }
   }
@@ -99,7 +103,25 @@ export function createPreview(options: {
 }
 
 /** The parts of core's `StoryRender` (not exported) the device changes. */
-type StoryRenderInternals = { type: string; story?: unknown; renderOptions: { autoplay: boolean } }
+type StoryRenderInternals = {
+  type: string
+  story?: unknown
+  renderOptions: { autoplay: boolean }
+  isPending: () => boolean
+  cancelRender: () => void
+  teardown: (options?: { viewModeChanged?: boolean }) => Promise<void>
+}
+
+/**
+ * Core's teardown gives a render that is still in progress three timer ticks, then reloads the page and
+ * waits forever. A render here waits for the canvas to commit it, which can take longer: an arg update
+ * renders as a transition in the manager's React root, and a custom manager may not show the canvas
+ * for a while. So cancel the render, as core's teardown does, and wait for it to finish first.
+ */
+async function finishRender(render: Partial<StoryRenderInternals>) {
+  render.cancelRender?.()
+  while (render.isPending?.() === true) await new Promise<void>((resolve) => setTimeout(() => resolve(), 16))
+}
 
 /**
  * The warning a render result carries for a story with a play function. It holds for every render of

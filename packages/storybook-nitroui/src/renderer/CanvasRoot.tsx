@@ -15,7 +15,8 @@ type Setter = (state: HostState) => void
 export class CanvasRoot {
   /** The mounted hosts, oldest first. The last one shows the story. */
   private hosts: Setter[] = []
-  private attachedTo: ViewSpec | undefined
+  /** The mounted canvas views, oldest first, matching `hosts`. The last one shows the story. */
+  private views: ViewSpec[] = []
   private current: ReactElement | null = null
   private sequence = 0
   private waiting: { sequence: number; done: Listener }[] = []
@@ -38,10 +39,15 @@ export class CanvasRoot {
    * @internal
    */
   setView(view: ViewSpec): Listener {
-    this.attachedTo = view
+    this.views.push(view)
     return () => {
-      if (this.attachedTo === view) this.attachedTo = undefined
+      this.views = this.views.filter((other) => other !== view)
     }
+  }
+
+  /** Read by `remote/device.ts`. */
+  private get attachedTo(): ViewSpec | undefined {
+    return this.views.at(-1)
   }
 
   /** True while a manager shows the canvas. */
@@ -138,7 +144,13 @@ class CanvasBoundary extends Component<{ element: ReactElement | null; onError: 
   }
 
   componentDidCatch(error: unknown) {
-    this.props.onError(error)
+    // A boundary can't catch what its own `componentDidCatch` throws, and reporting emits a channel
+    // event whose listeners run synchronously; one that throws must not reach the manager.
+    try {
+      this.props.onError(error)
+    } catch (reportError) {
+      console.error('[storybook-nitroui] Could not report a story error:', reportError, error)
+    }
   }
 
   render() {
