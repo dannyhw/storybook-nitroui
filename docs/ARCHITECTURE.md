@@ -2,7 +2,7 @@
 
 A concise version of [docs/architecture/index.html](architecture/index.html), which has the diagrams
 (overall architecture, startup sequence, arg edit sequence, the two React roots, relay topology) and more
-detail. Pinned to `storybook@11.0.1` and NitroUI `0.3.0`. `core/` below means `packages/storybook-nitroui/src/`.
+detail. Pinned to `storybook@11.0.3` and NitroUI `0.4.0`. `core/` below means `packages/storybook-nitroui/src/`.
 
 ## 1. The big picture
 
@@ -60,14 +60,17 @@ app's tsconfig `include` (`launch/tsconfig.ts`), writes a section for coding age
    `STORYBOOK_NITROUI_HOST`, `STORYBOOK_NITROUI_PORT` and `STORYBOOK_NITROUI_STORY` override `main.ts`.
 2. **Index and docgen** (`builder/index.ts`): `presets.apply('storyIndexGenerator')`, `getIndex()`, and
    `getService('core/docgen', { internal: true }).queries.docgen.loaded({ id })` per component id.
-   `onInvalidated()` regenerates.
+   `onInvalidated()` regenerates. In `storybook dev`, a subscription to `docgenForAllComponents` (at `basic`
+   detail, so its load reuses what is stored) rewrites `argtypes` when core refreshes a component's docgen
+   (an edit to the component or to a file it imports with a value import; an edit to a file imported only
+   with `import type` does not trigger it), and the device merges it again into the stories it has prepared.
 3. **Builder** `start()`: picks the device dev server port (a configured one must be free; unset, the first
    free port from 8082), `startRemote()` (relay, proxy page, API, MCP, test provider), `generate()`, then
-   `spawn bun dev-server.ts --root --entry --app-entry --generated --react-compiler --port [--host]`. It writes
+   `spawn bun dev-server.ts --root --entry --app-entry --generated --react-compiler --plugins --port [--host]`. It writes
    `.nitro/storybook-nitroui/server-<storybook port>.json` (root, pids, ports, hosts) and removes it on
    `bail()`, exit, SIGINT, SIGTERM and SIGHUP, which also kill Bun. `changeDetectionAdapter()`
    (`builder/changeDetection.ts`) feeds Storybook's change detection (the "modified" stories in the web
-   sidebar): core builds the import graph itself; the builder gives it the resolve config (`import`
+   sidebar): core builds the import graph itself; the builder gives it the resolve config (`nitro-ui` and `import`
    conditions, tsconfig paths) and `fs.watch` events (one recursive watch on macOS and Windows, a pruned per-directory watch on Linux; `node_modules`, dot directories other than `.storybook`, and the native and output directories are skipped).
 4. **Virtual modules** (`builder/codegen.ts`, `writeGenerated()` writes only on change) under
    `.nitro/storybook/` (`.nitro/storybook-<port>/` for another port), resolved by the
@@ -243,7 +246,9 @@ points: `nitro-storybook test` (this project's running Storybook by default; NDJ
 ## 11. Production
 
 `storybook build` writes `storybook-static/nitroui/storybook.{ios,android}.js` (Rolldown IIFE, minified,
-`__DEV__` false, no HMR, no remote). `nitro-storybook serve` serves them on 8083 to the same Debug
+`__DEV__` false, no HMR, no remote). Both bundles, like the dev server's, run the plugins in `app.json`
+`bundler.plugins` before NitroUI's and resolve the `nitro-ui` export condition, as `nitro-ui start` and
+`nitro-ui bundle` do. `nitro-storybook serve` serves them on 8083 to the same Debug
 launcher. Release builds never contain Storybook's JS because only `.storybook/index.tsx` imports it; the
 native view packages are still linked.
 
@@ -284,7 +289,6 @@ services, a separate MCP endpoint, the story tree's cold first `List` bind warni
 - The native packages (and `nitro-mmkv`) are linked into Release binaries, because NitroUI links only direct
   `dependencies`. The JS stays out.
 - The web Testing widget's Run button never compares screenshots; baselines are compared from the CLI or MCP.
-- argTypes HMR does not update the open story; it keeps its merged argTypes until it is prepared again.
 - `storybook build` writes only device bundles, so a static web Storybook has no working preview.
 - DOM tools (measure, outline, highlight) have no equivalent.
 

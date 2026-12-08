@@ -29,6 +29,7 @@ type NitroBuilder = Builder<Record<string, never>>
 
 let server: ChildProcess | undefined
 let cleanup: (() => void) | undefined
+let stopFollowingDocgen: (() => void) | undefined
 /** The project root of the running dev server, set by `start()`. */
 let startedRoot: string | undefined
 
@@ -40,7 +41,7 @@ function projectRoot(options: Options) {
   return resolve(options.configDir, '..')
 }
 
-async function appConfig(root: string): Promise<{ reactCompiler?: boolean; entry?: string }> {
+async function appConfig(root: string): Promise<{ reactCompiler?: boolean; entry?: string; bundler?: { plugins?: unknown } }> {
   const contents = await readFile(join(root, 'app.json'), 'utf8').catch(() => '{}')
   return JSON.parse(contents)
 }
@@ -57,16 +58,45 @@ async function loadDocgenArgTypes(index: StoryIndex, features: Options['features
   const docgen = getService('core/docgen', { internal: true })
   const ids = [...componentIds(index).keys()]
   const started = Date.now()
-  await Promise.all(ids.map(async (id) => {
+  const loaded = await Promise.all(ids.map(async (id) => {
     try {
-      const payload = await docgen.queries.docgen.loaded({ id })
-      if (payload?.argTypes !== undefined) result[id] = payload.argTypes
+      return (await docgen.queries.docgen.loaded({ id }))?.argTypes
     } catch (error) {
       logger.warn(`storybook-nitroui: no docgen for ${id}: ${error instanceof Error ? error.message : String(error)}`)
+      return undefined
     }
   }))
+  // In index order, as `followDocgen` writes them, so the same docgen gives the same module.
+  ids.forEach((id, i) => {
+    if (loaded[i] !== undefined) result[id] = loaded[i]
+  })
   logger.info(`storybook-nitroui: docgen for ${Object.keys(result).length}/${ids.length} components in ${Date.now() - started} ms`)
   return result
+}
+
+/**
+ * Rewrites the argTypes module whenever core's docgen service stores new docgen, so a change to a
+ * component's props, or to a file the component imports, reaches the device without a story edit.
+ * Core refreshes the docgen it holds when its module graph sees such a change.
+ */
+function followDocgen(features: Options['features'], write: (argTypes: Record<string, unknown>) => void) {
+  if (features?.docgenServer !== true) return undefined
+  try {
+    const docgen = getService('core/docgen', { internal: true })
+    // At `basic` detail the query's load reuses the payloads `generate()` stored, where `full` would
+    // extract every component again. Only full payloads (no `detail` field) carry argTypes.
+    return docgen.queries.docgenForAllComponents.subscribe({ detail: 'basic' }, ({ data }) => {
+      if (data === undefined) return
+      const argTypes: Record<string, unknown> = {}
+      for (const payload of Object.values(data)) {
+        if (payload.detail === undefined && payload.argTypes !== undefined) argTypes[payload.id] = payload.argTypes
+      }
+      write(argTypes)
+    })
+  } catch (error) {
+    logger.warn(`storybook-nitroui: device controls won't follow component changes: ${error instanceof Error ? error.message : String(error)}`)
+    return undefined
+  }
 }
 
 /** Writes every virtual module for the current index. Returns the generated directory. */
@@ -100,6 +130,7 @@ async function serverArguments(options: Options, frameworkOptions: FrameworkOpti
     '--app-entry', resolve(root, app.entry ?? 'src/index.tsx'),
     '--generated', directory,
     '--react-compiler', String(frameworkOptions.reactCompiler ?? app.reactCompiler ?? true),
+    '--plugins', JSON.stringify(app.bundler?.plugins ?? []),
   ]
 }
 
@@ -118,8 +149,16 @@ export const start: NitroBuilder['start'] = async ({ options, startTime, router,
   const { directory } = await generate(options, generator, frameworkOptions, setup)
   // Regenerate on story file changes; Rolldown watches the files and sends the device an update.
   let pending: Promise<unknown> = Promise.resolve()
-  generator.onInvalidated(() => {
-    pending = pending.then(() => generate(options, generator, frameworkOptions, setup)).catch((error) => logger.error(error))
+  const queue = (task: () => Promise<unknown>) => {
+    pending = pending.then(task).catch((error) => logger.error(error))
+  }
+  generator.onInvalidated(() => queue(() => generate(options, generator, frameworkOptions, setup)))
+  stopFollowingDocgen = followDocgen(await options.presets.apply('features', {}), (argTypes) => {
+    queue(async () => {
+      // The components in the index, in its order, as `generate()` writes them.
+      const ids = [...componentIds(await generator.getIndex()).keys()].filter((id) => argTypes[id] !== undefined)
+      await writeGenerated(directory, 'argtypes', argTypesCode(Object.fromEntries(ids.map((id) => [id, argTypes[id]]))))
+    })
   })
 
   const args = [serverScript, ...(await serverArguments(options, frameworkOptions, directory)), '--port', String(port), ...(host === undefined ? [] : ['--host', host])]
@@ -188,6 +227,8 @@ export const build: NitroBuilder['build'] = async ({ options }) => {
 
 export const bail: NitroBuilder['bail'] = async () => {
   closeChangeDetection()
+  stopFollowingDocgen?.()
+  stopFollowingDocgen = undefined
   server?.kill()
   server = undefined
   cleanup?.()

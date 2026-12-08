@@ -34,9 +34,9 @@ const skippedDirectory = (root: string, directory: string) => skipped(join(relat
 export function createChangeDetectionAdapter(root: string, { watch: watchFiles }: { watch: boolean }): Adapter {
   return {
     async getResolveConfig() {
-      // The device bundle uses Rolldown's `neutral` platform with no extra conditions. Storybook's
-      // resolver reads tsconfig `paths` itself.
-      return { projectRoot: root, conditions: ['import'], requireConditions: ['require'] }
+      // The device bundle uses Rolldown's `neutral` platform with NitroUI's `nitro-ui` condition.
+      // Storybook's resolver reads tsconfig `paths` itself.
+      return { projectRoot: root, conditions: ['nitro-ui', 'import'], requireConditions: ['nitro-ui', 'require'] }
     },
     onFileChange(handler) {
       if (!watchFiles) return () => {}

@@ -4,7 +4,7 @@ Native controls for [NitroUI](https://nitro-ui.com) apps: switch, slider, steppe
 select menu, multi-select, radio and checkbox groups, date picker, color well, a monospace code editor and a file picker. Each component renders the platform
 widget (UIKit on iOS, Material 3 on Android) as a Nitro view, and sizes itself.
 
-Storybook for NitroUI uses them in its controls panel, but they work in any NitroUI 0.3.0 app.
+Storybook for NitroUI uses them in its controls panel, but they work in any NitroUI 0.4.0 app.
 
 ## Install
 
@@ -16,8 +16,8 @@ bun add storybook-nitroui-controls
 bun run nitro-ui prepare   # regenerates bindings and links the native code
 ```
 
-Then rebuild the native app. Peer dependencies: `nitro-ui-renderer@0.3.0`, `react@19.3.0`, and the
-`nitro-core` version that NitroUI 0.3.0 pins.
+Then rebuild the native app. Peer dependencies: `nitro-ui-renderer@0.4.0`, `react@19.3.0`, and the
+`nitro-core` version that NitroUI 0.4.0 pins.
 
 ## API
 
@@ -105,7 +105,7 @@ Details:
 
 ## Sizing
 
-Every control sizes itself; no explicit `layout` width or height is needed. NitroUI 0.3.0 has no public
+Every control sizes itself; no explicit `layout` width or height is needed. NitroUI 0.4.0 has no public
 API for module views to report an intrinsic size (nitro-ui#894), so this package works around it:
 
 - iOS: `LayoutNode(measure:)` is internal to the renderer, so each view installs a measure callback on its

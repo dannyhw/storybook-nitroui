@@ -11,7 +11,7 @@ import { basename } from 'node:path'
 import type { BundleError, RolldownPluginOption } from 'rolldown'
 import { dev, type DevEngine } from 'rolldown/experimental'
 import { bundleDevClient } from 'nitro-ui-bundler'
-import { inlinePlatform, nativeAssets, reactCompiler, SourceMaps, type BundlePlatform, type DevServerAssets } from 'nitro-ui-bundler/internal'
+import { appPlugins, inlinePlatform, nativeAssets, reactCompiler, SourceMaps, type BundlePlatform, type DevServerAssets } from 'nitro-ui-bundler/internal'
 import { openInEditor } from './openInEditor.ts'
 import { clientRuntime, optimizeNitroReexports, refreshPlugin, serverArguments, storybookVirtualModules } from './plugins.ts'
 
@@ -46,6 +46,8 @@ async function startEngine(platform: BundlePlatform, bundle: BundleState) {
   const plugins: RolldownPluginOption[] = [
     storybookVirtualModules(options.generated),
     clientRuntime,
+    // app.json `bundler.plugins`, which `nitro-ui start` runs before NitroUI's own plugins.
+    appPlugins(options.appPlugins, platform, 'development'),
     inlinePlatform(platform),
     nativeAssets(options.appEntry, { devServer: assets }),
     reexports,
@@ -56,7 +58,8 @@ async function startEngine(platform: BundlePlatform, bundle: BundleState) {
     input: options.entry,
     plugins,
     platform: 'neutral',
-    resolve: { mainFields: ['module', 'main'] },
+    // `nitro-ui` picks a package's NitroUI entry, as NitroUI's bundler does.
+    resolve: { conditionNames: ['nitro-ui'], mainFields: ['module', 'main'] },
     onLog(level, log, handler) {
       handler(log.code === 'UNRESOLVED_IMPORT' ? 'error' : level, log)
     },

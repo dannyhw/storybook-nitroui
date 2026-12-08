@@ -12,7 +12,7 @@ Native container views for [storybook-nitroui](../../README.md), built as a Nitr
 - **`VectorIcon`**: draws SVG paths natively (`CAShapeLayer` on iOS, `Path` on Android), for icon sets such as
   `@storybook/icons`.
 
-Targets NitroUI `0.3.0` (`nitro-ui-renderer`, `nitro-core` pinned by `nitro-ui-cli`).
+Targets NitroUI `0.4.0` (`nitro-ui-renderer`, `nitro-core` pinned by `nitro-ui-cli`).
 
 ## Install
 

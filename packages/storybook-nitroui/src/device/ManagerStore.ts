@@ -37,6 +37,9 @@ export type ManagerState = {
  * a router or DOM. It is a pure consumer of core events, so a remote web manager sees the same flow.
  */
 export class ManagerStore extends Store<ManagerState> {
+  /** Each prepared story's own argTypes, from `STORY_PREPARED`, to merge again when docgen changes. */
+  private readonly storyArgTypes = new Map<StoryId, ArgTypes>()
+
   constructor(
     private readonly channel: Channel,
     index: StoryIndex,
@@ -44,6 +47,7 @@ export class ManagerStore extends Store<ManagerState> {
   ) {
     super({ index, storyId: undefined, stories: {}, globals: {}, globalTypes: {} })
     channel.on(STORY_PREPARED, (event: { id: StoryId; args: Args; initialArgs: Args; argTypes: ArgTypes; parameters: Parameters }) => {
+      this.storyArgTypes.set(event.id, event.argTypes)
       const argTypes = this.mergeArgTypes(event.id, event.argTypes, event.parameters)
       this.setStory(event.id, { args: event.args, initialArgs: event.initialArgs, argTypes, parameters: event.parameters })
     })
@@ -84,7 +88,17 @@ export class ManagerStore extends Store<ManagerState> {
 
   /** @internal Called after an HMR update of the generated index or argTypes. */
   replaceGenerated({ index, docgenArgTypes }: { index?: StoryIndex; docgenArgTypes?: Record<string, StrictArgTypes> }) {
-    if (docgenArgTypes !== undefined) this.docgenArgTypes = docgenArgTypes
+    if (docgenArgTypes !== undefined) {
+      this.docgenArgTypes = docgenArgTypes
+      // Stories prepared before the change show the new docgen without being prepared again.
+      this.set((state) => ({
+        ...state,
+        stories: Object.fromEntries(Object.entries(state.stories).map(([storyId, story]) => {
+          const custom = this.storyArgTypes.get(storyId)
+          return [storyId, custom === undefined ? story : { ...story, argTypes: this.mergeArgTypes(storyId, custom, story.parameters) }]
+        })),
+      }))
+    }
     if (index !== undefined) this.set((state) => ({ ...state, index }))
   }
 

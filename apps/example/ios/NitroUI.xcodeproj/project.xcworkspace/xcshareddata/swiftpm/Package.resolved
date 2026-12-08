@@ -1,6 +1,15 @@
 {
-  "originHash" : "2ec2f8b8096a1547e39e4c27f46dff4b675cc5add63673820ab2051db905a746",
+  "originHash" : "b523d9834e727a4f78e5010b384fd61a96266ed7a90714efacd27bfff341aa1d",
   "pins" : [
+    {
+      "identity" : "mmkv",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/Tencent/MMKV.git",
+      "state" : {
+        "revision" : "ad7657ef9d120dbcdd7432d75aa6c59391149b22",
+        "version" : "2.4.2"
+      }
+    },
     {
       "identity" : "simdutf-swift",
       "kind" : "remoteSourceControl",

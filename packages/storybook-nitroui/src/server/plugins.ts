@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import type { Plugin } from 'rolldown'
 import { transform } from 'rolldown/utils'
+import type { AppPlugins, PluginEntry } from 'nitro-ui-bundler/internal'
 
 const virtualPrefix = 'virtual:storybook-nitroui/'
 
@@ -73,6 +74,7 @@ export function serverArguments() {
       host: { type: 'string' },
       output: { type: 'string' },
       platform: { type: 'string' },
+      plugins: { type: 'string' },
     },
   })
   const { root, entry, generated } = values
@@ -89,5 +91,17 @@ export function serverArguments() {
     host: values.host,
     output: values.output,
     platform: values.platform,
+    appPlugins: { root, entries: pluginEntries(values.plugins ?? '[]') } satisfies AppPlugins,
   }
+}
+
+/** app.json `bundler.plugins`: module specifiers, or `[specifier, options]` pairs, as `nitro-ui start` reads them. */
+function pluginEntries(json: string): PluginEntry[] {
+  const entries: unknown = JSON.parse(json)
+  if (!Array.isArray(entries)) throw new Error('storybook-nitroui: app.json bundler.plugins must be an array.')
+  return entries.map((entry: unknown): PluginEntry => {
+    if (typeof entry === 'string' && entry !== '') return entry
+    if (Array.isArray(entry) && entry.length === 2 && typeof entry[0] === 'string' && entry[0] !== '') return [entry[0], entry[1]]
+    throw new Error(`storybook-nitroui: app.json bundler.plugins has an unexpected entry ${JSON.stringify(entry)}. Use a module specifier or [specifier, options].`)
+  })
 }
