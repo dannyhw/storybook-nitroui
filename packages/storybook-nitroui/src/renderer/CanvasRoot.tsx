@@ -29,6 +29,7 @@ export class CanvasRoot {
     this.setState?.({ element: null, done: noop })
     this.setState = undefined
     if (this.current !== null && this.queue.length === 0) this.queue.push({ element: this.current, transition: false, done: noop })
+    cleanAncestorsAfterNestedLayout()
     renderRoot(<CanvasHost root={this} />, canvasController(controller, view))
   }
 
@@ -87,6 +88,33 @@ function Committed({ callback, children }: { callback: Listener; children: React
 }
 
 function noop() {}
+
+type LayoutApi = { NLApplyLayout(node: unknown): void; NLParent(node: unknown): unknown; NLNullNode(): unknown }
+let ancestorsCleaned = false
+
+/**
+ * The story root's layout node is a child of the canvas view's node in the manager's layout tree, and each
+ * root solves and applies only its own tree after its commits. Solving the story root marks every node above
+ * it dirty without clearing their layout caches, and applying it cleans only the story's subtree. Until the
+ * manager's next layout, a manager change stops marking at those ancestors, the manager's solve reuses their
+ * cached layout, and the change never reaches the screen (#64: a `BottomSheet` open in its first update kept
+ * its content at 0 by 0). Applying the outer tree right after a nested root clears those flags. Nothing on
+ * that path has a new layout, so it sets no frames, and a top-level root pays only for one parent lookup.
+ * TODO(#63): remove with the second root.
+ */
+function cleanAncestorsAfterNestedLayout() {
+  if (ancestorsCleaned) return
+  ancestorsCleaned = true
+  const layout = (globalThis as unknown as { nitroLayout: LayoutApi }).nitroLayout
+  const apply = layout.NLApplyLayout
+  layout.NLApplyLayout = (node) => {
+    apply(node)
+    const none = layout.NLNullNode()
+    let top = node
+    for (let parent = layout.NLParent(top); parent !== none; parent = layout.NLParent(top)) top = parent
+    if (top !== node) apply(top)
+  }
+}
 
 /**
  * `renderRoot` takes a ViewController and renders into its `view`. The story root renders into a

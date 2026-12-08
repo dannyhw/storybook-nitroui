@@ -575,7 +575,7 @@ Each is marked with a `// TODO:` in the source.
 
 - NitroUI's dev server has no plugin or route hook, so `src/server/dev-server.ts` re-implements its protocol (`/client.js`, `/app.js`, `/hmr`, `/symbolicate`, `/open-in-editor`, `/assets`) with Storybook's virtual modules added.
 - `refreshPlugin` and `optimizeNitroReexports` are not exported from `nitro-ui-bundler`. The first is copied and the second is loaded by file path.
-- There is no API to host a second React root inside a view. `renderRoot` gets a proxy controller whose `view` is the canvas view.
+- There is no API to host a second React root inside a view. `renderRoot` gets a proxy controller whose `view` is the canvas view. The story root's layout node then sits inside the manager's layout tree, and solving it leaves the manager's nodes above it marked dirty with stale layout caches, so a manager change made before the manager's next layout was dropped (#64). `CanvasRoot` wraps `nitroLayout.NLApplyLayout` to apply the outer tree right after a nested root, which clears them.
 - The console formatter `JSON.stringify`s whole objects, and Storybook objects run Hermes out of memory. Console output is bounded in `src/device/shims.ts`.
 - Hermes lacks `EventTarget`, `Event`, `CustomEvent`, `crypto.getRandomValues`, `structuredClone` and an object-valued `process.env`, which Storybook's preview code needs. These are shimmed in `src/device/shims.ts`.
 - `setTimeout` and `setInterval` take only `(callback, ms)` and drop extra arguments. The timer guards in `src/remote/device.ts` bind them, so they reach the callback while a story render is captured, but not otherwise.
@@ -588,7 +588,6 @@ Each is marked with a `// TODO:` in the source.
 - A `borderWidth` around a `TextInput` that measures its own height breaks the layout, so text fields draw their 1 px border as padding on a border-colored wrapper.
 - Text has no letter spacing, so section headers space their uppercase letters with thin spaces.
 - On iOS, `List` places rows of mixed heights a few points off. Every tree row has the same fixed height, so the gap before a section is a full row instead of web's 14 px.
-- A `View` laid out at 0 by 0 inside a sheet that is open in its first update does not recover. `BottomSheet` mounts closed and opens right after its first layout.
 - There are no dynamic system colors yet (#895), so the theme picks colors from `useColorScheme`.
 - Storybook's `core/docgen` service is internal-only. It is read with `{ internal: true }`.
 - There is no native view snapshot API, so screenshots use `simctl`/`adb` and crop to the canvas frame. They do not work on physical iPhones or iPads, and include anything drawn over the canvas, such as the manager sheet or the error toast.
