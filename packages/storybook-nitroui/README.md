@@ -5,7 +5,7 @@ like any React Storybook. The Storybook server indexes them, computes argTypes f
 bundles a dev-only entry with NitroUI's Rolldown pipeline. The NitroUI app then loads that bundle and
 renders the story list, the canvas and the controls natively on the device.
 
-Pinned to `storybook@11.0.1` and NitroUI `0.3.0`.
+Pinned to `storybook@11.0.3` and NitroUI `0.4.0`.
 
 ## Setup
 
@@ -20,8 +20,8 @@ bunx storybook-nitroui@latest init
 or Yarn). With `--skip-install` it prints the command instead. With Bun, that is:
 
 ```sh
-bun add --exact storybook-nitroui-controls@<version> storybook-nitroui-containers@<version> nitro-mmkv@0.3.0
-bun add -D --exact storybook@11.0.1 storybook-nitroui@<version>
+bun add --exact storybook-nitroui-controls@<version> storybook-nitroui-containers@<version> nitro-mmkv@0.4.0
+bun add -D --exact storybook@11.0.3 storybook-nitroui@<version>
 ```
 
 The first three contain native views, so they must be direct dependencies of the app for `nitro-ui prepare`

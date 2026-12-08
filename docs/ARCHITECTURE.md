@@ -62,8 +62,8 @@ app's tsconfig `include` (`launch/tsconfig.ts`), writes a section for coding age
    `getService('core/docgen', { internal: true }).queries.docgen.loaded({ id })` per component id.
    `onInvalidated()` regenerates. In `storybook dev`, a subscription to `docgenForAllComponents` (at `basic`
    detail, so its load reuses what is stored) rewrites `argtypes` when core refreshes a component's docgen
-   (an edit to the component or to a file it imports), and the device merges it again into the stories it
-   has prepared.
+   (an edit to the component or to a file it imports with a value import; an edit to a file imported only
+   with `import type` does not trigger it), and the device merges it again into the stories it has prepared.
 3. **Builder** `start()`: picks the device dev server port (a configured one must be free; unset, the first
    free port from 8082), `startRemote()` (relay, proxy page, API, MCP, test provider), `generate()`, then
    `spawn bun dev-server.ts --root --entry --app-entry --generated --react-compiler --plugins --port [--host]`. It writes
