@@ -3,7 +3,8 @@ internal import UIKit
 
 /// Reports a module view's own size to the NitroUI layout engine.
 ///
-/// NitroUI 0.3.0 keeps `LayoutNode(measure:)` internal to the renderer (nitro-ui#894), so this
+/// NitroUI 0.4.0 keeps `LayoutNode(measure:)` internal to the renderer (nitro-ui#894; made public on
+/// NitroUI main in nitro-ui#1267, not yet released), so this
 /// installs the measure callback on the view's node through the public NitroLayout C API instead.
 /// The owner keeps the measurer alive for as long as its `LayoutNode`.
 final class LayoutMeasurer {

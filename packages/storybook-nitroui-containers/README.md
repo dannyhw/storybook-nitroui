@@ -68,11 +68,11 @@ const [covered, setCovered] = useState(0)
 - While a text input inside the sheet has focus, a tap or a drag anywhere else (elsewhere in the sheet, on the
   views behind it) hides the keyboard, and so do dragging, collapsing and closing the sheet. Single-line inputs
   show a Done return key that hides it. Touches on a text input move the caret or the focus instead.
-  TODO: NitroUI 0.3 has no `keyboardDismissMode`, return-key event or return key type for `TextInput`, so the
+  TODO: NitroUI 0.4 has no `keyboardDismissMode`, return-key event or return key type for `TextInput`, so the
   sheet does this natively for its own inputs.
 - The native sheet mounts closed and applies `open` right after its first layout.
-  TODO: NitroUI lays out children of a sheet that is open in its first update before the sheet has a size, and
-  that layout does not recover.
+  TODO: the children of a sheet that is open in its first update are laid out before the sheet has a size, and
+  that layout does not recover. It is not yet known whether NitroUI or the native sheet causes it (#64).
 
 | | iOS | Android |
 |---|---|---|

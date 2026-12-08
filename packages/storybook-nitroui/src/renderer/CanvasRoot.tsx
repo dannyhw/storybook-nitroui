@@ -91,8 +91,8 @@ function noop() {}
 /**
  * `renderRoot` takes a ViewController and renders into its `view`. The story root renders into a
  * view inside the manager instead, and keeps the real controller for safe areas and size changes.
- * TODO: NitroUI has no API to host a React root in an arbitrary view (or embed a child controller);
- * replace this proxy when it has one.
+ * TODO(#63): render the story as a child of the canvas view in the manager's root instead, which needs
+ * no NitroUI change, and drop this proxy and the second root.
  */
 function canvasController(controller: ViewController, view: ViewSpec): ViewController {
   return new Proxy(controller, {

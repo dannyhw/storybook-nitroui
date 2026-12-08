@@ -65,8 +65,8 @@ if (g.console !== undefined && g.console[boundedConsole] !== true) {
     if (typeof original !== 'function') continue
     g.console[level] = (...args: unknown[]) => {
       const bounded = args.map((arg) => (typeof arg === 'object' && arg !== null && !(arg instanceof Error) ? preview(arg, 3) : arg))
-      // TODO: NitroUI has no API to log an error without a dev error pill report (or to remove one).
-      // A story's render error shows in the canvas, so it goes to the native log only.
+      // TODO: NitroUI's dev client reports every console.error, with no way to skip or remove one report.
+      // A story's render error shows in the canvas, so it goes to the native log only, through Logger.error.
       if (level === 'error' && isStoryErrorLog(args)) return Logger.error(bounded.map(format).join(' '))
       return original.apply(g.console, bounded)
     }

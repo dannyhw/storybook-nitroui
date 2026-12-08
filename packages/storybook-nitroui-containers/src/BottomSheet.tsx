@@ -55,7 +55,8 @@ export function BottomSheet({
 }: BottomSheetProps) {
   const [size, setSize] = useState({ width: 0, height: 0 })
   // The native sheet mounts closed and opens right after its first layout. A sheet that is already open in its
-  // first update lays its content out before it has a size, and that layout does not recover.
+  // first update lays its content out before it has a size, and that layout does not recover. TODO(#64): find out
+  // whether NitroUI or this native sheet causes it.
   const [mounted, setMounted] = useState(false)
   useEffect(() => {
     const timer = setTimeout(() => setMounted(true), 0)

@@ -573,27 +573,33 @@ registerApp(() => <Storybook manager={MyManager} />)
 
 Each is marked with a `// TODO:` in the source.
 
-- NitroUI's dev server has no plugin or route hook, so `src/server/dev-server.ts` re-implements its protocol (`/client.js`, `/app.js`, `/hmr`, `/symbolicate`, `/open-in-editor`, `/assets`) with Storybook's virtual modules added.
+- NitroUI's dev server has no route or middleware hook, so `src/server/dev-server.ts` re-implements its protocol (`/client.js`, `/app.js`, `/hmr`, `/symbolicate`, `/open-in-editor`, `/assets`) with Storybook's entry and virtual modules added. It runs the app's `bundler.plugins` (NitroUI 0.4) like the stock server, but plugins cannot add the routes the device connects to.
 - `refreshPlugin` and `optimizeNitroReexports` are not exported from `nitro-ui-bundler`. The first is copied and the second is loaded by file path.
-- There is no API to host a second React root inside a view. `renderRoot` gets a proxy controller whose `view` is the canvas view.
+- `renderRoot` renders only into a view controller's view, and the story renders in a second React root, so `renderRoot` gets a proxy controller whose `view` is the canvas view. Two roots are also why React warns about concurrent renderers (#52). Rendering the story in the manager's root needs no NitroUI change (#63).
 - The console formatter `JSON.stringify`s whole objects, and Storybook objects run Hermes out of memory. Console output is bounded in `src/device/shims.ts`.
-- Hermes lacks `EventTarget`, `Event`, `CustomEvent`, `crypto.getRandomValues`, `structuredClone` and an object-valued `process.env`, which Storybook's preview code needs. These are shimmed in `src/device/shims.ts`.
+- Hermes lacks `EventTarget`, `Event`, `CustomEvent`, `crypto.getRandomValues` and `structuredClone`, and NitroUI sets `process.env` to a string, while Storybook's preview code needs an object. These are shimmed in `src/device/shims.ts`.
 - `setTimeout` and `setInterval` take only `(callback, ms)` and drop extra arguments. The timer guards in `src/remote/device.ts` bind them, so they reach the callback while a story render is captured, but not otherwise.
 - `TextInput` has no `smartQuotesType`, so raw JSON fields straighten quotes and dashes in `onBeforeTextChange`.
-- The story root lays itself out only on its own commits, not when the canvas view moves. The canvas fills the screen, and the space the bar, sheets, sidebar and panel cover is passed to the story through a store that its environment decorator reads.
+- The story's second root lays itself out on its own commits and when the screen's controller resizes, not when the canvas view moves (#63). The canvas fills the screen, and the space the bar, sheets, sidebar and panel cover is passed to the story through a store that its environment decorator reads.
 - NitroUI has no incoming URL API, so there are no deep links.
 - `TextInput` has no return-key event, return key type or `keyboardDismissMode`, so the sheets in `storybook-nitroui-containers` dismiss the keyboard natively (taps and drags outside the input, Return, collapsing and closing), and a "Done" button calls `Keyboard.dismiss()`.
-- `Text` is not selectable and has no monospace font, so the canvas error card shows its message detail and stack in a read-only native `CodeEditor`, which can be selected and copied.
+- `Text` is not selectable, so the canvas error card shows its message detail and stack in a read-only native `CodeEditor`, which can be selected and copied. (`Text` can use a bundled monospace `.ttf` through its `font` prop; selection is what it lacks.)
 - `TextInput` has no font, text color or placeholder color props, so the search field and text controls keep the system text style. The object control's raw JSON mode uses the native `CodeEditor` from `storybook-nitroui-controls` for a monospace font.
 - A `borderWidth` around a `TextInput` that measures its own height breaks the layout, so text fields draw their 1 px border as padding on a border-colored wrapper.
 - Text has no letter spacing, so section headers space their uppercase letters with thin spaces.
 - On iOS, `List` places rows of mixed heights a few points off. Every tree row has the same fixed height, so the gap before a section is a full row instead of web's 14 px.
-- A `View` laid out at 0 by 0 inside a sheet that is open in its first update does not recover. `BottomSheet` mounts closed and opens right after its first layout.
+- A sheet that is open in its first update lays its children out before it has a size, and that layout does not recover. `BottomSheet` is our own native view, so the cause may be ours rather than NitroUI's (#64). `BottomSheet` mounts closed and opens right after its first layout.
 - There are no dynamic system colors yet (#895), so the theme picks colors from `useColorScheme`.
-- Storybook's `core/docgen` service is internal-only. It is read with `{ internal: true }`.
 - There is no native view snapshot API, so screenshots use `simctl`/`adb` and crop to the canvas frame. They do not work on physical iPhones or iPads, and include anything drawn over the canvas, such as the manager sheet or the error toast.
-- NitroUI's dev client reports every `console.error` in its dev error pill, with no way to log an error without a report or to remove one report. A story's render error shows in the canvas, as on web, so its logs go to the native log only (`src/device/shims.ts`, `src/renderer/storyErrors.ts`). This gives up the pill's source card and open-in-editor for story render errors; the canvas error card shows the symbolicated stack. Other console errors and build errors still show.
+- NitroUI's dev client reports every `console.error` in its dev error pill, with no way to skip or remove one report. A story's render error shows in the canvas, as on web, so its logs go to the native log only, through `Logger.error` from `nitro-ui-core` (`src/device/shims.ts`, `src/renderer/storyErrors.ts`). This gives up the pill's source card and open-in-editor for story render errors; the canvas error card shows the symbolicated stack. Other console errors and build errors still show.
 - `View` has no accessibility props (label, role, state). Icon buttons, tabs and text buttons in the manager use the `Accessible` view from `storybook-nitroui-containers`, which sets them natively.
 - NitroUI has no JS API for the device's own name, so `src/server/host-devices.ts` looks it up with `simctl`, `devicectl` or `adb` from the UDID or serial in the server URL. A physical phone launched without one, for example from Xcode, shows its ID instead.
 - NitroUI has no API to query views or simulate input, and Hermes has no `window`, which core's play phase uses. The device turns core's `autoplay` render option off (`src/device/PreviewNitro.ts`), so stories with a `play` function render without it, and the render result carries a warning.
+## Other workarounds
+
+These are not NitroUI gaps. Each is also marked with a `// TODO:` in the source.
+
+- Storybook's `core/docgen` service is internal-only. It is read with `{ internal: true }`.
 - The web preview's browser-only addons (`@storybook/addon-*` preview annotations, such as addon-mcp's) are left out of the device bundle because they touch `window`.
+- `@storybook/addon-mcp` serves a fixed tool list, so the device tools have their own MCP endpoint (`src/mcp/server.ts`).
+- TypeScript 7.0 has no compiler API, so docgen uses the TypeScript 6 that `storybook-nitroui` depends on (`src/preset.ts`).
