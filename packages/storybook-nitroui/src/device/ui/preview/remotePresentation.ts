@@ -8,6 +8,16 @@ import { Store, useStore } from '../../Store'
  */
 export const remotePresentation = new Store<boolean>(false)
 
+/**
+ * True while an agent asked for the device's own UI (`set-device-ui` true): the default layouts leave a
+ * saved fullscreen for it, without changing the saved value, so clearing it restores fullscreen.
+ */
+export const remoteShowUi = new Store<boolean>(false)
+
 export function useRemotePresentation() {
   return useStore(remotePresentation, (presented) => presented)
+}
+
+export function useRemoteShowUi() {
+  return useStore(remoteShowUi, (show) => show)
 }

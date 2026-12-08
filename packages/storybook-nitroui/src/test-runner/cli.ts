@@ -12,6 +12,7 @@ import { dirname, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { ENV } from '../frameworkOptions.ts'
 import { API_PATH, deviceTitle, type DeviceInfo } from '../remote/protocol.ts'
+import { apiRequest } from '../server/http-request.ts'
 import { storybookUrl } from '../launch/net.ts'
 import { runningServers } from '../launch/state.ts'
 import type { StoryTestResult, TestRunSummary } from './run.ts'
@@ -82,7 +83,7 @@ export async function main(argv: string[]) {
       console.log(`Launched ${values['bundle-id']} on ${device}`)
     }
 
-    const waited = await fetch(`${api('/wait-for-device')}?${new URLSearchParams({ ...(device === undefined ? {} : { device }), timeout: String(wait) })}`)
+    const waited = await apiRequest(`${api('/wait-for-device')}?${new URLSearchParams({ ...(device === undefined ? {} : { device }), timeout: String(wait) })}`)
     const { device: connected, error } = await waited.json() as { device?: DeviceInfo; error?: string }
     if (connected === undefined) throw new Error(error ?? 'No device connected')
     console.log(`Testing on ${deviceTitle(connected)} (${connected.key})`)

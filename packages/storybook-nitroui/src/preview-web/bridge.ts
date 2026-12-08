@@ -59,6 +59,8 @@ export function createBridge() {
   let retry = 500
   let followKeys: string[] = []
   let deviceUi = storage.get('deviceUi') === '1'
+  /** Toggled while the socket was closed: sent with `changed` when it opens. */
+  let deviceUiChanged = false
   // Devices (by key) shown as live video. Off until turned on in the page, then remembered.
   let streams = readKeys('streams')
   // The story the manager shows; the device follows it after (re)binding. Before the manager has a
@@ -119,7 +121,9 @@ export function createBridge() {
       update({ open: true })
       control({ nitroui: 'bind', key: storage.get('device') ?? undefined })
       control({ nitroui: 'follow', keys: followKeys })
-      control({ nitroui: 'device-ui', visible: deviceUi })
+      // A toggle made while disconnected still counts as a person's change.
+      control({ nitroui: 'device-ui', visible: deviceUi, ...(deviceUiChanged ? { changed: true } : {}) })
+      deviceUiChanged = false
       control({ nitroui: 'stream', keys: streams })
       // The server mirrors only devices it cannot stream.
       control({ nitroui: 'mirror', enabled: true })
@@ -155,7 +159,8 @@ export function createBridge() {
     setDeviceUi(visible: boolean) {
       deviceUi = visible
       storage.set('deviceUi', visible ? '1' : '0')
-      control({ nitroui: 'device-ui', visible })
+      if (state.open) control({ nitroui: 'device-ui', visible, changed: true })
+      else deviceUiChanged = true
       for (const listener of listeners) listener()
     },
     /** Device keys shown as live video; the others show a screenshot after each render. */

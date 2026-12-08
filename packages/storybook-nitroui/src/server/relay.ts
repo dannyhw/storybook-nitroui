@@ -46,7 +46,7 @@ type DeviceConnection = {
   named: Promise<void>
   pending: Map<number, { resolve: (value: unknown) => void; reject: (error: Error) => void; timer: NodeJS.Timeout }>
   /** The last `presentation` sent, so changes are sent once. */
-  presented?: boolean
+  presented?: string
 }
 
 type ProxyConnection = {
@@ -88,6 +88,11 @@ export class Relay {
   /** Names and host IDs found by device key, so a reload does not look them up again. */
   private readonly names = new Map<string, string>()
   private readonly hostIds = new Map<string, string>()
+  /**
+   * Device UI set by an agent (`set-device-ui`), by device key so it outlasts a reload of the app:
+   * true shows the device's own Storybook UI, false the story alone. It wins over the web previews.
+   */
+  private readonly deviceUiOverrides = new Map<string, boolean>()
   private readonly wss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 * 1024 })
   private rpcId = 0
   /** Counts follower syncs (see `ProxyConnection.synced`). */
@@ -173,8 +178,15 @@ export class Relay {
       }
       // Callers print the device, so give the name lookup a moment (devicectl can take seconds).
       const named = this.devices.get(found.id)?.named
-      if (named !== undefined) await Promise.race([named, new Promise((resolve) => setTimeout(resolve, 3000))])
-      return this.listDevices().find((device) => device.id === found.id) ?? found
+      if (named !== undefined) {
+        let timer: ReturnType<typeof setTimeout> | undefined
+        await Promise.race([named, new Promise((resolve) => (timer = setTimeout(resolve, Math.max(0, Math.min(3000, deadline - Date.now())))))])
+        clearTimeout(timer)
+      }
+      // It may have disconnected meanwhile (a reload): wait for whichever connection matches next.
+      const current = this.listDevices().find((device) => device.id === found.id)
+      if (current !== undefined) return current
+      if (Date.now() > deadline) throw new RequestError(`No device matching ${selector === undefined || selector === '' ? 'any selector' : `"${selector}"`} stayed connected within ${timeoutMs} ms`, 503)
     }
   }
 
@@ -376,6 +388,12 @@ export class Relay {
         this.updatePresentation()
       } else if (message.nitroui === 'device-ui') {
         proxy.deviceUi = message.visible
+        // A person's toggle wins over an agent's earlier set-device-ui for the devices this preview shows.
+        if (message.changed === true) {
+          for (const device of this.devices.values()) {
+            if (proxy.bound === device.info.id || this.followers(proxy).includes(device.info.id)) this.deviceUiOverrides.delete(device.info.key)
+          }
+        }
         this.updatePresentation()
       } else if (message.nitroui === 'stream') {
         const before = [...this.devices.values()].map((device) => this.streams(proxy, device.info))
@@ -528,16 +546,41 @@ export class Relay {
   }
 
   /**
-   * Tells each device whether a preview shows it (bound or following) and wants the story alone on
-   * screen; a device no preview shows keeps its own UI.
+   * Whether the device shows the story alone (`presented`) and why: an agent's `set-device-ui`
+   * (`override`, the device UI shown when true), else the web previews that show it.
+   */
+  presentation(deviceId: string): { presented: boolean; override?: boolean; previews: number } {
+    const device = this.devices.get(deviceId)
+    if (device === undefined) throw new RequestError(`Device ${deviceId} is not connected`, 404)
+    const viewers = [...this.proxies].filter((proxy) => proxy.bound === deviceId || this.followers(proxy).includes(deviceId))
+    const override = this.deviceUiOverrides.get(device.info.key)
+    const presented = override !== undefined ? !override : viewers.length > 0 && viewers.every((proxy) => !proxy.deviceUi)
+    return { presented, ...(override === undefined ? {} : { override }), previews: viewers.length }
+  }
+
+  /** Sets (or with undefined, clears) the agent's device UI choice for a device, and tells the device. */
+  setDeviceUi(deviceId: string, visible: boolean | undefined) {
+    const device = this.devices.get(deviceId)
+    if (device === undefined) throw new RequestError(`Device ${deviceId} is not connected`, 404)
+    if (visible === undefined) this.deviceUiOverrides.delete(device.info.key)
+    else this.deviceUiOverrides.set(device.info.key, visible)
+    this.updatePresentation()
+    return this.presentation(deviceId)
+  }
+
+  /**
+   * Tells each device whether to show the story alone: as an agent set it with `set-device-ui`, else
+   * when a preview shows it (bound or following) and wants the story alone. A device no preview shows
+   * keeps its own UI.
    */
   private updatePresentation() {
     for (const device of this.devices.values()) {
-      const viewers = [...this.proxies].filter((proxy) => proxy.bound === device.info.id || this.followers(proxy).includes(device.info.id))
-      const presented = viewers.length > 0 && viewers.every((proxy) => !proxy.deviceUi)
-      if (device.presented === presented) continue
-      device.presented = presented
-      this.sendDevice(device, { nitroui: 'presentation', presented })
+      const { presented, override } = this.presentation(device.info.id)
+      const message: RelayToDevice = { nitroui: 'presentation', presented, ...(override === true ? { showUi: true as const } : {}) }
+      const sent = JSON.stringify(message)
+      if (device.presented === sent) continue
+      device.presented = sent
+      this.sendDevice(device, message)
     }
   }
 

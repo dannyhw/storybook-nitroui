@@ -6,7 +6,7 @@ import { BottomBarIcon, BottomBarToggleIcon, CloseIcon, ExpandIcon, MenuIcon, Si
 import { Inspector } from '../Inspector'
 import { useRenderCount } from '../perf'
 import { setCanvasInsets } from '../preview/canvasInsets'
-import { useRemotePresentation } from '../preview/remotePresentation'
+import { useRemotePresentation, useRemoteShowUi } from '../preview/remotePresentation'
 import { IconButton } from '../primitives'
 import { readUiValue, writeUiValue } from '../session'
 import { Sidebar } from '../sidebar/Sidebar'
@@ -58,7 +58,9 @@ export function DesktopLayout() {
   const [savedFullscreen, setFullscreen] = useSavedState('desktopFullscreen', () => false)
   // A web Storybook driving the device shows the story alone, as fullscreen does, without the exit button.
   const presented = useRemotePresentation()
-  const fullscreen = savedFullscreen || presented
+  // An agent asked for the device UI: leave fullscreen without forgetting it.
+  const showUi = useRemoteShowUi()
+  const fullscreen = (savedFullscreen && !showUi) || presented
 
   const showSidebar = sidebarOpen && !fullscreen
   const showPanel = panelOpen && !fullscreen
@@ -103,7 +105,8 @@ export function DesktopLayout() {
           panelOpen={showPanel}
           onSidebar={() => setSidebarOpen(!sidebarOpen)}
           onPanel={() => setPanelOpen(!panelOpen)}
-          onFullscreen={() => setFullscreen(true)}
+          // While an agent asks for the device UI, fullscreen would not show, so the button is hidden.
+          onFullscreen={showUi ? undefined : () => setFullscreen(true)}
         />
       )}
       {showPanel ? (
@@ -131,7 +134,7 @@ export function DesktopLayout() {
           />
         </View>
       ) : null}
-      {savedFullscreen && !presented ? <ExitFullscreenButton onPress={() => setFullscreen(false)} /> : null}
+      {savedFullscreen && !presented && !showUi ? <ExitFullscreenButton onPress={() => setFullscreen(false)} /> : null}
     </View>
   )
 }
@@ -146,7 +149,7 @@ function Toolbar({ left, sidebarOpen, panelOpen, onSidebar, onPanel, onFullscree
   panelOpen: boolean
   onSidebar: () => void
   onPanel: () => void
-  onFullscreen: () => void
+  onFullscreen?: () => void
 }) {
   const theme = useTheme()
   const insets = useSafeAreaInsets()
@@ -156,7 +159,7 @@ function Toolbar({ left, sidebarOpen, panelOpen, onSidebar, onPanel, onFullscree
       <View layout={{ flexDirection: 'row', alignItems: 'center', height: TOOLBAR_HEIGHT, paddingHorizontal: 6, gap: 4 }}>
         {sidebarOpen ? null : <IconButton icon={MenuIcon} label="Show sidebar" onPress={onSidebar} />}
         <Text fontSize={13} fontWeight="bold" color={theme.barTextColor} numberOfLines={1} layout={{ flex: 1, paddingHorizontal: 8 }}>{name}</Text>
-        <IconButton icon={ExpandIcon} label="Enter full screen" onPress={onFullscreen} />
+        {onFullscreen === undefined ? null : <IconButton icon={ExpandIcon} label="Enter full screen" onPress={onFullscreen} />}
         <IconButton icon={BottomBarToggleIcon} label={panelOpen ? 'Hide addon panel' : 'Show addon panel'} active={panelOpen} onPress={onPanel} />
       </View>
       <View layout={{ height: 1 }} style={{ background: theme.appBorderColor }} />

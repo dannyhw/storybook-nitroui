@@ -210,14 +210,19 @@ render's `frame` and `window`.
 After `STORY_RENDERED` and two frames, the device emits `storybook-nitroui/story-rendered-natively`
 with `{ storyId, status, errors, warnings?, durationMs, frame, window, canvasVisible }`. RPCs over the relay:
 `render`, `state`, `actions`. The framework preset's `services` registers the `nitroui` toolset
-(`list-devices`, `list-stories`, `select-story`, `set-args`, `set-globals`, `get-state`, `screenshot`,
-`get-actions`, `run-tests`) where core registers `stories` and `docs`. `/storybook-nitroui/mcp` (tmcp,
+(`list-devices`, `wait-for-device`, `list-stories`, `select-story`, `set-args`, `set-globals`,
+`set-device-ui`, `get-state`, `screenshot`, `get-actions`, `run-tests`) where core registers `stories` and `docs`. `/storybook-nitroui/mcp` (tmcp,
 streamable HTTP) serves it plus core's `docs` toolset. Core's `storybook tools nitroui ...` loads the project
 in its own process and attaches to the running Storybook, but runs toolset methods in that process, so
 `server/device-api.ts` sends their device calls to `/storybook-nitroui/api` when the relay is not in-process.
 `GET /storybook-nitroui/api` lists the routes; request errors are `RequestError`s (`server/requests.ts`) with
 their HTTP status (an RPC to a device that is gone is a 503, one it doesn't answer a 504), bodies are capped at
-1 MB (413), and state changes (`/render`, `/test`, clearing actions) take a POST. Renders from the API, MCP,
+1 MB (413), and state changes (`/render`, `/device-ui`, `/test`, clearing actions) take a POST.
+`set-device-ui` (`POST /device-ui`) sets a per-device-key override in the relay that wins over the previews'
+**Device UI** when it computes `presentation` (`true` also sends `showUi`, so the default layouts leave a saved
+fullscreen and hide their Fullscreen button), then, when the device shows a story, renders once so the result has
+the new layout; with no story it returns no render result. A person's **Device UI** toggle in a preview showing the
+device (its `device-ui` carries `changed`) clears the override and updates `presentation`, without a render. Renders from the API, MCP,
 the tools and the test runner go through a per-device queue (`server/render-queue.ts`): one at a time, in
 order, so an RPC's timeout starts with its own render; a screenshot or a test story holds the queue from its
 render to its capture (the `adb`/`simctl` calls have timeouts). The manager's frames and follower syncs reach

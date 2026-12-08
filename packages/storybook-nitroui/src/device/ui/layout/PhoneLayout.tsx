@@ -8,7 +8,7 @@ import { BottomBarToggleIcon, CloseIcon, ExpandIcon, MenuIcon } from '../icons/s
 import { Inspector } from '../Inspector'
 import { useRenderCount } from '../perf'
 import { setCanvasInsets } from '../preview/canvasInsets'
-import { useRemotePresentation } from '../preview/remotePresentation'
+import { useRemotePresentation, useRemoteShowUi } from '../preview/remotePresentation'
 import { IconButton, useTap } from '../primitives'
 import { readUiValue, writeUiValue } from '../session'
 import { Sidebar } from '../sidebar/Sidebar'
@@ -40,8 +40,11 @@ export function PhoneLayout() {
   const [sheet, setSheetState] = useState<OpenSheet>(() => readUiValue<OpenSheet>('phoneSheet', 'none'))
   const [navigationDetent, setNavigationDetent] = useState<SheetDetent>(() => readUiValue<SheetDetent>('navigationDetent', 'medium'))
   const [addonsDetent, setAddonsDetent] = useState<SheetDetent>(() => readUiValue<SheetDetent>('addonsDetent', 'medium'))
-  const [fullscreen, setFullscreenState] = useState<boolean>(() => readUiValue('fullscreen', false))
+  const [savedFullscreen, setFullscreenState] = useState<boolean>(() => readUiValue('fullscreen', false))
   const presented = useRemotePresentation()
+  // An agent asked for the device UI: leave fullscreen without forgetting it.
+  const showUi = useRemoteShowUi()
+  const fullscreen = savedFullscreen && !showUi
 
   const setSheet = useCallback((next: OpenSheet) => {
     setSheetState(next)
@@ -94,11 +97,12 @@ export function PhoneLayout() {
         <BottomBar
           onMenu={() => setSheet(sheet === 'navigation' ? 'none' : 'navigation')}
           onAddons={() => setSheet(sheet === 'addons' ? 'none' : 'addons')}
-          onFullscreen={() => setFullscreen(true)}
+          // While an agent asks for the device UI, fullscreen would not show, so the button is hidden.
+          onFullscreen={showUi ? undefined : () => setFullscreen(true)}
         />
       )}
       <BottomSheet
-        open={!presented && sheet === 'navigation'}
+        open={!presented && !fullscreen && sheet === 'navigation'}
         detents={SHEET_DETENTS}
         detent={navigationDetent}
         mediumFraction={0.55}
@@ -114,7 +118,7 @@ export function PhoneLayout() {
         <Sidebar onSelect={select} trailing={<IconButton icon={CloseIcon} label="Close menu" onPress={closeSheet} />} />
       </BottomSheet>
       <BottomSheet
-        open={!presented && sheet === 'addons'}
+        open={!presented && !fullscreen && sheet === 'addons'}
         detents={SHEET_DETENTS}
         detent={addonsDetent}
         mediumFraction={0.45}
@@ -137,7 +141,7 @@ export function PhoneLayout() {
  * Web's `MobileNavigation` bar: the menu icon and the story's full name (both open the navigation
  * sheet), then fullscreen and the addon panel toggle. It re-renders only when the story changes.
  */
-function BottomBar({ onMenu, onAddons, onFullscreen }: { onMenu: () => void; onAddons: () => void; onFullscreen: () => void }) {
+function BottomBar({ onMenu, onAddons, onFullscreen }: { onMenu: () => void; onAddons: () => void; onFullscreen?: () => void }) {
   useRenderCount('BottomBar')
   const theme = useTheme()
   const insets = useSafeAreaInsets()
@@ -162,7 +166,7 @@ function BottomBar({ onMenu, onAddons, onFullscreen }: { onMenu: () => void; onA
           <Text fontSize={13} fontWeight="bold" color={theme.barTextColor} numberOfLines={1} layout={{ flexShrink: 1 }}>{name}</Text>
         </Accessible>
         <View layout={{ flexDirection: 'row', alignItems: 'center' }}>
-          <IconButton icon={ExpandIcon} label="Enter full screen" onPress={onFullscreen} />
+          {onFullscreen === undefined ? null : <IconButton icon={ExpandIcon} label="Enter full screen" onPress={onFullscreen} />}
           <IconButton icon={BottomBarToggleIcon} label="Open addon panel" onPress={onAddons} />
         </View>
       </View>

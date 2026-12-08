@@ -15,6 +15,10 @@ export const RELAY_PATH = '/storybook-nitroui/relay'
 export const MCP_PATH = '/storybook-nitroui/mcp'
 /** HTTP API used by the `nitro-storybook test` CLI. */
 export const API_PATH = '/storybook-nitroui/api'
+/** The longest render timeout a caller may ask for; a render that takes longer has hung. */
+export const MAX_RENDER_TIMEOUT_MS = 120_000
+/** The longest `wait-for-device` timeout: the most `setTimeout` takes (about 24.8 days). */
+export const MAX_WAIT_FOR_DEVICE_MS = 2_147_483_647
 
 export const CHANNEL_KEY = 'storybook-channel'
 /** Custom channel event the device emits once a story has committed and laid out natively. */
@@ -93,7 +97,16 @@ export type DeviceState = {
   globalTypes?: Record<string, CompactType>
   /** Saved values the device ignores, such as a colorScheme outside its options. */
   warnings?: string[]
+  /** Added by the server: whether the device shows its own Storybook UI, and why. */
+  deviceUi?: DeviceUiState
 }
+
+/**
+ * Whether the app shows its own Storybook UI (sidebar, bar, sheets) or the story alone. `override` is
+ * what an agent set with `set-device-ui`; without it the web previews showing the device decide
+ * (`previews` of them): the story alone while each has Device UI off, else the device's own UI.
+ */
+export type DeviceUiState = { visible: boolean; override?: boolean; previews: number }
 
 export type RenderParams = {
   storyId?: string
@@ -126,7 +139,12 @@ export type RelayToDevice =
    * Whether a web preview shows this device and wants the story alone on screen (no on-device
    * sidebar, bar or sheets). Sent on every change; false when no preview shows the device.
    */
-  | { nitroui: 'presentation'; presented: boolean }
+  | {
+    nitroui: 'presentation'
+    presented: boolean
+    /** An agent asked for the device's own UI (`set-device-ui` true): leave a saved fullscreen, without changing it. */
+    showUi?: true
+  }
   /** A proxy bound to this device: replay the state a freshly loaded web manager needs. */
   | { nitroui: 'snapshot' }
   | { nitroui: 'rpc'; id: number; method: RpcMethod; params: unknown }
@@ -148,8 +166,12 @@ export type ProxyToRelay =
    * manager.
    */
   | { nitroui: 'follow'; keys: string[] }
-  /** Show the devices' own Storybook UI (sidebar, bar, sheets) instead of the story alone. */
-  | { nitroui: 'device-ui'; visible: boolean }
+  /**
+   * Show the devices' own Storybook UI (sidebar, bar, sheets) instead of the story alone. `changed`
+   * marks a person's toggle (not the value re-sent on connect): it clears an agent's `set-device-ui`
+   * choice for the devices the preview shows.
+   */
+  | { nitroui: 'device-ui'; visible: boolean; changed?: true }
   /** Devices (by key) the proxy shows as live video, so the server sends no screenshot mirror for them. */
   | { nitroui: 'stream'; keys: string[] }
 

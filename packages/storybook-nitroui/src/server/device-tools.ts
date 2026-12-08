@@ -1,6 +1,6 @@
 /** Operations on connected devices, shared by the MCP tools, the HTTP API and the test runner. */
 import type { IndexEntry, StoryIndex } from 'storybook/internal/types'
-import type { DeviceSummary, RenderParams, RenderResult } from '../remote/protocol.ts'
+import { MAX_RENDER_TIMEOUT_MS, MAX_WAIT_FOR_DEVICE_MS, type DeviceState, type DeviceSummary, type DeviceUiState, type RenderParams, type RenderResult } from '../remote/protocol.ts'
 import { getRelay } from './relay.ts'
 import { exclusive, queueRender, renderNow } from './render-queue.ts'
 import { RequestError, requireStoryId, resolveStoryId } from './requests.ts'
@@ -43,18 +43,56 @@ async function resolveParams(params: RenderParams, getIndex: GetIndex): Promise<
   }
 }
 
+/** Refuses a timeout that is not a whole number of ms from 1 to `max`. */
+export function checkTimeout(value: unknown, max: number, name: string) {
+  if (value === undefined) return
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 1 || value > max) throw new RequestError(`\`${name}\` must be a whole number of ms from 1 to ${max}, not ${typeof value === 'number' ? String(value) : JSON.stringify(value)}`)
+}
+
 export async function renderOnDevice(selector: DeviceSelector, input: RenderParams, getIndex: GetIndex): Promise<{ device: DeviceSummary; result: RenderResult }> {
   const relay = getRelay()
+  checkTimeout(input.timeoutMs, MAX_RENDER_TIMEOUT_MS, 'timeoutMs')
   const device = relay.findDevice(selector)
   const params = await resolveParams(input, getIndex)
   const result = await queueRender(device.id, params)
   return { device, result }
 }
 
-export async function deviceState(selector: DeviceSelector) {
+function deviceUiState(deviceId: string): DeviceUiState {
+  const { presented, override, previews } = getRelay().presentation(deviceId)
+  return { visible: !presented, ...(override === undefined ? {} : { override }), previews }
+}
+
+export async function deviceState(selector: DeviceSelector): Promise<{ device: DeviceSummary; state: DeviceState }> {
   const relay = getRelay()
   const device = relay.findDevice(selector)
-  return { device, state: await relay.rpc(device.id, 'state', {}) }
+  const state = await relay.rpc(device.id, 'state', {})
+  return { device, state: { ...state, deviceUi: deviceUiState(device.id) } }
+}
+
+/**
+ * Shows the app's own Storybook UI (`visible: true`), the story alone (false), or leaves it to the web
+ * previews again (null). Then waits for the story to lay out again, so a screenshot right after sees it.
+ */
+export async function setDeviceUi(selector: DeviceSelector, visible: boolean | null): Promise<{ device: DeviceSummary; deviceUi: DeviceUiState; result?: RenderResult }> {
+  const relay = getRelay()
+  const device = relay.findDevice(selector)
+  // In the device's turn, so the layout never changes between a queued screenshot's render and its capture.
+  // The device gets `presentation` before the render on the same socket; it settles after a layout pass.
+  const result = await exclusive(device.id, async () => {
+    // Read now: a render queued before this turn may have selected the first story, or the app may
+    // have reloaded (a new connection with its own queue), which the caller retries.
+    const current = relay.listDevices().find((d) => d.id === device.id)
+    if (current === undefined) throw new RequestError(`Device ${device.label} disconnected or reloaded before its Device UI could be set. Try again.`, 503)
+    relay.setDeviceUi(device.id, visible ?? undefined)
+    return current.storyId === undefined ? undefined : await renderNow(device.id, {})
+  })
+  return { device, deviceUi: deviceUiState(device.id), ...(result === undefined ? {} : { result }) }
+}
+
+export async function waitForDevice(selector: DeviceSelector, timeoutMs = 120_000) {
+  checkTimeout(timeoutMs, MAX_WAIT_FOR_DEVICE_MS, 'timeoutMs')
+  return { device: await getRelay().waitForDevice(selector, timeoutMs) }
 }
 
 export async function deviceActions(selector: DeviceSelector, since?: number, clear?: boolean) {
@@ -71,6 +109,7 @@ export async function deviceActions(selector: DeviceSelector, since?: number, cl
 export async function screenshot(selector: DeviceSelector, getIndex: GetIndex, options: { scope?: 'canvas' | 'screen'; render?: RenderParams } = {}) {
   const relay = getRelay()
   const device = relay.findDevice(selector)
+  checkTimeout(options.render?.timeoutMs, MAX_RENDER_TIMEOUT_MS, 'timeoutMs')
   const render = options.render === undefined ? undefined : await resolveParams(options.render, getIndex)
   // No other render may change the screen between this one and the capture.
   const { result, screen } = await exclusive(device.id, async () => {
