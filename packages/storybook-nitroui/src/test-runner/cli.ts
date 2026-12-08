@@ -11,7 +11,8 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { ENV } from '../frameworkOptions.ts'
-import { API_PATH, deviceTitle, MAX_WAIT_FOR_DEVICE_MS, type DeviceInfo } from '../remote/protocol.ts'
+import { API_PATH, deviceTitle, type DeviceInfo } from '../remote/protocol.ts'
+import { apiRequest } from '../server/http-request.ts'
 import { storybookUrl } from '../launch/net.ts'
 import { runningServers } from '../launch/state.ts'
 import type { StoryTestResult, TestRunSummary } from './run.ts'
@@ -82,18 +83,9 @@ export async function main(argv: string[]) {
       console.log(`Launched ${values['bundle-id']} on ${device}`)
     }
 
-    // The server waits at most MAX_WAIT_FOR_DEVICE_MS per request, so a longer --wait takes several.
-    const deviceDeadline = Date.now() + wait
-    let connected: DeviceInfo | undefined
-    for (;;) {
-      const timeout = Math.max(1, Math.min(deviceDeadline - Date.now(), MAX_WAIT_FOR_DEVICE_MS))
-      const waited = await fetch(`${api('/wait-for-device')}?${new URLSearchParams({ ...(device === undefined ? {} : { device }), timeout: String(timeout) })}`)
-      const body = await waited.json() as { device?: DeviceInfo; error?: string }
-      connected = body.device
-      if (connected !== undefined) break
-      // A timeout (no device, 404 or 503) is worth another request; an ambiguous selector (400) is not.
-      if ((waited.status !== 404 && waited.status !== 503) || Date.now() >= deviceDeadline) throw new Error(body.error ?? 'No device connected')
-    }
+    const waited = await apiRequest(`${api('/wait-for-device')}?${new URLSearchParams({ ...(device === undefined ? {} : { device }), timeout: String(wait) })}`)
+    const { device: connected, error } = await waited.json() as { device?: DeviceInfo; error?: string }
+    if (connected === undefined) throw new Error(error ?? 'No device connected')
     console.log(`Testing on ${deviceTitle(connected)} (${connected.key})`)
 
     const response = await fetch(api('/test'), {

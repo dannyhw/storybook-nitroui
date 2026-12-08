@@ -79,21 +79,15 @@ export async function setDeviceUi(selector: DeviceSelector, visible: boolean | n
   const device = relay.findDevice(selector)
   // In the device's turn, so the layout never changes between a queued screenshot's render and its capture.
   // The device gets `presentation` before the render on the same socket; it settles after a layout pass.
-  const { current, result } = await exclusive(device.id, async () => {
-    // Read now: the app may have reloaded while this waited (a new connection, same key), and a render
-    // queued before this turn may have selected the first story.
-    const current = relay.listDevices().find((d) => d.key === device.key)
-    if (current === undefined) throw new RequestError(`Device ${device.label} disconnected before its Device UI could be set`, 503)
-    const apply = async () => {
-      relay.setDeviceUi(current.id, visible ?? undefined)
-      // Read again: the new connection's queued renders may have selected a story.
-      const storyId = relay.listDevices().find((d) => d.id === current.id)?.storyId
-      return { current, result: storyId === undefined ? undefined : await renderNow(current.id, {}) }
-    }
-    // A new connection has its own queue: wait for its turn too, so its screenshots stay consistent.
-    return current.id === device.id ? await apply() : await exclusive(current.id, apply)
+  const result = await exclusive(device.id, async () => {
+    // Read now: a render queued before this turn may have selected the first story, or the app may
+    // have reloaded (a new connection with its own queue), which the caller retries.
+    const current = relay.listDevices().find((d) => d.id === device.id)
+    if (current === undefined) throw new RequestError(`Device ${device.label} disconnected or reloaded before its Device UI could be set. Try again.`, 503)
+    relay.setDeviceUi(device.id, visible ?? undefined)
+    return current.storyId === undefined ? undefined : await renderNow(device.id, {})
   })
-  return { device: current, deviceUi: deviceUiState(current.id), ...(result === undefined ? {} : { result }) }
+  return { device, deviceUi: deviceUiState(device.id), ...(result === undefined ? {} : { result }) }
 }
 
 export async function waitForDevice(selector: DeviceSelector, timeoutMs = 120_000) {

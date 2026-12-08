@@ -205,7 +205,7 @@ export async function startRemote({ router, server, options, getIndex, devServer
     'POST /screenshot': `Renders like POST /render, then captures it. JSON body: { ${screenshotFields.join(', ')} }; answers { device, result, scale, png } with the PNG in base64`,
     'GET /actions?since=&device=': 'Logged actions (onPress and other handlers) after seq `since`',
     'POST /actions': `The same, and \`clear: true\` empties the log after reading it. JSON body: { ${actionsFields.join(', ')} }`,
-    'GET /wait-for-device?device=&timeout=': `Waits until a device connects (timeout in ms, default 120000, at most ${MAX_WAIT_FOR_DEVICE_MS})`,
+    'GET /wait-for-device?device=&timeout=': 'Waits until a device connects (timeout in ms, default 120000)',
     'POST /device-ui': `Shows the app's own Storybook UI (visible: true), the story alone (false), or leaves it to the web previews again (null), then waits for the re-layout. JSON body: { ${deviceUiFields.join(', ')} }`,
     'POST /test': `Renders stories as tests and streams NDJSON results. JSON body: { ${testFields.join(', ')} }`,
   }

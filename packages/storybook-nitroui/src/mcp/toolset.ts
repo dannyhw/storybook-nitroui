@@ -84,7 +84,7 @@ export function createNitroToolset(env: ToolsetEnvironment) {
       },
       waitForDevice: {
         title: 'Wait for a NitroUI device',
-        description: 'Waits until a device matching `device` (or, without it, any device) connects to this Storybook, as after launching or reloading the app, and returns it. Fails after `timeoutMs` (default 120000, at most ' + MAX_WAIT_FOR_DEVICE_MS + ').',
+        description: 'Waits until a device matching `device` (or, without it, any device) connects to this Storybook, as after launching or reloading the app, and returns it. Fails after `timeoutMs` (default 120000).',
         input: v.strictObject({
           device,
           timeoutMs: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(MAX_WAIT_FOR_DEVICE_MS))),
@@ -152,7 +152,7 @@ export function createNitroToolset(env: ToolsetEnvironment) {
       },
       setDeviceUi: {
         title: 'Show or hide the app\'s Storybook UI',
-        description: 'Whether the app shows its own Storybook UI (sidebar, bar and sheets) or the story alone, so a `screen` screenshot shows what you need. `visible: false` shows the story alone, `true` the device UI (leaving a saved fullscreen while it is set), and `null` leaves it to the web previews again (the story alone while at least one web preview shows the device and every one showing it has Device UI off, else the device UI). With a custom manager, only what its own layout hides goes away. The choice outlasts reloads of the app and wins over the web previews until set to null, or until a person toggles Device UI in a preview showing the device. When the device shows a story, waits for it to lay out again and returns the render result.',
+        description: 'Whether the app shows its own Storybook UI (sidebar, bar and sheets) or the story alone, for `screen` screenshots. `false` shows the story alone, `true` the device UI (also out of a saved fullscreen), and `null` leaves it to the web previews: the story alone when every preview showing the device has Device UI off. A custom manager hides only what its own layout hides. The choice survives app reloads and holds until set to null or a person toggles Device UI in a preview. Returns the re-render result when the device shows a story.',
         input: v.strictObject({ visible: v.nullable(v.boolean()), device }),
         requiresDevServer: true,
         handler: async ({ visible, device: selector }, ctx) => {

@@ -15,13 +15,10 @@ export const RELAY_PATH = '/storybook-nitroui/relay'
 export const MCP_PATH = '/storybook-nitroui/mcp'
 /** HTTP API used by the `nitro-storybook test` CLI. */
 export const API_PATH = '/storybook-nitroui/api'
-/**
- * The longest render timeout a caller may ask for. `storybook tools` waits on HTTP, and Node's fetch
- * gives up on a response whose headers take more than 300 s, so a render and its queue stay well inside that.
- */
+/** The longest render timeout a caller may ask for; a render that takes longer has hung. */
 export const MAX_RENDER_TIMEOUT_MS = 120_000
-/** The longest `wait-for-device` timeout, inside the same 300 s fetch limit. */
-export const MAX_WAIT_FOR_DEVICE_MS = 280_000
+/** The longest `wait-for-device` timeout: the most `setTimeout` takes (about 24.8 days). */
+export const MAX_WAIT_FOR_DEVICE_MS = 2_147_483_647
 
 export const CHANNEL_KEY = 'storybook-channel'
 /** Custom channel event the device emits once a story has committed and laid out natively. */

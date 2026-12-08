@@ -10,6 +10,7 @@ import type { StoryIndex } from 'storybook/internal/types'
 import { API_PATH, type ActionRecord, type DeviceState, type DeviceSummary, type DeviceUiState, type RenderParams, type RenderResult } from '../remote/protocol.ts'
 import { runDeviceTests, type TestRunOptions, type TestRunSummary } from '../test-runner/run.ts'
 import { deviceActions, deviceState, renderOnDevice, screenshot, setDeviceUi, waitForDevice } from './device-tools.ts'
+import { apiRequest } from './http-request.ts'
 import { attachedRelay } from './relay.ts'
 import { RequestError } from './requests.ts'
 
@@ -55,8 +56,8 @@ export function httpDeviceApi(origin: string): DeviceApi {
     const search = new URLSearchParams(Object.entries(params).filter(([, value]) => value !== undefined).map(([key, value]) => [key, String(value)]))
     return `${origin.replace(/\/$/, '')}${API_PATH}${path}${search.size === 0 ? '' : `?${search}`}`
   }
-  const call = async (path: string, init?: RequestInit & { query?: Record<string, string | number | boolean | undefined> }) => {
-    const response = await fetch(url(path, init?.query), init)
+  const call = async (path: string, init?: { method?: string; headers?: Record<string, string>; body?: string; query?: Record<string, string | number | boolean | undefined> }) => {
+    const response = await apiRequest(url(path, init?.query), init)
     if (!response.ok) {
       const text = await response.text()
       let message = text
