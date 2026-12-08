@@ -84,8 +84,14 @@ export async function setDeviceUi(selector: DeviceSelector, visible: boolean | n
     // queued before this turn may have selected the first story.
     const current = relay.listDevices().find((d) => d.key === device.key)
     if (current === undefined) throw new RequestError(`Device ${device.label} disconnected before its Device UI could be set`, 503)
-    relay.setDeviceUi(current.id, visible ?? undefined)
-    return { current, result: current.storyId === undefined ? undefined : await renderNow(current.id, {}) }
+    const apply = async () => {
+      relay.setDeviceUi(current.id, visible ?? undefined)
+      // Read again: the new connection's queued renders may have selected a story.
+      const storyId = relay.listDevices().find((d) => d.id === current.id)?.storyId
+      return { current, result: storyId === undefined ? undefined : await renderNow(current.id, {}) }
+    }
+    // A new connection has its own queue: wait for its turn too, so its screenshots stay consistent.
+    return current.id === device.id ? await apply() : await exclusive(current.id, apply)
   })
   return { device: current, deviceUi: deviceUiState(current.id), ...(result === undefined ? {} : { result }) }
 }

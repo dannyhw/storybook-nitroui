@@ -82,9 +82,18 @@ export async function main(argv: string[]) {
       console.log(`Launched ${values['bundle-id']} on ${device}`)
     }
 
-    const waited = await fetch(`${api('/wait-for-device')}?${new URLSearchParams({ ...(device === undefined ? {} : { device }), timeout: String(Math.min(wait, MAX_WAIT_FOR_DEVICE_MS)) })}`)
-    const { device: connected, error } = await waited.json() as { device?: DeviceInfo; error?: string }
-    if (connected === undefined) throw new Error(error ?? 'No device connected')
+    // The server waits at most MAX_WAIT_FOR_DEVICE_MS per request, so a longer --wait takes several.
+    const deviceDeadline = Date.now() + wait
+    let connected: DeviceInfo | undefined
+    for (;;) {
+      const timeout = Math.max(1, Math.min(deviceDeadline - Date.now(), MAX_WAIT_FOR_DEVICE_MS))
+      const waited = await fetch(`${api('/wait-for-device')}?${new URLSearchParams({ ...(device === undefined ? {} : { device }), timeout: String(timeout) })}`)
+      const body = await waited.json() as { device?: DeviceInfo; error?: string }
+      connected = body.device
+      if (connected !== undefined) break
+      // A timeout (no device, 404 or 503) is worth another request; an ambiguous selector (400) is not.
+      if ((waited.status !== 404 && waited.status !== 503) || Date.now() >= deviceDeadline) throw new Error(body.error ?? 'No device connected')
+    }
     console.log(`Testing on ${deviceTitle(connected)} (${connected.key})`)
 
     const response = await fetch(api('/test'), {
