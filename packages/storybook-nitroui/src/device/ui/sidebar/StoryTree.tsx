@@ -235,8 +235,8 @@ const RESULT_HEIGHT = 46
 
 /**
  * Gives every tree row the same fixed height, the section gap included.
- * TODO: NitroUI 0.3's iOS list places rows of mixed heights a few points off (its flow layout keeps
- * estimated sizes), so the gap is a full row instead of web's 14 px.
+ * TODO: NitroUI's iOS list (seen on 0.3, not rechecked on 0.4) places rows of mixed heights a few points
+ * off (its flow layout keeps estimated sizes), so the gap is a full row instead of web's 14 px.
  */
 function withHeights(rows: TreeRow[], rowHeight: number) {
   return rows.map((row) => {

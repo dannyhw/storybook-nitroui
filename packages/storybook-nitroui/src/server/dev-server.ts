@@ -3,8 +3,9 @@
  * `/app.js`, `/hmr`, `/symbolicate`, `/open-in-editor`, `/assets/*`), modelled on `nitro-ui-bundler/src/dev.ts`, but
  * bundles the Storybook entry and serves the `virtual:storybook-nitroui/*` modules Node generates.
  *
- * TODO: NitroUI's dev server has no plugin or route hook, so this duplicates its protocol handling.
- * Replace with a plugin on the stock server when NitroUI exposes one.
+ * TODO: NitroUI's dev server has no route or middleware hook, so this duplicates its protocol handling.
+ * It runs the app's `bundler.plugins` (NitroUI 0.4) like the stock server, but plugins cannot add the
+ * routes the device connects to. Replace with the stock server when it has a route hook.
  */
 import { serve, type ServerWebSocket } from 'bun'
 import { basename } from 'node:path'

@@ -7,7 +7,7 @@ internal import UIKit
 /// never cancel or delay other touches, and receive touches only while a text input inside `container`
 /// is the first responder.
 ///
-/// TODO: NitroUI 0.3 has no `keyboardDismissMode`, return-key event or `returnKeyType` for `TextInput`,
+/// TODO: NitroUI 0.4 has no `keyboardDismissMode`, return-key event or `returnKeyType` for `TextInput`,
 /// so the sheet does this natively.
 final class KeyboardDismissGestures: NSObject, UIGestureRecognizerDelegate {
   private weak var container: UIView?

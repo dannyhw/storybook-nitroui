@@ -1,4 +1,4 @@
-// TODO: NitroUI 0.3's `List` warns in dev builds when binding a row takes longer than a 120 Hz frame
+// TODO: NitroUI 0.4's `List` warns in dev builds when binding a row takes longer than a 120 Hz frame
 // (8.3 ms), once per row type, and the warning shows as the dev "1 Warning" toast over the manager.
 // The first bind of a list is always cold (the list's first cell, and Hermes compiling the row
 // components on first call): on an iPhone 17 simulator the story tree's first row took 6 to 7.5 ms

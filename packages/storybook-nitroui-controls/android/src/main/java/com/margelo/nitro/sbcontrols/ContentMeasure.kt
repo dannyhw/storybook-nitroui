@@ -5,7 +5,7 @@ import com.margelo.nitro.renderer.LayoutNode
 
 /**
  * Measures a control's content view for the NitroUI layout engine, in points.
- * `ViewState(view, measure)` is public in NitroUI 0.3.0, so Android controls size themselves.
+ * `ViewState(view, measure)` is public in NitroUI, so Android controls size themselves.
  * With [fillWidth] the control takes the width it is offered. When unconstrained it takes
  * [defaultWidth], or its own natural width when [defaultWidth] is null.
  */

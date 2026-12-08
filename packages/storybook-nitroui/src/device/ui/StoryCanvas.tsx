@@ -59,7 +59,7 @@ function CanvasOverlay() {
           <ScrollViewContent layout={{ padding: 20 }}>
             <View layout={{ padding: 16, gap: 8, borderWidth: 1 }} style={{ background: theme.dark ? 0x2a1610ff : 0xfff0ebff, borderColor: theme.dark ? 0xff693326 : 0xffc3adff, cornerRadius: theme.radius }}>
               <Text fontSize={14} fontWeight="bold" color={theme.negativeText}>{status.title}</Text>
-              {/* Web's monospace `<pre>`. TODO: NitroUI's Text is neither selectable nor monospace, so the
+              {/* Web's monospace `<pre>`. TODO: NitroUI's Text is not selectable, so the
                   detail uses the native CodeEditor, read-only, which selects and copies like the web page. */}
               {status.description ? (
                 <CodeEditor

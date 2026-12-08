@@ -277,7 +277,7 @@ class BottomSheetLayout(context: Context) : CoordinatorLayout(context) {
   }
 
   // Keyboard dismissal.
-  // TODO: NitroUI 0.3 has no keyboardDismissMode, return-key event or imeOptions for TextInput, so the sheet does
+  // TODO: NitroUI 0.4 has no keyboardDismissMode, return-key event or imeOptions for TextInput, so the sheet does
   // what a native form does for the inputs inside it.
 
   override fun onAttachedToWindow() {
