@@ -11,7 +11,7 @@ if (enabled) globalThis.__STORYBOOK_NITROUI_RENDERS__ = () => Object.fromEntries
 
 /**
  * Counts renders of a chrome component, to check that editing args re-renders only the edited row
- * and the story root. Read the counts with `__STORYBOOK_NITROUI_RENDERS__()`, or see each render in
+ * and the story. Read the counts with `__STORYBOOK_NITROUI_RENDERS__()`, or see each render in
  * the log after setting `globalThis.__SBNUI_LOG_RENDERS__ = true` before Storybook starts.
  */
 export function useRenderCount(name: string) {

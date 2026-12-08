@@ -33,7 +33,6 @@ import { isJSON, parse, stringify } from 'telejson'
 import type { StorybookRuntime } from '../device/runtime'
 import { PLAY_FUNCTION_SKIPPED } from '../device/PreviewNitro'
 import { symbolicateStack } from '../device/symbolicate'
-import { canvasInsets } from '../device/ui/preview/canvasInsets'
 import { remotePresentation, remoteShowUi } from '../device/ui/preview/remotePresentation'
 import { installId } from './installId'
 import { checkArgs, checkGlobals, describeArgTypes, describeGlobals, ignoredGlobals } from './validate'
@@ -335,19 +334,11 @@ export class DeviceRemote {
   }
 
   private canvasFrame(): { frame?: Frame; visible: boolean; window?: { width: number; height: number } } {
-    // CanvasRoot keeps the native view it renders into; it is private to the renderer.
+    // CanvasRoot keeps the native view the story renders into, inside the chrome's insets; it is private to the renderer.
     const view = (this.runtime.view.root as unknown as { attachedTo?: NativeView }).attachedTo
     if (view === undefined) return { visible: false }
     try {
-      const full = view.getFrameInWindow()
-      // The canvas view fills the screen under the chrome; the story sits inside the chrome's insets.
-      const insets = canvasInsets.get()
-      const frame = {
-        x: full.x + insets.left,
-        y: full.y + insets.top,
-        width: Math.max(0, full.width - insets.left - insets.right),
-        height: Math.max(0, full.height - insets.top - insets.bottom),
-      }
+      const frame = view.getFrameInWindow()
       // The topmost ancestor is the window's root view, the size of the screen in points.
       let root: NativeView = view
       while (root.parent !== undefined) root = root.parent

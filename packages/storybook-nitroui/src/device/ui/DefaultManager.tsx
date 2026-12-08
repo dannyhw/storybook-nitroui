@@ -19,7 +19,7 @@ export const DESKTOP_MIN_WIDTH = 600
  * While a web Storybook drives the device, both show the story alone (`useRemotePresentation`): the web
  * has its own sidebar and panels, and its live video shows this screen.
  *
- * In both, the canvas is never remounted when the selection changes: only the story root re-renders.
+ * In both, the canvas is never remounted when the selection changes: only the story re-renders.
  */
 export function DefaultManager() {
   useRenderCount('DefaultManager')

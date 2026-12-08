@@ -5,8 +5,8 @@ import type { CanvasRoot } from './CanvasRoot'
 export type { RenderContext } from 'storybook/internal/types'
 
 /**
- * The NitroUI renderer. Like `ReactRenderer`, but the canvas is a separate NitroUI React root
- * (`CanvasRoot`), not an `HTMLElement`.
+ * The NitroUI renderer. Like `ReactRenderer`, but the canvas is a `CanvasRoot` that the manager shows in its React root,
+ * not an `HTMLElement`.
  */
 export interface NitroRenderer extends Renderer {
   component: ComponentType<this['T']>

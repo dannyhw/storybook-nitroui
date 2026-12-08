@@ -19,7 +19,10 @@ export type CanvasStatus =
  * canvas should show (story, spinner or error) through a store the manager's canvas reads.
  */
 export class NitroView implements View<CanvasRoot> {
-  readonly root = new CanvasRoot()
+  readonly root = new CanvasRoot((error) => {
+    const { message, stack } = error instanceof Error ? error : { message: String(error), stack: undefined }
+    this.showErrorDisplay({ message, stack })
+  })
   readonly status = new Store<CanvasStatus>({ type: 'idle' })
 
   /** Called with each story core is about to render, before the render starts. */

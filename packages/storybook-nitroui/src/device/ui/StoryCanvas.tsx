@@ -1,6 +1,7 @@
-import { useCallback, useMemo, type ComponentProps } from 'react'
-import { ScrollView, ScrollViewContent, Text, useRootContext, View, type ViewSpec } from 'nitro-ui-renderer'
+import { useCallback, useMemo, type ComponentProps, type ReactNode } from 'react'
+import { ScrollView, ScrollViewContent, Text, View, type ViewSpec } from 'nitro-ui-renderer'
 import { CodeEditor } from 'storybook-nitroui-controls'
+import { CanvasHost, type CanvasRoot } from '../../renderer/CanvasRoot'
 import { useCanvasStatus, useStoryIndex } from '../hooks'
 import { getStorybook } from '../runtime'
 import { useStore } from '../Store'
@@ -10,36 +11,52 @@ import { mainConfigPath } from './sidebar/StoryTree'
 import { useTheme } from './theme'
 
 /**
- * Hosts the story root. The story renders into the inner view through its own React root; this
- * component never re-renders on arg changes, only when the canvas status changes.
+ * Shows the story canvas: the story, rendered in this React root by `CanvasHost`, and the loading,
+ * error and empty overlays. It re-renders when the chrome's insets change, never on arg changes; the
+ * story re-renders on its own.
  *
- * The default manager renders it full screen under its chrome and reports what the chrome covers
- * with `setCanvasInsets`; the story and the loading and error overlays stay inside those insets.
+ * It lays the story out in whatever space its `layout` gives it, so a custom manager can place it in
+ * a flex cell. The default manager renders it full screen under its chrome instead and reports what
+ * the chrome covers with `setCanvasInsets`, so sheets that move every frame don't re-render the layout.
  */
 export function StoryCanvas({ layout }: { layout?: ComponentProps<typeof View>['layout'] }) {
-  const controller = useRootContext()
-  const attach = useCallback((view: ViewSpec | null) => {
-    if (view !== null) getStorybook().view.root.attach(view, controller)
-  }, [controller])
+  const root = getStorybook().view.root
   return (
     <View layout={{ flex: 1, ...layout }}>
-      {/* Absolute at the origin, so the story root can lay itself out as a root without moving. */}
-      <View ref={attach} layout={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
-      <CanvasOverlay />
+      <CanvasFrame root={root}>
+        <CanvasHost root={root} />
+        <CanvasOverlay />
+      </CanvasFrame>
     </View>
   )
 }
 
+/**
+ * The part of the canvas the chrome leaves uncovered. Its children are elements `StoryCanvas`
+ * created, so a moving sheet re-renders this view only, and the story is laid out again in its new frame.
+ */
+function CanvasFrame({ root, children }: { root: CanvasRoot; children: ReactNode }) {
+  const insets = useStore(canvasInsets, (value) => value)
+  // The cleanup clears the view only if a newer canvas has not replaced it.
+  const ref = useCallback((view: ViewSpec | null) => (view === null ? undefined : root.setView(view)), [root])
+  return (
+    <View ref={ref} layout={{ position: 'absolute', left: insets.left, top: insets.top, right: insets.right, bottom: insets.bottom }}>
+      {children}
+    </View>
+  )
+}
+
+const fill = { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 } as const
+
 function CanvasOverlay() {
   const status = useCanvasStatus()
   const theme = useTheme()
-  const insets = useStore(canvasInsets, (value) => value)
   const empty = useStoryIndexEmpty()
   // An empty index replaces whatever the last story left behind (core shows "after HMR" errors when
   // the selected story's file goes away), like web's empty sidebar.
   if (empty || status.type === 'noPreview') {
     return (
-      <View layout={{ position: 'absolute', left: insets.left, top: insets.top, right: insets.right, bottom: insets.bottom, justifyContent: 'center' }} style={{ background: theme.appContentBg }}>
+      <View layout={{ ...fill, justifyContent: 'center' }} style={{ background: theme.appContentBg }}>
         {empty ? (
           <EmptyMessage
             title="Your Storybook is empty"
@@ -53,7 +70,7 @@ function CanvasOverlay() {
   }
   if (status.type === 'error') {
     return (
-      <View layout={{ position: 'absolute', left: insets.left, top: insets.top, right: insets.right, bottom: insets.bottom }} style={{ background: theme.appContentBg }}>
+      <View layout={fill} style={{ background: theme.appContentBg }}>
         {/* Long messages and stacks scroll inside the canvas instead of running past the card. */}
         <ScrollView layout={{ flex: 1 }}>
           <ScrollViewContent layout={{ padding: 20 }}>
@@ -78,7 +95,7 @@ function CanvasOverlay() {
   }
   if (status.type === 'preparing') {
     return (
-      <View layout={{ position: 'absolute', left: insets.left, right: insets.right, bottom: insets.bottom + 12, alignItems: 'center' }}>
+      <View layout={{ position: 'absolute', left: 0, right: 0, bottom: 12, alignItems: 'center' }}>
         <Text fontSize={13} color={theme.textMutedColor}>Loading story…</Text>
       </View>
     )

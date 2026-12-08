@@ -520,7 +520,7 @@ component, merged over `nativeControls`. `persist` (default `true`) saves and re
 - `preview`: a DOM-free `PreviewWithSelection`.
 - `manager`: a `ManagerStore` with state `{ index, storyId, stories[id]: { args, initialArgs, argTypes, parameters }, globals, globalTypes }`.
   Its methods are `selectStory(id)`, `updateArgs(id, args)`, `resetArgs(id, argNames?)` and `updateGlobals(globals)`.
-- `view`: a `NitroView` with `root` (the story's own React root) and `status` (a `Store` of the canvas state: idle, preparing, rendering, main or error).
+- `view`: a `NitroView` with `root` (the story canvas, which `StoryCanvas` shows) and `status` (a `Store` of the canvas state: idle, preparing, rendering, main or error).
 - `loadedStoryFiles`: the set of story files that have been imported.
 
 Hooks:
@@ -532,7 +532,8 @@ Hooks:
 
 Components:
 
-- `StoryCanvas`: hosts the story root and the loading and error overlay.
+- `StoryCanvas`: shows the story and the loading and error overlay. It lays the story out in whatever
+  space its `layout` prop gives it, so a custom manager can place it in a flex cell.
 - `PhoneLayout` and `DesktopLayout`: the two layouts `DefaultManager` picks between by width.
 - `Sidebar` (`onSelect`, `trailing`, `bottomPadding`): the logo header and `StoryTree`
   (`onSelect`, `highlightSelection`). `StorybookLogo` is web's logo.
@@ -541,8 +542,9 @@ Components:
 - `Icon` draws an icon from `storybookIcons`, the generated `@storybook/icons` set.
 - `useTheme()` returns the web theme tokens for the current appearance.
 - `nativeControls`: the default control widgets, from `storybook-nitroui-controls`.
-- `setCanvasInsets({ top, left, right, bottom })` and the `canvasInsets` store: tell the story how
-  much of the screen your own chrome covers, so it stays clear of it.
+- `setCanvasInsets({ top, left, right, bottom })` and the `canvasInsets` store: for chrome drawn over
+  `StoryCanvas`, tell it how much of the canvas the chrome covers, so the story stays clear of it. The
+  default manager uses them so that sheets moving every frame don't re-render its layout.
   `setCanvasBottomInset` and `setCanvasHorizontalInsets` set some of the edges.
 - `Control` and `TextControl`, plus `ControlsContext`, `ControlRegistry`, `ControlProps` and `controlType`.
 
@@ -575,12 +577,10 @@ Each is marked with a `// TODO:` in the source.
 
 - NitroUI's dev server has no route or middleware hook, so `src/server/dev-server.ts` re-implements its protocol (`/client.js`, `/app.js`, `/hmr`, `/symbolicate`, `/open-in-editor`, `/assets`) with Storybook's entry and virtual modules added. It runs the app's `bundler.plugins` (NitroUI 0.4) like the stock server, but plugins cannot add the routes the device connects to.
 - `refreshPlugin` and `optimizeNitroReexports` are not exported from `nitro-ui-bundler`. The first is copied and the second is loaded by file path.
-- `renderRoot` renders only into a view controller's view, and the story renders in a second React root, so `renderRoot` gets a proxy controller whose `view` is the canvas view. Two roots are also why React warns about concurrent renderers (#52). Rendering the story in the manager's root needs no NitroUI change (#63).
 - The console formatter `JSON.stringify`s whole objects, and Storybook objects run Hermes out of memory. Console output is bounded in `src/device/shims.ts`.
 - Hermes lacks `EventTarget`, `Event`, `CustomEvent`, `crypto.getRandomValues` and `structuredClone`, and NitroUI sets `process.env` to a string, while Storybook's preview code needs an object. These are shimmed in `src/device/shims.ts`.
 - `setTimeout` and `setInterval` take only `(callback, ms)` and drop extra arguments. The timer guards in `src/remote/device.ts` bind them, so they reach the callback while a story render is captured, but not otherwise.
 - `TextInput` has no `smartQuotesType`, so raw JSON fields straighten quotes and dashes in `onBeforeTextChange`.
-- The story's second root lays itself out on its own commits and when the screen's controller resizes, not when the canvas view moves (#63). The canvas fills the screen, and the space the bar, sheets, sidebar and panel cover is passed to the story through a store that its environment decorator reads.
 - NitroUI has no incoming URL API, so there are no deep links.
 - `TextInput` has no return-key event, return key type or `keyboardDismissMode`, so the sheets in `storybook-nitroui-containers` dismiss the keyboard natively (taps and drags outside the input, Return, collapsing and closing), and a "Done" button calls `Keyboard.dismiss()`.
 - `Text` is not selectable, so the canvas error card shows its message detail and stack in a read-only native `CodeEditor`, which can be selected and copied. (`Text` can use a bundled monospace `.ttf` through its `font` prop; selection is what it lacks.)
