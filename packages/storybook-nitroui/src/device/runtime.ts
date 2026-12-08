@@ -83,6 +83,11 @@ function createRuntime(): StorybookRuntime {
     selectionStore,
     view,
   })
+  // An error that escaped the story's own error boundary is still the story's error.
+  view.root.onError = (error) => {
+    const storyId = (preview as unknown as { currentSelection?: { storyId: string } }).currentSelection?.storyId ?? manager.get().storyId ?? ''
+    preview.renderException(storyId, error instanceof Error ? error : new Error(String(error)))
+  }
 
   const total = new Set(Object.values(storyIndex.entries).map((entry) => entry.importPath)).size
   channel.once(STORY_RENDERED, (storyId: string) => {

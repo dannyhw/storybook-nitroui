@@ -80,9 +80,16 @@ export function createPreview(options: {
       reportStoryError(error, () => super.renderStoryLoadingException(storySpecifier, error))
     }
 
-    // Core reloads the page when a render won't tear down. There is no page; the abort is enough.
+    // Core's teardown gives a render that is still in progress three timer ticks, then reloads the page
+    // and waits forever. A render here waits for the canvas to commit it, which can take longer: an arg
+    // update renders as a transition in the manager's React root, and a custom manager may not show
+    // the canvas at all for a while. So wait for the render to finish first.
     teardownRender: TeardownRender = async (render, options) => {
       this.storyRenders = this.storyRenders.filter((r) => r !== render)
+      // Cancel first, as core's teardown does, so loaders and play see the abort while we wait.
+      const pending = render as { isPending?: () => boolean; cancelRender?: () => void } | undefined
+      pending?.cancelRender?.()
+      while (pending?.isPending?.() === true) await new Promise<void>((resolve) => setTimeout(() => resolve(), 16))
       await render?.teardown?.(options)
     }
   }

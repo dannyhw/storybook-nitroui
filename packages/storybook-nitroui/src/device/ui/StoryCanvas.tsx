@@ -12,8 +12,8 @@ import { useTheme } from './theme'
 
 /**
  * Shows the story canvas: the story, rendered in this React root by `CanvasHost`, and the loading,
- * error and empty overlays. It re-renders when the chrome's insets change, never on arg changes; the
- * story re-renders on its own.
+ * error and empty overlays. Only its inner frame re-renders when the chrome's insets change, and only
+ * the overlay when the canvas status changes; the story re-renders on its own, never through it.
  *
  * It lays the story out in whatever space its `layout` gives it, so a custom manager can place it in
  * a flex cell. The default manager renders it full screen under its chrome instead and reports what

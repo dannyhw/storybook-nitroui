@@ -1,4 +1,4 @@
-import { Component, memo, startTransition, useLayoutEffect, useState, type ReactElement } from 'react'
+import { Component, memo, startTransition, Suspense, useLayoutEffect, useState, type ReactElement } from 'react'
 import type { ViewSpec } from 'nitro-ui-renderer'
 
 type Listener = () => void
@@ -13,18 +13,24 @@ type Setter = (state: HostState) => void
  * re-render the story subtree only, never the manager chrome.
  */
 export class CanvasRoot {
-  private setState: Setter | undefined
+  /** The mounted hosts, oldest first. The last one shows the story. */
+  private hosts: Setter[] = []
   private attachedTo: ViewSpec | undefined
   private current: ReactElement | null = null
   private sequence = 0
   private waiting: { sequence: number; done: Listener }[] = []
 
   /**
-   * @param onError Shows an error that escaped the story's own error boundary in `renderToCanvas`
-   * (for example one thrown while it reported the story's error), so it stops at the canvas instead of
-   * unmounting the manager around it.
+   * Reports an error that escaped the story's own error boundary in `renderToCanvas` (for example one
+   * thrown while it reported the story's error), so it stops at the canvas instead of unmounting the
+   * manager around it. The runtime reports it as the story's error.
+   * @internal
    */
-  constructor(readonly onError: (error: unknown) => void = noop) {}
+  onError: (error: unknown) => void = noop
+
+  private get setState(): Setter | undefined {
+    return this.hosts.at(-1)
+  }
 
   /**
    * Sets the native view the story renders into, which `remote/device.ts` crops screenshots to, and
@@ -66,19 +72,20 @@ export class CanvasRoot {
   }
 
   /**
-   * Called by the `CanvasHost` that shows the canvas. It shows the current story: the last render
-   * made before it mounted, or, when the manager remounts its canvas (for example after navigating
-   * back and forth), the story the old host showed. Returns the disconnect for the host's unmount.
+   * Called by a mounted `CanvasHost`. It shows the current story: the last render made before it
+   * mounted, or, when the manager remounts its canvas (for example after navigating back and forth),
+   * the story the old host showed. A second canvas takes the story over, and the one that showed it is
+   * emptied until the second unmounts. Returns the disconnect for the host's unmount.
    * @internal
    */
   connect(setState: Setter): Listener {
-    // A second canvas takes the story over, and the one that showed it is emptied.
-    const previous = this.setState
-    this.setState = setState
-    previous?.({ element: null, sequence: 0 })
+    this.setState?.({ element: null, sequence: 0 })
+    this.hosts.push(setState)
     setState({ element: this.current, sequence: this.sequence })
     return () => {
-      if (this.setState === setState) this.setState = undefined
+      const active = this.setState === setState
+      this.hosts = this.hosts.filter((host) => host !== setState)
+      if (active) this.setState?.({ element: this.current, sequence: this.sequence })
     }
   }
 
@@ -102,10 +109,21 @@ export class CanvasRoot {
 export const CanvasHost = memo(function CanvasHost({ root }: { root: CanvasRoot }) {
   const [state, setState] = useState<HostState>({ element: null, sequence: 0 })
   useLayoutEffect(() => root.connect(setState), [root])
-  // NitroUI lays the tree out before layout effects run, so the story is also laid out by then.
-  useLayoutEffect(() => root.committed(setState, state.sequence), [root, state.sequence])
-  return <CanvasBoundary element={state.element} onError={root.onError} />
+  // A story that suspends without a boundary of its own would otherwise hold up the manager's whole
+  // root. `Settle` sits inside the boundary, so a render counts as done only once the story shows.
+  return (
+    <Suspense fallback={null}>
+      <CanvasBoundary element={state.element} onError={root.onError} />
+      <Settle root={root} setState={setState} sequence={state.sequence} />
+    </Suspense>
+  )
 })
+
+/** Settles the renders up to `sequence` after they commit. NitroUI lays the tree out before layout effects run. */
+function Settle({ root, setState, sequence }: { root: CanvasRoot; setState: Setter; sequence: number }) {
+  useLayoutEffect(() => root.committed(setState, sequence), [root, setState, sequence])
+  return null
+}
 
 /** The last stop before the manager: catches what the story's boundary let through, until the next render. */
 class CanvasBoundary extends Component<{ element: ReactElement | null; onError: (error: unknown) => void }, { element: ReactElement | null; failed: boolean }> {

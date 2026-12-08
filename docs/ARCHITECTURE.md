@@ -95,6 +95,8 @@ app's tsconfig `include` (`launch/tsconfig.ts`), writes a section for coding age
    manager's React root, and `CanvasHost` keeps the story element in its own state, so the story renders as a
    subtree of the manager. Each render is numbered; the render resolves once `CanvasHost` commits it or a
    later one (a transition a newer render replaces never commits itself), and core emits `STORY_RENDERED`.
+   A `Suspense` and an error boundary in `CanvasHost` keep a story that suspends or throws past its own
+   boundary from holding up or unmounting the manager.
 
 ## 4. An arg edit's journey
 
@@ -108,9 +110,10 @@ to MMKV (coalesced, 300 ms).
 
 The chrome does not re-render because only `CanvasHost` holds the story element (the story shares the
 manager's React root, but an arg change sets `CanvasHost`'s state only), `ArgsPanel` subscribes only to the
-visible row keys and a `modified` flag, each `ArgRow` is memoised and selects its own value, `StoryCanvas`
-selects only the canvas status, and both layouts render one `StoryCanvas` that never remounts. A dev-only
-render counter (`useRenderCount`, `__STORYBOOK_NITROUI_RENDERS__()`) checks this.
+visible row keys and a `modified` flag, each `ArgRow` is memoised and selects its own value, `StoryCanvas`'s
+overlay selects only the canvas status and its frame only the insets, and both layouts render one
+`StoryCanvas` that never remounts. A dev-only render counter (`useRenderCount`, `__STORYBOOK_NITROUI_RENDERS__()`)
+checks this.
 
 ## 5. The on-device UI layer
 
