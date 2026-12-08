@@ -1,5 +1,24 @@
 # storybook-nitroui
 
+## 0.6.0
+
+### Minor Changes
+
+- [#55](https://github.com/dannyhw/storybook-nitroui/pull/55) [`3ad4746`](https://github.com/dannyhw/storybook-nitroui/commit/3ad4746df05d3c8b82477d9fb351600d4b2e2564) Thanks [@dannyhw](https://github.com/dannyhw)! - Agents can control more of the device. Two new tools: `wait-for-device` waits for the app to connect after a launch or reload, and `set-device-ui` shows the app's own Storybook UI, shows the story alone (with the default manager), or leaves the choice to the web previews again (`POST /device-ui` in the HTTP API). `select-story`, `set-args` and `screenshot` take `remount` and `timeoutMs`, `screenshot` also takes `resetArgs`, and `set-globals` takes `timeoutMs`. `get-state` and `GET /state` report `deviceUi`. `set-device-ui` true also leaves a saved fullscreen in the default layouts, without changing it, and hides their Fullscreen button while it is set. Toggling **Device UI** in a web preview clears the agent's choice for the devices that preview shows. Render `timeoutMs` is limited to 120000. `storybook tools` and `nitro-storybook test` make their API calls without Node's 300 s fetch limit, so a long `wait-for-device` runs to its own timeout. `useRemoteShowUi` and `remoteShowUi` are exported for custom managers.
+
+- [#62](https://github.com/dannyhw/storybook-nitroui/pull/62) [`42037f0`](https://github.com/dannyhw/storybook-nitroui/commit/42037f020ea6b9ffa02cb4604b4f3dba06264020) Thanks [@dannyhw](https://github.com/dannyhw)! - Targets Storybook 11.0.3 and NitroUI 0.4.0. Update `storybook`, `@storybook/*` and the NitroUI SDK packages together. NitroUI 0.4.0 needs no native project changes.
+  
+  The device bundles from `storybook dev` and `storybook build` run the Rolldown plugins listed in `app.json` `bundler.plugins` and resolve packages through the `nitro-ui` export condition, as `nitro-ui start` and `nitro-ui bundle` do. Before, they skipped both.
+  
+  The device's Controls follow changes to a component's props. When core refreshes a component's docgen after an edit to the component or to a file it imports, the device gets the new argTypes, and the story on screen shows them, without a story file edit or a reload.
+
+### Patch Changes
+
+- [#58](https://github.com/dannyhw/storybook-nitroui/pull/58) [`7de87f6`](https://github.com/dannyhw/storybook-nitroui/commit/7de87f67fc1cf46d509b86578ff06ffd1402a1f2) Thanks [@dannyhw](https://github.com/dannyhw)! - Overlapping render requests for one device no longer fail with HTTP 500. The server sends a device one render at a time, in the order the requests arrive, and a request's timeout starts with its own render instead of while it waits behind others. Each request still renders on its own and gets its own result. Screenshots and test stories hold the device from their render to their capture, and the `adb` and `simctl` calls behind them now time out. A device that disconnects during a call answers 503, and one that doesn't answer in time 504, instead of 500. This covers the HTTP API, the MCP tools and `storybook tools nitroui`.
+- Updated dependencies []:
+  - storybook-nitroui-containers@0.6.0
+  - storybook-nitroui-controls@0.6.0
+
 ## 0.5.2
 
 ### Patch Changes
