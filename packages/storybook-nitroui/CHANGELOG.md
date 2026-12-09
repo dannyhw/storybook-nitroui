@@ -1,5 +1,26 @@
 # storybook-nitroui
 
+## 0.7.0
+
+### Minor Changes
+
+- [#67](https://github.com/dannyhw/storybook-nitroui/pull/67) [`8c0f6b8`](https://github.com/dannyhw/storybook-nitroui/commit/8c0f6b8c2c9dd1c0111a9b6a1fda1f39f9052957) Thanks [@dannyhw](https://github.com/dannyhw)! - The on-device story now renders in the manager's React root instead of a second NitroUI root. This removes React's "multiple renderers concurrently rendering the same context provider" warning while args change quickly. `StoryCanvas` lays the story out in whatever space its `layout` gives it, so a custom manager can place it anywhere, a flex cell included. Stories now see the manager's React contexts.
+  
+  Breaking: `setCanvasInsets`, `setCanvasBottomInset`, `setCanvasHorizontalInsets`, `canvasInsets` and `CanvasInsets` are removed; give `StoryCanvas` a `layout` instead. On phones the sheets now slide over the story instead of pushing it up.
+
+### Patch Changes
+
+- [#67](https://github.com/dannyhw/storybook-nitroui/pull/67) [`8c0f6b8`](https://github.com/dannyhw/storybook-nitroui/commit/8c0f6b8c2c9dd1c0111a9b6a1fda1f39f9052957) Thanks [@dannyhw](https://github.com/dannyhw)! - On Android, dragging a dismissible `BottomSheet` without a collapsed detent more than halfway below its lowest detent now dismisses it, as on iOS, instead of snapping back. The Android drag handle is 22dp tall, like iOS's header, instead of Material's 48dp, so the content starts closer to the top. In the phone manager, the whole bottom bar up to the right-hand buttons opens the navigation sheet, not just the story name.
+
+- [#67](https://github.com/dannyhw/storybook-nitroui/pull/67) [`8c0f6b8`](https://github.com/dannyhw/storybook-nitroui/commit/8c0f6b8c2c9dd1c0111a9b6a1fda1f39f9052957) Thanks [@dannyhw](https://github.com/dannyhw)! - The phone manager keeps a closed sheet's content hidden with React's `Activity`, so the sidebar and the addon panel render only when idle while closed: they no longer delay the first story at launch (about 660 ms of rendering before the first story on an Android emulator, now about 300 ms) or a story switch. The addon panel keeps a tab mounted after its first visit, so switching tabs no longer recreates the panel's native views. The story tree's dev-only slow-row warning is skipped for the first, cold bind of every row type, not only the first row.
+
+- [#67](https://github.com/dannyhw/storybook-nitroui/pull/67) [`8c0f6b8`](https://github.com/dannyhw/storybook-nitroui/commit/8c0f6b8c2c9dd1c0111a9b6a1fda1f39f9052957) Thanks [@dannyhw](https://github.com/dannyhw)! - Every `Text` in the on-device Storybook UI now picks its iOS renderer: single-line labels (tabs, headers, tree rows, the bar's story name, counts) use `iosRenderer="core-text"` with `numberOfLines={1}`, which measures and draws faster, and text that can wrap keeps `iosRenderer="label"`. This also silences NitroUI's dev-only renderer hints in the console.
+
+- [#70](https://github.com/dannyhw/storybook-nitroui/pull/70) [`6c2c601`](https://github.com/dannyhw/storybook-nitroui/commit/6c2c60122dd41dca48b0514518ec054d02d97402) Thanks [@dannyhw](https://github.com/dannyhw)! - Scroll views inside a `BottomSheet` now scroll at every detent on iOS and Android, instead of raising the sheet to its full height first. At the top of their content, dragging down still lowers the sheet, and the header still drags it up and down.
+- Updated dependencies [[`8c0f6b8`](https://github.com/dannyhw/storybook-nitroui/commit/8c0f6b8c2c9dd1c0111a9b6a1fda1f39f9052957), [`d83b857`](https://github.com/dannyhw/storybook-nitroui/commit/d83b85736e9b6491671d0c3baf62fe0cd025585a), [`6c2c601`](https://github.com/dannyhw/storybook-nitroui/commit/6c2c60122dd41dca48b0514518ec054d02d97402)]:
+  - storybook-nitroui-containers@0.7.0
+  - storybook-nitroui-controls@0.7.0
+
 ## 0.6.0
 
 ### Minor Changes
