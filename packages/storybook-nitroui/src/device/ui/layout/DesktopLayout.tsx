@@ -1,11 +1,10 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useState } from 'react'
 import { Text, useSafeAreaInsets, View } from 'nitro-ui-renderer'
 import type { StoryId } from 'storybook/internal/types'
 import { useStorybookApi } from '../../hooks'
 import { BottomBarIcon, BottomBarToggleIcon, CloseIcon, ExpandIcon, MenuIcon, SidebarAltIcon } from '../icons/storybookIcons'
 import { Inspector } from '../Inspector'
 import { useRenderCount } from '../perf'
-import { setCanvasInsets } from '../preview/canvasInsets'
 import { useRemotePresentation, useRemoteShowUi } from '../preview/remotePresentation'
 import { IconButton } from '../primitives'
 import { readUiValue, writeUiValue } from '../session'
@@ -42,8 +41,7 @@ function useSavedState<T>(key: string, initial: () => T) {
 /**
  * The tablet and landscape manager, after web Storybook's desktop layout: the sidebar on the left,
  * a toolbar above the story, and the addon panel at the bottom or on the right, which its tab bar
- * moves and hides like web's. The canvas stays full screen under the chrome, which reports what it
- * covers as canvas insets. Sidebar, panel, panel position and fullscreen are saved with the session.
+ * moves and hides like web's. The canvas fills the space the chrome leaves. Sidebar, panel, panel position and fullscreen are saved with the session.
  */
 export function DesktopLayout() {
   useRenderCount('DesktopLayout')
@@ -73,22 +71,20 @@ export function DesktopLayout() {
   const position = savedPosition === 'right' && fitsRight ? 'right' : 'bottom'
   const toolbarBottom = fullscreen ? insets.top : insets.top + TOOLBAR_HEIGHT
 
-  useEffect(() => {
-    setCanvasInsets({
-      top: toolbarBottom,
-      left: showSidebar ? sidebarWidth + 1 : insets.left,
-      right: showPanel && position === 'right' ? panelWidth + insets.right + 1 : insets.right,
-      bottom: showPanel && position === 'bottom' ? panelHeight + insets.bottom + 1 : insets.bottom,
-    })
-  }, [toolbarBottom, showSidebar, sidebarWidth, showPanel, position, panelWidth, panelHeight, insets.left, insets.right, insets.bottom])
-  useEffect(() => () => setCanvasInsets({ top: 0, left: 0, right: 0, bottom: 0 }), [])
-
   const select = useCallback((storyId: StoryId) => api.selectStory(storyId), [api])
   const mainLeft = showSidebar ? sidebarWidth + 1 : 0
 
   return (
     <View layout={{ flex: 1 }} style={{ background }}>
-      <StoryCanvas layout={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
+      <StoryCanvas
+        layout={{
+          position: 'absolute',
+          top: toolbarBottom,
+          left: showSidebar ? sidebarWidth + 1 : insets.left,
+          right: showPanel && position === 'right' ? panelWidth + insets.right + 1 : insets.right,
+          bottom: showPanel && position === 'bottom' ? panelHeight + insets.bottom + 1 : insets.bottom,
+        }}
+      />
       {showSidebar ? (
         <View
           layout={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: sidebarWidth + 1, paddingLeft: insets.left, paddingTop: insets.top }}

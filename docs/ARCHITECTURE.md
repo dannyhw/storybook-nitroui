@@ -111,7 +111,7 @@ to MMKV (coalesced, 300 ms).
 The chrome does not re-render because only `CanvasHost` holds the story element (the story shares the
 manager's React root, but an arg change sets `CanvasHost`'s state only), `ArgsPanel` subscribes only to the
 visible row keys and a `modified` flag, each `ArgRow` is memoised and selects its own value, `StoryCanvas`'s
-overlay selects only the canvas status and its frame only the insets, and both layouts render one
+overlay selects only the canvas status, and both layouts render one
 `StoryCanvas` that never remounts. A dev-only render counter (`useRenderCount`, `__STORYBOOK_NITROUI_RENDERS__()`)
 checks this.
 
@@ -125,11 +125,11 @@ checks this.
   (Controls, Actions, Globals). At the medium detent the story stays visible and interactive above the
   sheet. From 600 up it renders `DesktopLayout`: sidebar, toolbar and the addon panel at the bottom or on
   the right (400 pt wide; it moves to the bottom when it and a 360 pt canvas do not fit).
-- The canvas fills the screen under the chrome in both layouts; the chrome reports what it covers on each
-  edge through `setCanvasInsets()`, and `StoryCanvas` places the story and its overlays inside those insets,
-  so a moving sheet re-renders that one view. A custom manager can instead lay `StoryCanvas` out in a flex
-  cell: the story is laid out in the manager's tree, so it follows its view.
-- Stores (`Store<T>` + `useSyncExternalStore`): `ManagerStore`, `NitroView.status`, `canvasInsets`,
+- Each layout gives `StoryCanvas` the space its chrome leaves: on phones, below the status bar and above
+  the bottom bar, with the sheets sliding over the story without moving it; on tablets, beside the sidebar
+  and the panel and below the toolbar. The story is laid out in the manager's tree, so a custom manager
+  can place `StoryCanvas` anywhere, a flex cell included.
+- Stores (`Store<T>` + `useSyncExternalStore`): `ManagerStore`, `NitroView.status`,
   `actionsStore`, story globals, `modifiedStories`.
 - Hooks shaped like `storybook/manager-api`: `useStorybookState`, `useArgs`, `useArgTypes`, `useGlobals`,
   `useGlobalTypes`, `useParameter`, `useCanvasStatus`, `useStorybookApi`, and more.

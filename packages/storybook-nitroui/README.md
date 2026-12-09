@@ -431,8 +431,8 @@ It uses web's light and dark theme tokens and follows the system appearance.
     - Picking a story updates the preview behind the sheet.
     - The sheet stays open at its medium height.
   - **Addons sheet**: web's addon panel, with the Controls, Actions and Globals tabs.
-  - At the medium height the story stays visible and interactive, and moves up by the height the
-    sheet covers.
+  - At the medium height the story above the sheet stays visible and interactive. The sheet slides
+    over the story; the story doesn't move.
   - A sheet closes when you drag it down, tap outside it or tap its close button.
   - While a field in a sheet has the keyboard, the sheet sits above the keyboard and a "Done" button shows
     in its header. Tapping or dragging anywhere else, scrolling, dragging, collapsing or closing the sheet,
@@ -542,10 +542,6 @@ Components:
 - `Icon` draws an icon from `storybookIcons`, the generated `@storybook/icons` set.
 - `useTheme()` returns the web theme tokens for the current appearance.
 - `nativeControls`: the default control widgets, from `storybook-nitroui-controls`.
-- `setCanvasInsets({ top, left, right, bottom })` and the `canvasInsets` store: for chrome drawn over
-  `StoryCanvas`, tell it how much of the canvas the chrome covers, so the story stays clear of it. The
-  default manager uses them so that sheets moving every frame don't re-render its layout.
-  `setCanvasBottomInset` and `setCanvasHorizontalInsets` set some of the edges.
 - `Control` and `TextControl`, plus `ControlsContext`, `ControlRegistry`, `ControlProps` and `controlType`.
 
 Channel events:

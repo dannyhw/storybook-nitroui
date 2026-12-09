@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useState } from 'react'
 import { Text, useSafeAreaInsets, View } from 'nitro-ui-renderer'
 import { Accessible, BottomSheet, type SheetDetent } from 'storybook-nitroui-containers'
 import type { StoryId } from 'storybook/internal/types'
@@ -7,7 +7,6 @@ import { Icon } from '../icons/Icon'
 import { BottomBarToggleIcon, CloseIcon, ExpandIcon, MenuIcon } from '../icons/storybookIcons'
 import { Inspector } from '../Inspector'
 import { useRenderCount } from '../perf'
-import { setCanvasInsets } from '../preview/canvasInsets'
 import { useRemotePresentation, useRemoteShowUi } from '../preview/remotePresentation'
 import { IconButton, useTap } from '../primitives'
 import { readUiValue, writeUiValue } from '../session'
@@ -26,7 +25,7 @@ const SHEET_DETENTS: SheetDetent[] = ['medium', 'large']
  * The phone manager, after web Storybook's mobile UI and React Native Storybook: the story fills the
  * screen, a slim bottom bar opens the navigation sheet (the web sidebar) and the addons sheet (the
  * web addon panel). Both are native non-modal sheets: at their medium height the story stays
- * visible and interactive above them, and moves up by the height they cover. Fullscreen hides the
+ * visible and interactive above them, and the sheets cover it without moving it. Fullscreen hides the
  * bar and leaves a small button to bring it back. Which sheet is open, its height and fullscreen are
  * saved with the session. While a web Storybook drives the device, only the story shows: no bar,
  * sheets or button, and the sheets come back as they were.
@@ -56,26 +55,8 @@ export function PhoneLayout() {
     if (next) setSheet('none')
   }
 
-  // The story sits below the status bar and above the bar or the open sheet, whichever is taller.
-  // Sheet heights go straight to the inset store, so moving a sheet never re-renders the chrome.
-  const covered = useRef({ navigation: 0, addons: 0 })
+  // The story sits below the status bar and above the bar; the sheets slide over it without moving it.
   const barHeight = fullscreen || presented ? 0 : BAR_HEIGHT + 1 + insets.bottom
-  const barHeightRef = useRef(barHeight)
-  barHeightRef.current = barHeight
-  const applyInsets = useCallback(() => {
-    const sheets = Math.max(covered.current.navigation, covered.current.addons)
-    setCanvasInsets({ top: insets.top, left: insets.left, right: insets.right, bottom: Math.max(barHeightRef.current, sheets) })
-  }, [insets.top, insets.left, insets.right])
-  useEffect(() => applyInsets(), [applyInsets, barHeight])
-  useEffect(() => () => setCanvasInsets({ top: 0, left: 0, right: 0, bottom: 0 }), [])
-  const onNavigationCovered = useCallback((height: number) => {
-    covered.current.navigation = height
-    applyInsets()
-  }, [applyInsets])
-  const onAddonsCovered = useCallback((height: number) => {
-    covered.current.addons = height
-    applyInsets()
-  }, [applyInsets])
 
   // A story picked in the sheet renders behind it; a full-height sheet lowers so the story shows.
   const select = useCallback((storyId: StoryId) => {
@@ -90,7 +71,7 @@ export function PhoneLayout() {
 
   return (
     <View layout={{ flex: 1 }} style={{ background: background }}>
-      <StoryCanvas layout={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
+      <StoryCanvas layout={{ position: 'absolute', left: insets.left, top: insets.top, right: insets.right, bottom: barHeight }} />
       {presented ? null : fullscreen ? (
         <ExitFullscreenButton onPress={() => setFullscreen(false)} />
       ) : (
@@ -113,7 +94,6 @@ export function PhoneLayout() {
         onDismiss={closeSheet}
         dismissOnDimTap
         backgroundColor={theme.appBg}
-        onCoveredHeightChange={onNavigationCovered}
       >
         <Sidebar onSelect={select} trailing={<IconButton icon={CloseIcon} label="Close menu" onPress={closeSheet} />} />
       </BottomSheet>
@@ -129,7 +109,6 @@ export function PhoneLayout() {
         onDismiss={closeSheet}
         dismissOnDimTap
         backgroundColor={theme.appContentBg}
-        onCoveredHeightChange={onAddonsCovered}
       >
         <Inspector trailing={<IconButton icon={CloseIcon} label="Close addon panel" onPress={closeSheet} />} />
       </BottomSheet>

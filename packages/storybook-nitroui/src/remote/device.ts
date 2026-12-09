@@ -334,7 +334,7 @@ export class DeviceRemote {
   }
 
   private canvasFrame(): { frame?: Frame; visible: boolean; window?: { width: number; height: number } } {
-    // CanvasRoot keeps the native view the story renders into, inside the chrome's insets; it is private to the renderer.
+    // CanvasRoot keeps the native view of the `StoryCanvas` showing the story; it is private to the renderer.
     const view = (this.runtime.view.root as unknown as { attachedTo?: NativeView }).attachedTo
     if (view === undefined) return { visible: false }
     try {

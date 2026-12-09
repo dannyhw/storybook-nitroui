@@ -1,47 +1,26 @@
-import { useCallback, useMemo, type ComponentProps, type ReactNode } from 'react'
+import { useCallback, useMemo, type ComponentProps } from 'react'
 import { ScrollView, ScrollViewContent, Text, View, type ViewSpec } from 'nitro-ui-renderer'
 import { CodeEditor } from 'storybook-nitroui-controls'
-import { CanvasHost, type CanvasRoot } from '../../renderer/CanvasRoot'
+import { CanvasHost } from '../../renderer/CanvasRoot'
 import { useCanvasStatus, useStoryIndex } from '../hooks'
 import { getStorybook } from '../runtime'
-import { useStore } from '../Store'
-import { canvasInsets } from './preview/canvasInsets'
 import { EmptyMessage } from './primitives'
 import { mainConfigPath } from './sidebar/StoryTree'
 import { useTheme } from './theme'
 
 /**
  * Shows the story canvas: the story, rendered in this React root by `CanvasHost`, and the loading,
- * error and empty overlays. Only its inner frame re-renders when the chrome's insets change, and only
- * the overlay when the canvas status changes; the story re-renders on its own, never through it.
- *
- * It lays the story out in whatever space its `layout` gives it, so a custom manager can place it in
- * a flex cell. The default manager renders it full screen under its chrome instead and reports what
- * the chrome covers with `setCanvasInsets`, so sheets that move every frame don't re-render the layout.
+ * error and empty overlays. It lays the story out in whatever space its `layout` gives it. Only the
+ * overlay re-renders when the canvas status changes; the story re-renders on its own, never through it.
  */
 export function StoryCanvas({ layout }: { layout?: ComponentProps<typeof View>['layout'] }) {
   const root = getStorybook().view.root
-  return (
-    <View layout={{ flex: 1, ...layout }}>
-      <CanvasFrame root={root}>
-        <CanvasHost root={root} />
-        <CanvasOverlay />
-      </CanvasFrame>
-    </View>
-  )
-}
-
-/**
- * The part of the canvas the chrome leaves uncovered. Its children are elements `StoryCanvas`
- * created, so a moving sheet re-renders this view only, and the story is laid out again in its new frame.
- */
-function CanvasFrame({ root, children }: { root: CanvasRoot; children: ReactNode }) {
-  const insets = useStore(canvasInsets, (value) => value)
-  // The cleanup clears the view only if a newer canvas has not replaced it.
+  // Screenshots crop to this view. The cleanup clears it only if a newer canvas has not replaced it.
   const ref = useCallback((view: ViewSpec | null) => (view === null ? undefined : root.setView(view)), [root])
   return (
-    <View ref={ref} layout={{ position: 'absolute', left: insets.left, top: insets.top, right: insets.right, bottom: insets.bottom }}>
-      {children}
+    <View ref={ref} layout={{ flex: 1, ...layout }}>
+      <CanvasHost root={root} />
+      <CanvasOverlay />
     </View>
   )
 }
