@@ -91,7 +91,13 @@ class BottomSheetLayout(context: Context) : CoordinatorLayout(context) {
     column.orientation = LinearLayout.VERTICAL
     header.orientation = LinearLayout.VERTICAL
     header.gravity = Gravity.CENTER_HORIZONTAL
-    header.addView(BottomSheetDragHandleView(context), LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+    // Material's handle is 48dp tall (a touch target), which leaves a large gap above the content. The header
+    // drags the sheet anyway, so the handle gets iOS's 22pt header: 9dp, the 4dp bar, 9dp.
+    val handle = BottomSheetDragHandleView(context)
+    val handlePadding = (9 * density).roundToInt()
+    handle.minimumHeight = 0
+    handle.setPadding(handle.paddingLeft, handlePadding, handle.paddingRight, handlePadding)
+    header.addView(handle, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
     titleView.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_TitleMedium)
     titleView.setTextColor(MaterialColors.getColor(context, com.google.android.material.R.attr.colorOnSurface, Color.BLACK))
     titleView.gravity = Gravity.CENTER
@@ -213,6 +219,13 @@ class BottomSheetLayout(context: Context) : CoordinatorLayout(context) {
       BottomSheetBehavior.STATE_COLLAPSED, BottomSheetBehavior.STATE_HALF_EXPANDED, BottomSheetBehavior.STATE_EXPANDED -> {
         val settled = SheetDetent.fromBehaviorState(state)
         if (settled !in allowed) {
+          if (settled == SheetDetent.COLLAPSED && dismissible && isOpen) {
+            // Dragged closer to the collapsed position than to the lowest allowed detent: dismiss, as iOS does
+            // when the sheet is let go past halfway below its lowest detent.
+            behavior.isHideable = true
+            behavior.state = BottomSheetBehavior.STATE_HIDDEN
+            return
+          }
           // Material always has three positions; snap from one the props exclude to the nearest allowed one.
           settleTo(nearestAllowed(settled))
           return
