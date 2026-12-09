@@ -13,7 +13,7 @@ export type BadgeProps = {
 export function Badge({ text, color = '#34c759', pill = true }: BadgeProps) {
   return (
     <View layout={{ paddingVertical: 4, paddingHorizontal: 10 }} style={{ background: color, cornerRadius: pill ? 12 : 4 }}>
-      <Text fontSize={13} fontWeight="medium" color="white">{text}</Text>
+      <Text numberOfLines={1} iosRenderer="core-text" fontSize={13} fontWeight="medium" color="white">{text}</Text>
     </View>
   )
 }

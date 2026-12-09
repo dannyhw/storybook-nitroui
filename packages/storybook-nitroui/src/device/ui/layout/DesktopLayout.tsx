@@ -154,7 +154,7 @@ function Toolbar({ left, sidebarOpen, panelOpen, onSidebar, onPanel, onFullscree
     <View layout={{ position: 'absolute', left, right: 0, top: 0, height: insets.top + TOOLBAR_HEIGHT + 1, paddingTop: insets.top, paddingRight: insets.right, paddingLeft: sidebarOpen ? 0 : insets.left }} style={{ background: theme.barBg }}>
       <View layout={{ flexDirection: 'row', alignItems: 'center', height: TOOLBAR_HEIGHT, paddingHorizontal: 6, gap: 4 }}>
         {sidebarOpen ? null : <IconButton icon={MenuIcon} label="Show sidebar" onPress={onSidebar} />}
-        <Text fontSize={13} fontWeight="bold" color={theme.barTextColor} numberOfLines={1} layout={{ flex: 1, paddingHorizontal: 8 }}>{name}</Text>
+        <Text iosRenderer="core-text" fontSize={13} fontWeight="bold" color={theme.barTextColor} numberOfLines={1} layout={{ flex: 1, paddingHorizontal: 8 }}>{name}</Text>
         {onFullscreen === undefined ? null : <IconButton icon={ExpandIcon} label="Enter full screen" onPress={onFullscreen} />}
         <IconButton icon={BottomBarToggleIcon} label={panelOpen ? 'Hide addon panel' : 'Show addon panel'} active={panelOpen} onPress={onPanel} />
       </View>

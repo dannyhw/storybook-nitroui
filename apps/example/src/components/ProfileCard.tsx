@@ -71,18 +71,18 @@ export function ProfileCard(props: ProfileCardProps) {
       style={{ background: backgroundColor ?? (dark ? 0x1c1c1eff : 0xf2f2f7ff), cornerRadius: corners }}
     >
       <View layout={{ flexDirection: rtl ? 'row-reverse' : 'row', alignItems: 'center', gap: 8 }}>
-        <Text fontSize={19 * scale} fontWeight="bold" color={label}>{name}</Text>
-        {verified ? <Text fontSize={17 * scale} color={0x007affff}>{verifiedStyle === 'check' ? '✓' : '★'}</Text> : null}
+        <Text iosRenderer="label" fontSize={19 * scale} fontWeight="bold" color={label}>{name}</Text>
+        {verified ? <Text numberOfLines={1} iosRenderer="core-text" fontSize={17 * scale} color={0x007affff}>{verifiedStyle === 'check' ? '✓' : '★'}</Text> : null}
       </View>
-      <Text fontSize={13 * scale} color={secondary}>{`${role} · ${followers} followers${joined ? ` · joined ${joined}` : ''}`}</Text>
-      {bio ? <Text fontSize={15 * scale} color={label}>{bio}</Text> : null}
-      {badges.length > 0 ? <Text fontSize={13 * scale} color={secondary}>{`Badges: ${badges.join(', ')}`}</Text> : null}
-      {channels.length > 0 ? <Text fontSize={13 * scale} color={secondary}>{`Notify via ${channels.join(', ')}`}</Text> : null}
-      {settings ? <Text fontSize={12 * scale} color={secondary}>{`Theme ${settings.theme}, ${settings.tags.length} tags, ${settings.limits.daily}/day`}</Text> : null}
-      {avatar.length > 0 ? <Text fontSize={12 * scale} color={secondary}>{`${avatar.length} avatar file(s)`}</Text> : null}
-      <Text fontSize={12 * scale} color={secondary}>{`${environment.locale} · ${environment.layoutDirection.toUpperCase()} · text ${environment.contentSizeCategory}`}</Text>
+      <Text iosRenderer="label" fontSize={13 * scale} color={secondary}>{`${role} · ${followers} followers${joined ? ` · joined ${joined}` : ''}`}</Text>
+      {bio ? <Text iosRenderer="label" fontSize={15 * scale} color={label}>{bio}</Text> : null}
+      {badges.length > 0 ? <Text iosRenderer="label" fontSize={13 * scale} color={secondary}>{`Badges: ${badges.join(', ')}`}</Text> : null}
+      {channels.length > 0 ? <Text iosRenderer="label" fontSize={13 * scale} color={secondary}>{`Notify via ${channels.join(', ')}`}</Text> : null}
+      {settings ? <Text iosRenderer="label" fontSize={12 * scale} color={secondary}>{`Theme ${settings.theme}, ${settings.tags.length} tags, ${settings.limits.daily}/day`}</Text> : null}
+      {avatar.length > 0 ? <Text iosRenderer="label" fontSize={12 * scale} color={secondary}>{`${avatar.length} avatar file(s)`}</Text> : null}
+      <Text iosRenderer="label" fontSize={12 * scale} color={secondary}>{`${environment.locale} · ${environment.layoutDirection.toUpperCase()} · text ${environment.contentSizeCategory}`}</Text>
       <View gestureRecognizers={follow} layout={{ alignSelf: rtl ? 'flex-end' : 'flex-start', paddingVertical: 6, paddingHorizontal: 14, marginTop: 4 }} style={{ background: 0x007affff, cornerRadius: 14 }}>
-        <Text fontSize={15 * scale} fontWeight="semibold" color="white">Follow</Text>
+        <Text numberOfLines={1} iosRenderer="core-text" fontSize={15 * scale} fontWeight="semibold" color="white">Follow</Text>
       </View>
     </View>
   )

@@ -54,7 +54,7 @@ function CanvasOverlay() {
         <ScrollView layout={{ flex: 1 }}>
           <ScrollViewContent layout={{ padding: 20 }}>
             <View layout={{ padding: 16, gap: 8, borderWidth: 1 }} style={{ background: theme.dark ? 0x2a1610ff : 0xfff0ebff, borderColor: theme.dark ? 0xff693326 : 0xffc3adff, cornerRadius: theme.radius }}>
-              <Text fontSize={14} fontWeight="bold" color={theme.negativeText}>{status.title}</Text>
+              <Text iosRenderer="label" fontSize={14} fontWeight="bold" color={theme.negativeText}>{status.title}</Text>
               {/* Web's monospace `<pre>`. TODO: NitroUI's Text is not selectable, so the
                   detail uses the native CodeEditor, read-only, which selects and copies like the web page. */}
               {status.description ? (
@@ -75,7 +75,7 @@ function CanvasOverlay() {
   if (status.type === 'preparing') {
     return (
       <View layout={{ position: 'absolute', left: 0, right: 0, bottom: 12, alignItems: 'center' }}>
-        <Text fontSize={13} color={theme.textMutedColor}>Loading story…</Text>
+        <Text numberOfLines={1} iosRenderer="core-text" fontSize={13} color={theme.textMutedColor}>Loading story…</Text>
       </View>
     )
   }

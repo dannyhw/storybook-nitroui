@@ -113,9 +113,9 @@ export function TextControl({ type, value, onChange, argType }: ControlProps) {
         style={{ background: theme.inputBg, cornerRadius: theme.radius }}
       />
       {options !== undefined ? (
-        <Text fontSize={12} color={theme.secondaryLabel} layout={{ marginTop: 4 }}>{`One of: ${options.map(String).join(', ')}`}</Text>
+        <Text iosRenderer="label" fontSize={12} color={theme.secondaryLabel} layout={{ marginTop: 4 }}>{`One of: ${options.map(String).join(', ')}`}</Text>
       ) : null}
-      {error !== undefined ? <Text fontSize={12} color={theme.error} layout={{ marginTop: 4 }}>{error}</Text> : null}
+      {error !== undefined ? <Text iosRenderer="label" fontSize={12} color={theme.error} layout={{ marginTop: 4 }}>{error}</Text> : null}
     </View>
   )
 }

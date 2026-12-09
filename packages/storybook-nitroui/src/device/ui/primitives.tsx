@@ -72,7 +72,7 @@ export function KeyboardDoneButton() {
       gestureRecognizers={tap}
       layout={{ height: 36, paddingHorizontal: 10, justifyContent: 'center', flexShrink: 0 }}
     >
-      <Text fontSize={13} fontWeight="bold" color={theme.barSelectedColor}>Done</Text>
+      <Text numberOfLines={1} iosRenderer="core-text" fontSize={13} fontWeight="bold" color={theme.barSelectedColor}>Done</Text>
     </Accessible>
   )
 }
@@ -100,7 +100,7 @@ export function TextButton({ title, onPress, disabled = false, destructive = fal
       style={{ opacity: disabled ? 0.4 : 1, background: theme.buttonBg, borderColor: theme.buttonBorder, cornerRadius: theme.radius }}
     >
       {icon === undefined ? null : <Icon icon={icon} size={12} color={color} />}
-      <Text fontSize={13} fontWeight="bold" color={color}>{title}</Text>
+      <Text numberOfLines={1} iosRenderer="core-text" fontSize={13} fontWeight="bold" color={color}>{title}</Text>
     </Accessible>
   )
 }
@@ -116,7 +116,7 @@ export function SectionHeader({ title, trailing, subsection = false }: { title: 
       <View layout={{ position: 'absolute', left: 0, right: 0, top: 0, height: 1 }} style={{ background: theme.appBorderColor }} />
       {/* TODO: NitroUI's Text has no letterSpacing; thin spaces stand in for web's 0.35em. Android
           measures them short, so the label takes the row's free width instead of its own. */}
-      <Text fontSize={subsection ? 13 : 11} fontWeight="bold" color={subsection ? theme.textColor : theme.sectionLabel} layout={{ flex: 1 }}>
+      <Text numberOfLines={1} iosRenderer="core-text" fontSize={subsection ? 13 : 11} fontWeight="bold" color={subsection ? theme.textColor : theme.sectionLabel} layout={{ flex: 1 }}>
         {subsection ? title : title.toUpperCase().split('').join('\u2009')}
       </Text>
       {trailing}
@@ -152,8 +152,8 @@ export function EmptyMessage({ title, description }: { title: string; descriptio
   const theme = useTheme()
   return (
     <View layout={{ padding: 24, gap: 6, alignItems: 'center' }}>
-      <Text fontSize={14} fontWeight="bold" color={theme.textColor} textAlign="center">{title}</Text>
-      {description === undefined ? null : <Text fontSize={13} color={theme.textMutedColor} textAlign="center">{description}</Text>}
+      <Text iosRenderer="label" fontSize={14} fontWeight="bold" color={theme.textColor} textAlign="center">{title}</Text>
+      {description === undefined ? null : <Text iosRenderer="label" fontSize={13} color={theme.textMutedColor} textAlign="center">{description}</Text>}
     </View>
   )
 }

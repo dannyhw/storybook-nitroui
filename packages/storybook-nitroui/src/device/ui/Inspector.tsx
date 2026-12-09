@@ -30,11 +30,11 @@ function Tab({ title, selected, badge, onPress }: { title: string; selected: boo
       gestureRecognizers={tap}
       layout={{ height: 40, paddingHorizontal: 15, flexDirection: 'row', alignItems: 'center', gap: 6 }}
     >
-      <Text fontSize={13} fontWeight="bold" color={color}>{title}</Text>
+      <Text numberOfLines={1} iosRenderer="core-text" fontSize={13} fontWeight="bold" color={color}>{title}</Text>
       {badge === undefined || badge === 0 ? null : (
         // Web's compact `Badge`, as the Actions addon shows its count.
         <View layout={{ paddingHorizontal: 5, minWidth: 18, height: 16, alignItems: 'center', justifyContent: 'center' }} style={{ background: selected ? theme.appHoverBg : theme.appBorderColor, cornerRadius: 8 }}>
-          <Text fontSize={11} fontWeight="bold" color={selected ? theme.barSelectedColor : theme.textMutedColor}>{String(badge)}</Text>
+          <Text numberOfLines={1} iosRenderer="core-text" fontSize={11} fontWeight="bold" color={selected ? theme.barSelectedColor : theme.textMutedColor}>{String(badge)}</Text>
         </View>
       )}
       {selected ? <View layout={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 3 }} style={{ background: theme.barSelectedColor }} /> : null}

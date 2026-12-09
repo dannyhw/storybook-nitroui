@@ -86,7 +86,7 @@ export function RangeControl(props: ControlProps) {
         accessibilityLabel={props.name}
         layout={{ flex: 1 }}
       />
-      <Text fontSize={13} color={theme.secondaryLabel} textAlign="end" layout={{ minWidth: 64 }}>
+      <Text numberOfLines={1} iosRenderer="core-text" fontSize={13} color={theme.secondaryLabel} textAlign="end" layout={{ minWidth: 64 }}>
         {`${shown === undefined ? '--' : shown.toFixed(decimals(step))} / ${max}`}
       </Text>
     </View>
@@ -114,7 +114,7 @@ export function TextControl(props: ControlProps) {
         }}
       />
       {maxLength === undefined ? null : (
-        <Text fontSize={12} color={length >= maxLength ? theme.error : theme.secondaryLabel} textAlign="end" layout={{ marginTop: 4 }}>
+        <Text numberOfLines={1} iosRenderer="core-text" fontSize={12} color={length >= maxLength ? theme.error : theme.secondaryLabel} textAlign="end" layout={{ marginTop: 4 }}>
           {`${length} / ${maxLength}`}
         </Text>
       )}
@@ -170,7 +170,7 @@ export function ColorControl(props: ControlProps) {
           commit(next)
         }}
       />
-      {hex === undefined && raw !== '' ? <Text fontSize={12} color={theme.error}>{`"${raw}" is not a color the picker understands`}</Text> : null}
+      {hex === undefined && raw !== '' ? <Text iosRenderer="label" fontSize={12} color={theme.error}>{`"${raw}" is not a color the picker understands`}</Text> : null}
     </View>
   )
 }
@@ -204,7 +204,7 @@ export function FileControl(props: ControlProps) {
   return (
     <View layout={{ gap: 6 }}>
       {files.map((uri) => (
-        <Text key={uri} fontSize={13} color={theme.secondaryLabel} numberOfLines={1}>{decodeURIComponent(uri.split('/').pop() ?? uri)}</Text>
+        <Text iosRenderer="core-text" key={uri} fontSize={13} color={theme.secondaryLabel} numberOfLines={1}>{decodeURIComponent(uri.split('/').pop() ?? uri)}</Text>
       ))}
       <View layout={{ flexDirection: 'row', gap: 12 }}>
         <TextButton
@@ -232,7 +232,7 @@ function asWidgetOptions(entries: OptionEntry[]): Option[] {
 
 function MissingOptions() {
   const theme = useTheme()
-  return <Text fontSize={13} color={theme.secondaryLabel}>- (no options)</Text>
+  return <Text numberOfLines={1} iosRenderer="core-text" fontSize={13} color={theme.secondaryLabel}>- (no options)</Text>
 }
 
 export function SelectControl(props: ControlProps) {

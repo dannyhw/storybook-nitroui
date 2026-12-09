@@ -172,7 +172,7 @@ function BottomBar({ onMenu, onAddons, onFullscreen }: { onMenu: () => void; onA
           layout={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 7, height: BAR_HEIGHT, flex: 1 }}
         >
           <Icon icon={MenuIcon} color={theme.color.mediumdark} />
-          <Text fontSize={13} fontWeight="bold" color={theme.barTextColor} numberOfLines={1} layout={{ flexShrink: 1 }}>{name}</Text>
+          <Text iosRenderer="core-text" fontSize={13} fontWeight="bold" color={theme.barTextColor} numberOfLines={1} layout={{ flexShrink: 1 }}>{name}</Text>
         </Accessible>
         <View layout={{ flexDirection: 'row', alignItems: 'center' }}>
           {onFullscreen === undefined ? null : <IconButton icon={ExpandIcon} label="Enter full screen" onPress={onFullscreen} />}

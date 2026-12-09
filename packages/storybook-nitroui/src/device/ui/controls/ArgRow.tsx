@@ -69,7 +69,7 @@ export const ArgRow = memo(function ArgRow({ storyId, name, argType, parameters 
 
   let control
   if (type === undefined || disabled) {
-    control = <Text fontSize={13} color={theme.textMutedColor}>{isFunction ? 'Logged in Actions' : '-'}</Text>
+    control = <Text numberOfLines={1} iosRenderer="core-text" fontSize={13} color={theme.textMutedColor}>{isFunction ? 'Logged in Actions' : '-'}</Text>
   } else if (setter !== undefined) {
     control = <TextButton title={setter.label} onPress={() => onChange(setter.value)} layout={{ alignSelf: 'flex-start' }} />
   } else {
@@ -85,10 +85,10 @@ export const ArgRow = memo(function ArgRow({ storyId, name, argType, parameters 
         <View layout={{ width: fullWidth ? undefined : NAME_COLUMN, flex: fullWidth ? 1 : undefined, gap: 4, paddingTop: 2 }}>
           <View layout={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
             <Text fontSize={13} fontWeight="bold" color={theme.textColor} numberOfLines={2}>{name}</Text>
-            {required ? <Text fontSize={13} color={theme.color.negative}>*</Text> : null}
+            {required ? <Text numberOfLines={1} iosRenderer="core-text" fontSize={13} color={theme.color.negative}>*</Text> : null}
           </View>
-          {argType.description ? <Text fontSize={12} color={theme.textMutedColor}>{argType.description}</Text> : null}
-          {details === '' ? null : <Text fontSize={11} color={theme.tertiaryLabel}>{details}</Text>}
+          {argType.description ? <Text iosRenderer="label" fontSize={12} color={theme.textMutedColor}>{argType.description}</Text> : null}
+          {details === '' ? null : <Text iosRenderer="label" fontSize={11} color={theme.tertiaryLabel}>{details}</Text>}
         </View>
         {fullWidth ? null : <View layout={{ flex: 1, paddingLeft: 15, alignItems: 'stretch', minHeight: 30, justifyContent: 'center' }}>{control}</View>}
         <View layout={{ width: 36, alignItems: 'center' }}>
