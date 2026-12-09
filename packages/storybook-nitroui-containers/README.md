@@ -63,8 +63,8 @@ const [covered, setCovered] = useState(0)
   when a text input inside the sheet has focus; 0 when closed. Use it as the canvas's bottom inset.
 - Children are laid out at the content area's size (below the header, above the home indicator or keyboard).
   The content grows before the sheet rises and shrinks after it settles lower, so no gap shows while it moves.
-  Scroll views inside the content scroll normally at the highest detent; below it, dragging up raises the sheet
-  first (like Maps), and at the top of their content dragging down lowers it.
+  Scroll views inside the content scroll at every detent, and at the top of their content dragging down lowers
+  the sheet. The header and content that doesn't scroll drag the sheet up and down.
 - While a text input inside the sheet has focus, a tap or a drag anywhere else (elsewhere in the sheet, on the
   views behind it) hides the keyboard, and so do dragging, collapsing and closing the sheet. Single-line inputs
   show a Done return key that hides it. Touches on a text input move the caret or the focus instead.
