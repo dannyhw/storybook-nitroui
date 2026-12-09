@@ -83,6 +83,12 @@ function createRuntime(): StorybookRuntime {
     selectionStore,
     view,
   })
+  // An error that escaped the story's own error boundary is still the error of the story that threw it,
+  // which during a story switch (its teardown unmounts it) is no longer the current selection.
+  view.root.onError = (error, id) => {
+    const storyId = id ?? (preview as unknown as { currentSelection?: { storyId: string } }).currentSelection?.storyId ?? manager.get().storyId ?? ''
+    preview.renderException(storyId, error instanceof Error ? error : new Error(String(error)))
+  }
 
   const total = new Set(Object.values(storyIndex.entries).map((entry) => entry.importPath)).size
   channel.once(STORY_RENDERED, (storyId: string) => {

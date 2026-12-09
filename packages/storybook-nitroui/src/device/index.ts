@@ -18,7 +18,6 @@ export { useTheme, type Theme } from './ui/theme'
 export { ActionsPanel } from './ui/actions/ActionsPanel'
 export { GlobalsPanel } from './ui/globals/GlobalsPanel'
 export { nativeControls } from './ui/controls/nativeControls'
-export { canvasInsets, setCanvasInsets, setCanvasBottomInset, setCanvasHorizontalInsets, type CanvasInsets } from './ui/preview/canvasInsets'
 export { Control, TextControl, controlType, formatValue, parseValue, ControlsContext, type ControlProps, type ControlRegistry, type ControlType } from './ui/controls'
 export {
   useArgs,

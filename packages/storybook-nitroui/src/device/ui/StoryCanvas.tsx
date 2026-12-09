@@ -1,45 +1,41 @@
 import { useCallback, useMemo, type ComponentProps } from 'react'
-import { ScrollView, ScrollViewContent, Text, useRootContext, View, type ViewSpec } from 'nitro-ui-renderer'
+import { ScrollView, ScrollViewContent, Text, View, type ViewSpec } from 'nitro-ui-renderer'
 import { CodeEditor } from 'storybook-nitroui-controls'
+import { CanvasHost } from '../../renderer/CanvasRoot'
 import { useCanvasStatus, useStoryIndex } from '../hooks'
 import { getStorybook } from '../runtime'
-import { useStore } from '../Store'
-import { canvasInsets } from './preview/canvasInsets'
 import { EmptyMessage } from './primitives'
 import { mainConfigPath } from './sidebar/StoryTree'
 import { useTheme } from './theme'
 
 /**
- * Hosts the story root. The story renders into the inner view through its own React root; this
- * component never re-renders on arg changes, only when the canvas status changes.
- *
- * The default manager renders it full screen under its chrome and reports what the chrome covers
- * with `setCanvasInsets`; the story and the loading and error overlays stay inside those insets.
+ * Shows the story canvas: the story, rendered in this React root by `CanvasHost`, and the loading,
+ * error and empty overlays. It lays the story out in whatever space its `layout` gives it. Only the
+ * overlay re-renders when the canvas status changes; the story re-renders on its own, never through it.
  */
 export function StoryCanvas({ layout }: { layout?: ComponentProps<typeof View>['layout'] }) {
-  const controller = useRootContext()
-  const attach = useCallback((view: ViewSpec | null) => {
-    if (view !== null) getStorybook().view.root.attach(view, controller)
-  }, [controller])
+  const root = getStorybook().view.root
+  // Screenshots crop to this view. The cleanup clears it only if a newer canvas has not replaced it.
+  const ref = useCallback((view: ViewSpec | null) => (view === null ? undefined : root.setView(view)), [root])
   return (
-    <View layout={{ flex: 1, ...layout }}>
-      {/* Absolute at the origin, so the story root can lay itself out as a root without moving. */}
-      <View ref={attach} layout={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
+    <View ref={ref} layout={{ flex: 1, ...layout }}>
+      <CanvasHost root={root} />
       <CanvasOverlay />
     </View>
   )
 }
 
+const fill = { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 } as const
+
 function CanvasOverlay() {
   const status = useCanvasStatus()
   const theme = useTheme()
-  const insets = useStore(canvasInsets, (value) => value)
   const empty = useStoryIndexEmpty()
   // An empty index replaces whatever the last story left behind (core shows "after HMR" errors when
   // the selected story's file goes away), like web's empty sidebar.
   if (empty || status.type === 'noPreview') {
     return (
-      <View layout={{ position: 'absolute', left: insets.left, top: insets.top, right: insets.right, bottom: insets.bottom, justifyContent: 'center' }} style={{ background: theme.appContentBg }}>
+      <View layout={{ ...fill, justifyContent: 'center' }} style={{ background: theme.appContentBg }}>
         {empty ? (
           <EmptyMessage
             title="Your Storybook is empty"
@@ -53,12 +49,12 @@ function CanvasOverlay() {
   }
   if (status.type === 'error') {
     return (
-      <View layout={{ position: 'absolute', left: insets.left, top: insets.top, right: insets.right, bottom: insets.bottom }} style={{ background: theme.appContentBg }}>
+      <View layout={fill} style={{ background: theme.appContentBg }}>
         {/* Long messages and stacks scroll inside the canvas instead of running past the card. */}
         <ScrollView layout={{ flex: 1 }}>
           <ScrollViewContent layout={{ padding: 20 }}>
             <View layout={{ padding: 16, gap: 8, borderWidth: 1 }} style={{ background: theme.dark ? 0x2a1610ff : 0xfff0ebff, borderColor: theme.dark ? 0xff693326 : 0xffc3adff, cornerRadius: theme.radius }}>
-              <Text fontSize={14} fontWeight="bold" color={theme.negativeText}>{status.title}</Text>
+              <Text iosRenderer="label" fontSize={14} fontWeight="bold" color={theme.negativeText}>{status.title}</Text>
               {/* Web's monospace `<pre>`. TODO: NitroUI's Text is not selectable, so the
                   detail uses the native CodeEditor, read-only, which selects and copies like the web page. */}
               {status.description ? (
@@ -78,8 +74,8 @@ function CanvasOverlay() {
   }
   if (status.type === 'preparing') {
     return (
-      <View layout={{ position: 'absolute', left: insets.left, right: insets.right, bottom: insets.bottom + 12, alignItems: 'center' }}>
-        <Text fontSize={13} color={theme.textMutedColor}>Loading story…</Text>
+      <View layout={{ position: 'absolute', left: 0, right: 0, bottom: 12, alignItems: 'center' }}>
+        <Text numberOfLines={1} iosRenderer="core-text" fontSize={13} color={theme.textMutedColor}>Loading story…</Text>
       </View>
     )
   }

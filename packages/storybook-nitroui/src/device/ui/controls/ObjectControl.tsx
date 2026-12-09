@@ -68,12 +68,12 @@ export function ObjectControl(props: ControlProps) {
   const readOnly = (props.argType.table as { readonly?: boolean } | undefined)?.readonly === true
   if (props.value !== undefined && !isPlainContainer(props.value)) {
     // Non-plain values (a string in an object control, a class instance): read-only, as on web.
-    return <Text fontSize={13} color={theme.secondaryLabel}>{stringify(props.value)}</Text>
+    return <Text iosRenderer="label" fontSize={13} color={theme.secondaryLabel}>{stringify(props.value)}</Text>
   }
   return (
     <View layout={{ gap: 8 }}>
       <View layout={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-        <Text fontSize={13} color={theme.secondaryLabel}>{summary(props.value)}</Text>
+        <Text iosRenderer="label" fontSize={13} color={theme.secondaryLabel}>{summary(props.value)}</Text>
         {readOnly ? null : (
           <TextButton
             title={raw ? 'Edit as tree' : 'Edit JSON'}
@@ -110,7 +110,7 @@ export function ObjectControl(props: ControlProps) {
               />
             </View>
           </View>
-          {error === undefined ? null : <Text fontSize={12} color={theme.error} layout={{ marginTop: 4 }}>{error}</Text>}
+          {error === undefined ? null : <Text iosRenderer="label" fontSize={12} color={theme.error} layout={{ marginTop: 4 }}>{error}</Text>}
         </View>
       ) : (
         <TreeNode path={[]} name={undefined} spokenName={props.name} value={props.value} root={props.value} readOnly={readOnly} onChange={props.onChange} depth={0} />
@@ -158,7 +158,7 @@ function AddButton({ title, onPress, theme }: { title: string; onPress: () => vo
       layout={{ flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', minHeight: 32, paddingRight: 8 }}
     >
       <Icon icon={AddIcon} size={16} color={theme.secondary} />
-      <Text fontSize={13} fontWeight="bold" color={theme.secondary}>{title}</Text>
+      <Text numberOfLines={1} iosRenderer="core-text" fontSize={13} fontWeight="bold" color={theme.secondary}>{title}</Text>
     </Accessible>
   )
 }
@@ -180,7 +180,7 @@ function TreeNode({ path, name, spokenName, value, root, readOnly, onChange, dep
   const toggle = useTap(() => setOpen((value) => !value))
   const container = isPlainContainer(value)
   const label = name === undefined ? null : (
-    <Text fontSize={14} fontWeight="medium" color={theme.label} numberOfLines={1} layout={{ minWidth: 56, maxWidth: 120, flexShrink: 0 }}>{name}</Text>
+    <Text iosRenderer="core-text" fontSize={14} fontWeight="medium" color={theme.label} numberOfLines={1} layout={{ minWidth: 56, maxWidth: 120, flexShrink: 0 }}>{name}</Text>
   )
   const remove = readOnly || onRemove === undefined ? null : <RemoveButton label={`Remove ${name ?? 'item'}`} onPress={onRemove} theme={theme} />
   if (!container) {
@@ -218,9 +218,9 @@ function TreeNode({ path, name, spokenName, value, root, readOnly, onChange, dep
             gestureRecognizers={toggle}
             layout={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1, minHeight: 34 }}
           >
-            <Text fontSize={12} color={theme.secondaryLabel} layout={{ width: 10 }}>{open ? '▾' : '▸'}</Text>
+            <Text numberOfLines={1} iosRenderer="core-text" fontSize={12} color={theme.secondaryLabel} layout={{ width: 10 }}>{open ? '▾' : '▸'}</Text>
             {label}
-            <Text fontSize={13} color={theme.secondaryLabel}>{summary(value)}</Text>
+            <Text iosRenderer="label" fontSize={13} color={theme.secondaryLabel}>{summary(value)}</Text>
           </Accessible>
           {remove}
         </View>
@@ -278,5 +278,5 @@ function Leaf({ name, value, readOnly, onChange }: { name: string | undefined; v
   }
   // null, undefined, functions, Dates: shown with their type instead of being dropped silently.
   const badge = value === null ? 'null' : value instanceof Date ? `Date ${value.toISOString()}` : typeof value
-  return <Text fontSize={13} color={theme.secondaryLabel}>{badge}</Text>
+  return <Text iosRenderer="label" fontSize={13} color={theme.secondaryLabel}>{badge}</Text>
 }

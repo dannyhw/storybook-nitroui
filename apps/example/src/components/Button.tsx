@@ -31,7 +31,7 @@ export function Button({ label, variant = 'primary', size = 17, disabled = false
       layout={{ paddingVertical: 12, paddingHorizontal: 20 }}
       style={{ background: backgrounds[variant], cornerRadius: 12, opacity: disabled ? 0.4 : 1 }}
     >
-      <Text fontSize={size} fontWeight="semibold" color={variant === 'secondary' ? 0x000000ff : 0xffffffff}>{label}</Text>
+      <Text iosRenderer="label" fontSize={size} fontWeight="semibold" color={variant === 'secondary' ? 0x000000ff : 0xffffffff}>{label}</Text>
     </View>
   )
 }

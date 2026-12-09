@@ -89,23 +89,26 @@ export function StoryTree({ onSelect, highlightSelection = true, bottomPadding =
     animateNext.current = false
   }, [rows, source, theme.rowHeight])
 
-  // The list's first bind is cold and trips NitroUI's slow-row warning; see coldListBind.ts.
-  const firstBind = useRef(true)
+  // The first bind of each row type is cold and trips NitroUI's slow-row warning; see coldListBind.ts.
+  const boundTypes = useRef(new Set<string>())
+  // A closed sheet hides the tree with `Activity`, which disconnects the list: its cells are rebuilt on
+  // the next open, so their first binds are cold again.
+  useEffect(() => () => boundTypes.current.clear(), [])
   const renderers = useMemo<ListRenderers<Rows>>(() => {
-    const cold = <Props,>(render: (props: Props) => ReactNode) => (props: Props) => {
-      if (firstBind.current) {
-        firstBind.current = false
+    const cold = <Props,>(type: keyof Rows, render: (props: Props) => ReactNode) => (props: Props) => {
+      if (!boundTypes.current.has(type)) {
+        boundTypes.current.add(type)
         expectColdListBind()
       }
       return render(props)
     }
     return {
-      root: cold(({ item }) => <RootRow {...item.data} />),
-      branch: cold(({ item }) => <BranchRow {...item.data} />),
-      story: cold(({ item }) => <StoryRow id={item.data.id} name={item.data.name} depth={item.data.depth} highlight={highlightSelection} />),
-      result: cold(({ item }) => <StoryRow id={item.data.id} name={item.data.name} depth={0} path={item.data.path} highlight={highlightSelection} />),
-      gap: cold(() => null),
-      empty: cold(({ item }) => <Text fontSize={14} color={theme.textMutedColor} layout={{ padding: 20 }}>{item.data}</Text>),
+      root: cold('root', ({ item }) => <RootRow {...item.data} />),
+      branch: cold('branch', ({ item }) => <BranchRow {...item.data} />),
+      story: cold('story', ({ item }) => <StoryRow id={item.data.id} name={item.data.name} depth={item.data.depth} highlight={highlightSelection} />),
+      result: cold('result', ({ item }) => <StoryRow id={item.data.id} name={item.data.name} depth={0} path={item.data.path} highlight={highlightSelection} />),
+      gap: cold('gap', () => null),
+      empty: cold('empty', ({ item }) => <Text iosRenderer="label" fontSize={14} color={theme.textMutedColor} layout={{ padding: 20 }}>{item.data}</Text>),
     }
   }, [highlightSelection, theme])
 
@@ -165,15 +168,15 @@ function EmptyTree({ filtered, onClearFilters }: { filtered: boolean; onClearFil
   if (filtered) {
     return (
       <View layout={{ paddingHorizontal: 20, paddingVertical: 8, gap: 4, alignItems: 'flex-start' }}>
-        <Text fontSize={14} fontWeight="bold" color={theme.textColor}>No stories found</Text>
-        <Text fontSize={13} color={theme.textMutedColor}>Your selected filters did not match any stories.</Text>
+        <Text numberOfLines={1} iosRenderer="core-text" fontSize={14} fontWeight="bold" color={theme.textColor}>No stories found</Text>
+        <Text iosRenderer="label" fontSize={13} color={theme.textMutedColor}>Your selected filters did not match any stories.</Text>
         <TextButton title="Clear filters" icon={SweepIcon} onPress={onClearFilters} layout={{ marginTop: 8 }} />
       </View>
     )
   }
   return (
     <View layout={{ paddingHorizontal: 20, paddingVertical: 8, gap: 6 }}>
-      <Text fontSize={14} color={theme.textColor}>Oh no! Your Storybook is empty. This can happen when:</Text>
+      <Text iosRenderer="label" fontSize={14} color={theme.textColor}>Oh no! Your Storybook is empty. This can happen when:</Text>
       <Bullet theme={theme}>{`The stories globs in ${mainConfigPath()} do not match any files.`}</Bullet>
       <Bullet theme={theme}>You have no stories defined in your story files.</Bullet>
     </View>
@@ -188,8 +191,8 @@ export function mainConfigPath(): string {
 function Bullet({ theme, children }: { theme: Theme; children: string }) {
   return (
     <View layout={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8, paddingLeft: 4 }}>
-      <Text fontSize={14} color={theme.textColor}>•</Text>
-      <Text fontSize={14} color={theme.textColor} layout={{ flex: 1 }}>{children}</Text>
+      <Text numberOfLines={1} iosRenderer="core-text" fontSize={14} color={theme.textColor}>•</Text>
+      <Text iosRenderer="label" fontSize={14} color={theme.textColor} layout={{ flex: 1 }}>{children}</Text>
     </View>
   )
 }
@@ -273,7 +276,7 @@ const RootRow = memo(function RootRow({ id, name, expanded }: { id: string; name
       <View layout={{ width: 14, height: 14, alignItems: 'center', justifyContent: 'center' }} style={{ rotate: expanded ? 90 : 0 }}>
         <Icon icon={TreeChevronIcon} size={8} color={theme.textMutedColor} />
       </View>
-      <Text fontSize={14} color={theme.textMutedColor} numberOfLines={1} layout={{ flex: 1 }}>{name}</Text>
+      <Text iosRenderer="core-text" fontSize={14} color={theme.textMutedColor} numberOfLines={1} layout={{ flex: 1 }}>{name}</Text>
     </RowFrame>
   )
 })
@@ -283,7 +286,7 @@ const BranchRow = memo(function BranchRow({ id, name, depth, expanded, component
   return (
     <RowFrame depth={depth} onPress={() => handlers.toggle(id)}>
       <Icon icon={component ? ComponentIcon : FolderIcon} color={component ? theme.secondary : theme.groupIcon} />
-      <Text fontSize={14} color={theme.textColor} numberOfLines={1} layout={{ flex: 1 }}>{name}</Text>
+      <Text iosRenderer="core-text" fontSize={14} color={theme.textColor} numberOfLines={1} layout={{ flex: 1 }}>{name}</Text>
       {/* Touch has no hover to reveal web's chevron, so it stays visible at the trailing edge. */}
       <View layout={{ width: 14, height: 14, alignItems: 'center', justifyContent: 'center' }} style={{ rotate: expanded ? 90 : 0, opacity: 0.6 }}>
         <Icon icon={TreeChevronIcon} size={8} color={theme.textMutedColor} />
@@ -301,8 +304,8 @@ const StoryRow = memo(function StoryRow({ id, name, depth, path, highlight }: { 
     <RowFrame depth={depth} selected={selected} onPress={() => handlers.select(id)}>
       <Icon icon={BookmarkHollowIcon} color={selected ? theme.color.lightest : theme.color.seafoam} />
       <View layout={{ flex: 1, paddingVertical: path === undefined ? 0 : 6 }}>
-        <Text fontSize={14} fontWeight={selected ? 'bold' : 'regular'} color={text} numberOfLines={1}>{name}</Text>
-        {path === undefined ? null : <Text fontSize={12} color={selected ? theme.color.lightest : theme.textMutedColor} numberOfLines={1}>{path}</Text>}
+        <Text iosRenderer="core-text" fontSize={14} fontWeight={selected ? 'bold' : 'regular'} color={text} numberOfLines={1}>{name}</Text>
+        {path === undefined ? null : <Text iosRenderer="core-text" fontSize={12} color={selected ? theme.color.lightest : theme.textMutedColor} numberOfLines={1}>{path}</Text>}
       </View>
       {modified ? <Dot color={selected ? theme.color.lightest : theme.modified} size={6} /> : null}
     </RowFrame>

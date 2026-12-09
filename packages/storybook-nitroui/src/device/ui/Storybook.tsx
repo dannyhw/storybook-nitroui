@@ -30,7 +30,7 @@ function start(persist: boolean) {
   installActions()
   installStoryGlobals()
   if (typeof __DEV__ === 'undefined' || __DEV__) {
-    // Dev check that arg edits re-render only the edited row and the story root.
+    // Dev check that arg edits re-render only the edited row and the story.
     let timer: ReturnType<typeof setTimeout> | undefined
     let updates = 0
     channel.on(STORY_ARGS_UPDATED, () => {

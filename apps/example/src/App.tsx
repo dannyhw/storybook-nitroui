@@ -16,8 +16,8 @@ function HomeScreen() {
   return (
     <View layout={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
       <Image image={logo} layout={{ width: 176, height: 80, marginBottom: 16 }} />
-      <Text fontSize={28} color={colorScheme === 'dark' ? 'white' : 'black'}>NitroUI</Text>
-      <Text color={0x666666ff} layout={{ marginTop: 8 }}>Edit src/App.tsx to get started.</Text>
+      <Text iosRenderer="label" fontSize={28} color={colorScheme === 'dark' ? 'white' : 'black'}>NitroUI</Text>
+      <Text iosRenderer="label" color={0x666666ff} layout={{ marginTop: 8 }}>Edit src/App.tsx to get started.</Text>
     </View>
   )
 }
@@ -33,14 +33,14 @@ function ExploreScreen() {
   }, [])
   return (
     <View layout={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
-      <Text color={0x666666ff}>Add screens in src/App.tsx.</Text>
+      <Text iosRenderer="label" color={0x666666ff}>Add screens in src/App.tsx.</Text>
       <LiquidGlassView
         interactive
         style={{ cornerRadius: 22, background: buttonBackground }}
         layout={{ marginTop: 16, paddingVertical: 12, paddingHorizontal: 20 }}
         gestureRecognizers={openDocs}
       >
-        <Text color={colorScheme === 'dark' ? 'white' : 'black'}>Read the docs</Text>
+        <Text iosRenderer="label" color={colorScheme === 'dark' ? 'white' : 'black'}>Read the docs</Text>
       </LiquidGlassView>
     </View>
   )

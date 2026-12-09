@@ -2,8 +2,6 @@ import type { ReactNode } from 'react'
 import { useColorScheme, View } from 'nitro-ui-renderer'
 import { PreviewContainer } from 'storybook-nitroui-containers'
 import type { Globals, Parameters, StoryContext } from 'storybook/internal/types'
-import { useStore } from '../../Store'
-import { canvasInsets } from './canvasInsets'
 import { environmentGlobals, resolveEnvironment } from './environment'
 
 // Project annotations the device adds around the user's `.storybook/preview.tsx`. Core's own
@@ -47,13 +45,8 @@ function storyLayout(parameters: Parameters): StoryLayout {
   return layout === 'centered' || layout === 'fullscreen' ? layout : 'padded'
 }
 
-/**
- * Applies the environment globals natively around the story with `PreviewContainer`, and keeps the
- * story clear of the controls sheet. It reads the inset store itself, so moving the sheet re-renders
- * this frame only, never the story below it.
- */
+/** Applies the environment globals natively around the story with `PreviewContainer`. */
 function EnvironmentFrame({ globals, parameters, children }: { globals: Globals; parameters: Parameters; children: ReactNode }) {
-  const insets = useStore(canvasInsets, (value) => value)
   const appColorScheme = useColorScheme()
   const environment = resolveEnvironment(globals, parameters)
   const dark = (environment.colorScheme ?? appColorScheme) === 'dark'
@@ -65,8 +58,8 @@ function EnvironmentFrame({ globals, parameters, children }: { globals: Globals;
       locale={environment.locale}
       width={environment.width}
       height={environment.height}
-      // Absolute insets: the story root is laid out at the canvas view's size, whatever the story's own layout.
-      layout={{ position: 'absolute', left: insets.left, top: insets.top, right: insets.right, bottom: insets.bottom }}
+      // Fills the canvas frame (see `StoryCanvas`), whatever the story's own layout.
+      layout={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }}
       style={{ background: environment.background ?? (dark ? 0x000000ff : 0xffffffff) }}
     >
       <View layout={layouts[storyLayout(parameters)]}>{children}</View>

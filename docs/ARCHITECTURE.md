@@ -11,7 +11,7 @@ detail. Pinned to `storybook@11.0.3` and NitroUI `0.4.0`. `core/` below means `p
 | Bun, `nitro-storybook` (optional) | The launcher: picks a device, starts or reuses `storybook dev`, builds and installs the app when native code changed, launches it and waits for it to connect | `core/cli.ts`, `core/launch/*` |
 | Node, `storybook dev` on 6006 | Storybook CLI and presets, `StoryIndexGenerator`, `core/docgen`, the builder, the relay, the proxy `iframe.html`, `/storybook-nitroui/api/*`, MCP, the device test runner, Storybook's status and test-provider stores, and (on the first live video) the `expo-device-hub` child process behind `/storybook-nitroui/hub` | `core/preset.ts`, `core/builder/*`, `core/server/*`, `core/server/stream/*`, `core/mcp/*`, `core/test-runner/*` |
 | Bun on 8082 (or the next free port) | A Rolldown dev engine per platform that bundles `.storybook/index.tsx` and speaks NitroUI's launcher protocol (`/client.js`, `/app.js`, `/hmr`, `/symbolicate`, `/open-in-editor`, `/assets`) | `core/server/dev-server.ts`, `core/server/plugins.ts`, `core/server/openInEditor.ts` |
-| Device, one Hermes VM | Core's DOM-free `PreviewWithSelection`, an in-process `Channel`, a native manager root and a separate story root | `core/device/*`, `core/renderer/*`, `core/remote/device.ts` |
+| Device, one Hermes VM | Core's DOM-free `PreviewWithSelection`, an in-process `Channel`, a native manager root that also renders the story | `core/device/*`, `core/renderer/*`, `core/remote/device.ts` |
 | Native views | Nitro view modules: controls, a non-modal sheet, a vector icon, the preview container | `packages/storybook-nitroui-controls`, `packages/storybook-nitroui-containers` |
 | Browser (optional) | Stock web manager; its preview iframe is a proxy page (a small React app) that forwards the channel to the lead device and shows every device as a screenshot or `@expo/hub-client` live video | `core/server/proxy-iframe.ts`, `core/preview-web/*`, `core/manager/manager.tsx` |
 
@@ -91,25 +91,29 @@ app's tsconfig `include` (`launch/tsconfig.ts`), writes a section for coding age
 7. **Lazy load**: `importFn(path)` calls the `require()` loader; Rolldown made it a lazy `__esmMin`
    initializer, so only the selected story file evaluates.
 8. **Render**: core calls `renderToCanvas(context, canvasRoot)`; an `ErrorBoundary` keyed by story id and
-   remount count wraps the story; `CanvasRoot.render(element, { transition: !forceRemount })`. `CanvasRoot`
-   is a separate NitroUI root created by `renderRoot(<CanvasHost/>, canvasController(controller, view))`,
-   where the controller is a `Proxy` whose `view` is the canvas view from `StoryCanvas`. `Committed`
-   resolves after the commit, and core emits `STORY_RENDERED`.
+   remount count wraps the story; `CanvasRoot.render(element, { transition: !forceRemount })`. `StoryCanvas` renders `CanvasHost` in the
+   manager's React root, and `CanvasHost` keeps the story element in its own state, so the story renders as a
+   subtree of the manager. Each render is numbered; the render resolves once `CanvasHost` commits it or a
+   later one (a transition a newer render replaces never commits itself), and core emits `STORY_RENDERED`.
+   A `Suspense` and an error boundary in `CanvasHost` keep a story that suspends or throws past its own
+   boundary from holding up or unmounting the manager.
 
 ## 4. An arg edit's journey
 
 Native switch callback (`useNativeControl`) → `ArgRow` `onChange` → `ManagerStore.updateArgs()` emits
 `UPDATE_STORY_ARGS` (in-process, synchronous) → core `onUpdateArgs`: `ArgsStore.update()`, await
-`StoryRender.rerender()` → `renderToCanvas` in a transition, story root commits → `STORY_ARGS_UPDATED` →
+`StoryRender.rerender()` → `renderToCanvas` in a transition, `CanvasHost` commits → `STORY_ARGS_UPDATED` →
 `ManagerStore` replaces `stories[id]` → only the row whose selector value changed re-renders. Until then
 `useNativeControl` keeps the user's value on the native view (it reverts a change not accepted within 1 s).
 If a remote is attached, `RemoteTransport` sends the event over the relay; `session.ts` saves the arg delta
 to MMKV (coalesced, 300 ms).
 
-The chrome does not re-render because the story is a separate React root, `ArgsPanel` subscribes only to the
-visible row keys and a `modified` flag, each `ArgRow` is memoised and selects its own value, `StoryCanvas`
-selects only the canvas status, and both layouts render one `StoryCanvas` that never remounts. A dev-only
-render counter (`useRenderCount`, `__STORYBOOK_NITROUI_RENDERS__()`) checks this.
+The chrome does not re-render because only `CanvasHost` holds the story element (the story shares the
+manager's React root, but an arg change sets `CanvasHost`'s state only), `ArgsPanel` subscribes only to the
+visible row keys and a `modified` flag, each `ArgRow` is memoised and selects its own value, `StoryCanvas`'s
+overlay selects only the canvas status, and both layouts render one
+`StoryCanvas` that never remounts. A dev-only render counter (`useRenderCount`, `__STORYBOOK_NITROUI_RENDERS__()`)
+checks this.
 
 ## 5. The on-device UI layer
 
@@ -121,9 +125,11 @@ render counter (`useRenderCount`, `__STORYBOOK_NITROUI_RENDERS__()`) checks this
   (Controls, Actions, Globals). At the medium detent the story stays visible and interactive above the
   sheet. From 600 up it renders `DesktopLayout`: sidebar, toolbar and the addon panel at the bottom or on
   the right (400 pt wide; it moves to the bottom when it and a 360 pt canvas do not fit).
-- The canvas fills the screen under the chrome in both layouts; the chrome reports what it covers on each
-  edge through `setCanvasInsets()`.
-- Stores (`Store<T>` + `useSyncExternalStore`): `ManagerStore`, `NitroView.status`, `canvasInsets`,
+- Each layout gives `StoryCanvas` the space its chrome leaves: on phones, below the status bar and above
+  the bottom bar, with the sheets sliding over the story without moving it; on tablets, beside the sidebar
+  and the panel and below the toolbar. The story is laid out in the manager's tree, so a custom manager
+  can place `StoryCanvas` anywhere, a flex cell included.
+- Stores (`Store<T>` + `useSyncExternalStore`): `ManagerStore`, `NitroView.status`,
   `actionsStore`, story globals, `modifiedStories`.
 - Hooks shaped like `storybook/manager-api`: `useStorybookState`, `useArgs`, `useArgTypes`, `useGlobals`,
   `useGlobalTypes`, `useParameter`, `useCanvasStatus`, `useStorybookApi`, and more.
@@ -138,8 +144,7 @@ render counter (`useRenderCount`, `__STORYBOOK_NITROUI_RENDERS__()`) checks this
 
 `deviceAnnotations` (`ui/preview/annotations.tsx`) adds default matchers, built-in `initialGlobals`
 (`colorScheme`, `layoutDirection`, `contentSizeCategory`, `locale`, `backgrounds`, `viewport`) and an
-outermost decorator, `EnvironmentFrame`, which renders a `PreviewContainer` at the current `canvasInsets`
-and places the story inside it by web's `layout` parameter (`padded` by default, `centered`, `fullscreen`).
+outermost decorator, `EnvironmentFrame`, which renders a `PreviewContainer` filling the canvas and places the story inside it by web's `layout` parameter (`padded` by default, `centered`, `fullscreen`).
 `PreviewContainer` overrides natively: iOS `overrideUserInterfaceStyle`, `semanticContentAttribute` and
 `traitOverrides` (iOS 17+); Android an override `Configuration` (night mode, font scale, locale) and
 `View.layoutDirection`. UIKit controls follow these; NitroUI's own `Text`/`View` colours, font sizes and
@@ -266,12 +271,11 @@ Lazy, 500 story files: 2095 to 2342 ms process start to first story, 1 of 503 fi
 
 ## 13. Workarounds
 
-Re-implemented dev server, copied `refreshPlugin`, path-loaded `optimizeNitroReexports`, a `Proxy` view
-controller for the story root, `canvasInsets` for layout, Hermes shims and bounded console, measure
-callbacks for self-sizing, an own non-modal sheet, native keyboard dismissal in the sheets, per-scheme
-chrome colours, quote straightening, fixed-height tree rows, `simctl`/`adb` screenshots, internal Storybook
-services, a separate MCP endpoint, the story tree's cold first `List` bind warning logged as info
-(`ui/sidebar/coldListBind.ts`).
+Re-implemented dev server, copied `refreshPlugin`, path-loaded `optimizeNitroReexports`, Hermes shims and
+bounded console, measure callbacks for self-sizing, an own non-modal sheet, native keyboard dismissal in the
+sheets, per-scheme chrome colours, quote straightening, fixed-height tree rows, `simctl`/`adb` screenshots,
+internal Storybook services, a separate MCP endpoint, the story tree's cold first `List` bind warning logged
+as info (`ui/sidebar/coldListBind.ts`).
 
 ## 14. Known issues and limitations
 

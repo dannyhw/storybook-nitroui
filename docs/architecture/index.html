@@ -317,8 +317,8 @@ footer { margin-top: 56px; padding-top: 16px; border-top: 1px solid var(--border
   <text class="t-small" x="670" y="492">Sidebar, StoryCanvas, Inspector, ArgsPanel</text>
   <text class="t-small" x="670" y="512">native controls and sheet (Nitro views)</text>
   <rect class="box-device" x="656" y="540" width="324" height="80" rx="10"/>
-  <text class="t-title" x="670" y="562">Story root: CanvasRoot</text>
-  <text class="t-small" x="670" y="582">own renderRoot() into the canvas view</text>
+  <text class="t-title" x="670" y="562">Story canvas: CanvasRoot</text>
+  <text class="t-small" x="670" y="582">CanvasHost under StoryCanvas, same root</text>
   <text class="t-small" x="670" y="600">PreviewContainer, decorators, story</text>
 
   <!-- Arrows -->
@@ -343,7 +343,7 @@ footer { margin-top: 56px; padding-top: 16px; border-top: 1px solid var(--border
   <g><circle class="badge" cx="157" cy="545" r="10"/><text class="t-badge" x="157" y="549" text-anchor="middle">7</text></g>
   <g><circle class="badge" cx="420" cy="440" r="10"/><text class="t-badge" x="420" y="444" text-anchor="middle">8</text></g>
 </svg>
-<figcaption>Node, Bun and the device. The story root and the manager root are two React roots in the same Hermes VM; they talk through the in-process channel, never over a socket.</figcaption>
+<figcaption>Node, Bun and the device. The manager and the story share one React root in one Hermes VM; the manager and core's preview talk through the in-process channel, never over a socket.</figcaption>
 <ul class="legend">
   <li><span class="b">1</span><span>HTTP <code>/client.js</code>, <code>/app.js?platform=</code> and websocket <code>/hmr</code> on port 8082 by default (NitroUI's launcher protocol).</span></li>
   <li><span class="b">2</span><span><code>spawn bun dev-server.ts --root --entry --app-entry --generated --react-compiler --port [--host]</code>.</span></li>
@@ -402,7 +402,7 @@ footer { margin-top: 56px; padding-top: 16px; border-top: 1px solid var(--border
 <p class="scroll-hint">Scroll the diagram sideways on narrow screens.</p>
 <svg viewBox="0 0 1000 800" role="img" aria-labelledby="st-title st-desc">
   <title id="st-title">Startup sequence</title>
-  <desc id="st-desc">Sequence from storybook dev starting, through the Bun server bundling, the launcher fetching the bundle, the runtime booting and the first story rendering in its own root.</desc>
+  <desc id="st-desc">Sequence from storybook dev starting, through the Bun server bundling, the launcher fetching the bundle, the runtime booting and the first story rendering in the manager's root.</desc>
   <defs>
     <marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="marker" d="M0,0 L10,5 L0,10 z"/></marker>
   </defs>
@@ -412,7 +412,7 @@ footer { margin-top: 56px; padding-top: 16px; border-top: 1px solid var(--border
   <rect class="box-device" x="400" y="16" width="140" height="46" rx="8"/><text class="t-title" x="470" y="36" text-anchor="middle">Launcher</text><text class="t-small" x="470" y="53" text-anchor="middle">nitro-ui-dev</text>
   <rect class="box-device" x="580" y="16" width="140" height="46" rx="8"/><text class="t-title" x="650" y="36" text-anchor="middle">Runtime</text><text class="t-small" x="650" y="53" text-anchor="middle">PreviewNitro, Channel</text>
   <rect class="box-device" x="740" y="16" width="120" height="46" rx="8"/><text class="t-title" x="800" y="36" text-anchor="middle">Manager root</text><text class="t-small" x="800" y="53" text-anchor="middle">DefaultManager</text>
-  <rect class="box-device" x="872" y="16" width="120" height="46" rx="8"/><text class="t-title" x="932" y="36" text-anchor="middle">Story root</text><text class="t-small" x="932" y="53" text-anchor="middle">CanvasRoot</text>
+  <rect class="box-device" x="872" y="16" width="120" height="46" rx="8"/><text class="t-title" x="932" y="36" text-anchor="middle">Story canvas</text><text class="t-small" x="932" y="53" text-anchor="middle">CanvasRoot</text>
   <!-- lifelines -->
   <line class="lifeline" x1="100" y1="62" x2="100" y2="790"/>
   <line class="lifeline" x1="290" y1="62" x2="290" y2="790"/>
@@ -457,7 +457,7 @@ footer { margin-top: 56px; padding-top: 16px; border-top: 1px solid var(--border
   <path class="arrow" d="M650 530 H798" marker-end="url(#a2)"/>
   <text class="t-msg" x="658" y="524">11  render DefaultManager</text>
   <path class="arrow dashed" d="M800 556 H930" marker-end="url(#a2)"/>
-  <text class="t-msg" x="808" y="550">12  StoryCanvas attach()</text>
+  <text class="t-msg" x="808" y="550">12  StoryCanvas mounts CanvasHost</text>
 
   <rect class="note" x="500" y="568" width="300" height="40" rx="6"/>
   <text class="t-label" x="510" y="585">13  initialize: bundled index, SET_GLOBALS,</text>
@@ -567,12 +567,14 @@ const element = (
 await canvasElement.render(element, { transition: !forceRemount })
 return async () =&gt; { await canvasElement.unmount() }</code></pre>
 <p>Two differences from web: a story that threw gets a fresh boundary on its next render (arg values typed on device pass through invalid intermediate states), and arg or global re-renders run inside <code>startTransition</code> so the manager stays responsive.</p>
-<p><code>renderer/CanvasRoot.tsx</code> is the heart of the two-root design. NitroUI's <code>renderRoot(element, controller)</code> creates a new reconciler and container for a <code>ViewController</code>'s view and returns no handle. NitroUI has no API to host a React root inside an arbitrary view, so:</p>
+<p><code>renderer/CanvasRoot.tsx</code> is the story canvas, the device's stand-in for the web preview's iframe. The story renders in the manager's React root (the one <code>registerApp</code> creates), as a subtree of <code>StoryCanvas</code>:</p>
 <ul>
-  <li><code>StoryCanvas</code> renders an absolutely positioned <code>View</code> and passes it, with the manager's own controller from <code>useRootContext()</code>, to <code>CanvasRoot.attach(view, controller)</code>.</li>
-  <li><code>attach()</code> calls <code>renderRoot(&lt;CanvasHost root={this} /&gt;, canvasController(controller, view))</code>. <code>canvasController</code> is a <code>Proxy</code> of the real controller whose <code>view</code> property returns the canvas view, so safe areas and size-change listeners still work.</li>
-  <li><code>CanvasHost</code> hands its <code>setState</code> to the root (<code>connect()</code>); later renders call that setter, optionally in a transition. <code>Committed</code> runs the render's <code>done</code> callback in a layout effect after the commit, which resolves the promise core is awaiting, which leads core to emit <code>STORY_RENDERED</code>.</li>
-  <li>Renders issued while no canvas is attached (before the manager mounts <code>StoryCanvas</code>, or with a custom manager that hides it) are queued and replayed on attach; re-attaching to a new view moves the current element and empties the old root.</li>
+  <li><code>StoryCanvas</code> renders <code>CanvasHost</code> inside its own view, which the manager lays out like any other. NitroUI lays the whole tree out after each commit, so the story follows that view wherever the manager places it.</li>
+  <li><code>CanvasHost</code> keeps the story element in its own state and hands its <code>setState</code> to the <code>CanvasRoot</code> (<code>connect()</code>); renders call that setter, arg and global updates in a transition. A story re-render is a state update of <code>CanvasHost</code> alone, so nothing above it re-renders.</li>
+  <li>Each render is numbered. After a commit, a layout effect in <code>CanvasHost</code> resolves the render it shows and every render before it, which leads core to emit <code>STORY_RENDERED</code>. A transition that a newer render replaces before it commits never commits itself, and this still settles it.</li>
+  <li>Renders issued while no <code>CanvasHost</code> is mounted (before the manager mounts <code>StoryCanvas</code>, or with a custom manager that hides it) wait, and the last one shows when a host mounts. A host mounted later, or a second canvas, shows the current story.</li>
+  <li>An inner error boundary in <code>CanvasHost</code> catches anything that escapes the story's own <code>ErrorBoundary</code> and reports it as the story's error, and a <code>Suspense</code> boundary keeps a story that suspends from holding up the manager; a render settles only once the story itself commits. Stories see the manager's React contexts.</li>
+  <li>Core's <code>StoryRender.teardown</code> gives a render still in progress three timer ticks and then waits forever (on web it reloads the page). <code>PreviewNitro</code> cancels the render and waits for it to finish first, in <code>teardownRender</code> and in each story render's own <code>teardown</code> (which <code>remount()</code> calls directly), since a render here can wait longer for the canvas to commit it.</li>
 </ul>
 
 <!-- ============================================================ 4 -->
@@ -583,7 +585,7 @@ return async () =&gt; { await canvasElement.unmount() }</code></pre>
 <p class="scroll-hint">Scroll the diagram sideways on narrow screens.</p>
 <svg viewBox="0 0 1000 600" role="img" aria-labelledby="ae-title ae-desc">
   <title id="ae-title">Arg edit sequence</title>
-  <desc id="ae-desc">A native switch reports a change to its ArgRow, which emits UPDATE_STORY_ARGS. The preview updates the ArgsStore and re-renders the story root in a transition. After the commit the preview emits STORY_ARGS_UPDATED, the ManagerStore updates and only the edited row re-renders. A remote, if attached, receives the event too.</desc>
+  <desc id="ae-desc">A native switch reports a change to its ArgRow, which emits UPDATE_STORY_ARGS. The preview updates the ArgsStore and re-renders the story in a transition. After the commit the preview emits STORY_ARGS_UPDATED, the ManagerStore updates and only the edited row re-renders. A remote, if attached, receives the event too.</desc>
   <defs>
     <marker id="a3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="marker" d="M0,0 L10,5 L0,10 z"/></marker>
   </defs>
@@ -591,7 +593,7 @@ return async () =&gt; { await canvasElement.unmount() }</code></pre>
   <rect class="box-device" x="190" y="16" width="140" height="46" rx="8"/><text class="t-title" x="260" y="36" text-anchor="middle">ArgRow</text><text class="t-small" x="260" y="53" text-anchor="middle">useNativeControl</text>
   <rect class="box-device" x="370" y="16" width="140" height="46" rx="8"/><text class="t-title" x="440" y="36" text-anchor="middle">Channel</text><text class="t-small" x="440" y="53" text-anchor="middle">+ ManagerStore</text>
   <rect class="box-device" x="540" y="16" width="140" height="46" rx="8"/><text class="t-title" x="610" y="36" text-anchor="middle">PreviewNitro</text><text class="t-small" x="610" y="53" text-anchor="middle">+ ArgsStore (core)</text>
-  <rect class="box-device" x="710" y="16" width="140" height="46" rx="8"/><text class="t-title" x="780" y="36" text-anchor="middle">Story root</text><text class="t-small" x="780" y="53" text-anchor="middle">StoryRender, CanvasRoot</text>
+  <rect class="box-device" x="710" y="16" width="140" height="46" rx="8"/><text class="t-title" x="780" y="36" text-anchor="middle">Story canvas</text><text class="t-small" x="780" y="53" text-anchor="middle">StoryRender, CanvasRoot</text>
   <rect class="box-web" x="872" y="16" width="120" height="46" rx="8"/><text class="t-title" x="932" y="36" text-anchor="middle">Remote</text><text class="t-small" x="932" y="53" text-anchor="middle">if attached</text>
   <line class="lifeline" x1="90" y1="62" x2="90" y2="590"/>
   <line class="lifeline" x1="260" y1="62" x2="260" y2="590"/>
@@ -629,14 +631,14 @@ return async () =&gt; { await canvasElement.unmount() }</code></pre>
   <path class="arrow dashed" d="M260 566 H92" marker-end="url(#a3)"/>
   <text class="t-msg" x="100" y="560">13  layout effect: native value = prop</text>
 </svg>
-<figcaption>Orange arrows are the only React renders: the story root (step 5) and the one <code>ArgRow</code> whose value changed (step 10). The manager chrome above them never re-renders.</figcaption>
+<figcaption>Orange arrows are the only React renders: the story (step 5) and the one <code>ArgRow</code> whose value changed (step 10). The manager chrome above them never re-renders.</figcaption>
 </figure>
 
 <ol class="steps">
   <li><strong>Native control.</strong> The <code>Switch</code> component from <code>storybook-nitroui-controls</code> wraps a Nitro view. Its <code>useNativeControl()</code> hook subscribes once per mounted view (<code>view.setOnValueChange(report)</code>) and forwards the user's change to the latest <code>onValueChange</code>. Programmatic <code>value</code> writes do not call back. Until <code>STORY_ARGS_UPDATED</code> brings the new arg back, the hook keeps the user's value on the native view instead of writing the old one back.</li>
   <li><strong>Registry and row.</strong> <code>ArgRow</code> rendered <code>&lt;Control type="boolean"&gt;</code>, which looked up <code>BooleanControl</code> in <code>ControlsContext</code>. Its <code>onChange</code> is <code>api.updateArgs(storyId, { [name]: next })</code>, and <code>ManagerStore.updateArgs()</code> only emits <code>UPDATE_STORY_ARGS</code>. The manager store is a pure consumer of core events, exactly like the web manager, so a remote web manager produces the same flow.</li>
   <li><strong>Core.</strong> <code>Preview.onUpdateArgs()</code> updates core's <code>ArgsStore</code>, awaits <code>rerender()</code> on every matching <code>StoryRender</code> (a <code>remount()</code> when the story destructures <code>mount</code>), then emits <code>STORY_ARGS_UPDATED</code> with the merged args.</li>
-  <li><strong>Story root.</strong> <code>renderToCanvas</code> builds a new element with the same <code>ErrorBoundary</code> key, so component state survives, and renders it as a transition through <code>CanvasHost</code>'s state setter. Only the story root reconciles. Mapping (<code>argTypes.x.mapping</code>) is applied by core when it builds the story context; the control keeps the option key.</li>
+  <li><strong>Story.</strong> <code>renderToCanvas</code> builds a new element with the same <code>ErrorBoundary</code> key, so component state survives, and renders it as a transition through <code>CanvasHost</code>'s state setter. Only the story subtree below <code>CanvasHost</code> reconciles. Mapping (<code>argTypes.x.mapping</code>) is applied by core when it builds the story context; the control keeps the option key.</li>
   <li><strong>Manager store.</strong> <code>ManagerStore</code> (a small <code>Store&lt;ManagerState&gt;</code> with <code>useSyncExternalStore</code>) replaces <code>stories[storyId]</code>. Every subscriber re-runs its selector, and React re-renders only components whose selected slice changed by <code>Object.is</code>.</li>
 </ol>
 
@@ -644,38 +646,38 @@ return async () =&gt; { await canvasElement.unmount() }</code></pre>
 <figure class="diagram compact" id="fig-roots">
 <p class="scroll-hint">Scroll the diagram sideways on narrow screens.</p>
 <svg viewBox="0 0 1000 330" role="img" aria-labelledby="rt-title rt-desc">
-  <title id="rt-title">Two React roots</title>
-  <desc id="rt-desc">The manager root contains DefaultManager, the phone or desktop layout, the story canvas host view, the inspector, the args panel and arg rows. Only the edited arg row re-renders. The story root contains CanvasHost, Committed, ErrorBoundary, the environment frame, decorators and the story, all of which re-render.</desc>
+  <title id="rt-title">The story subtree in the manager root</title>
+  <desc id="rt-desc">The manager root contains DefaultManager, the phone or desktop layout, the story canvas, the inspector, the args panel and arg rows. Only the edited arg row re-renders. Below StoryCanvas, the story subtree contains CanvasHost, ErrorBoundary, the environment frame, decorators and the story, all of which re-render.</desc>
   <defs>
     <marker id="a4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="marker" d="M0,0 L10,5 L0,10 z"/></marker>
   </defs>
   <rect class="frame" x="10" y="10" width="480" height="310" rx="12"/>
-  <text class="t-title" x="24" y="34">Manager root (registerApp)</text>
+  <text class="t-title" x="24" y="34">Manager root (registerApp): chrome</text>
   <rect class="box-device" x="30" y="50" width="220" height="32" rx="6"/><text class="t-label" x="42" y="71">DefaultManager</text>
   <rect class="box-device" x="60" y="92" width="220" height="32" rx="6"/><text class="t-label" x="72" y="113">PhoneLayout or DesktopLayout</text>
-  <rect class="box-device" x="90" y="134" width="270" height="32" rx="6"/><text class="t-label" x="102" y="155">StoryCanvas: host View, status overlay</text>
+  <rect class="box-device" x="90" y="134" width="270" height="32" rx="6"/><text class="t-label" x="102" y="155">StoryCanvas: story view, overlay</text>
   <rect class="box-device" x="60" y="176" width="220" height="32" rx="6"/><text class="t-label" x="72" y="197">Inspector (tabs)</text>
   <rect class="box-device" x="90" y="218" width="270" height="32" rx="6"/><text class="t-label" x="102" y="239">ArgsPanel: visible row keys only</text>
   <rect class="box-hot" x="120" y="262" width="170" height="40" rx="6"/><text class="t-label" x="132" y="280">ArgRow "verified"</text><text class="t-small" x="132" y="295">value selector changed</text>
   <rect class="box-device" x="300" y="262" width="170" height="40" rx="6"/><text class="t-label" x="312" y="280">ArgRow "name"</text><text class="t-small" x="312" y="295">memo, slice unchanged</text>
 
   <rect class="frame" x="510" y="10" width="480" height="310" rx="12"/>
-  <text class="t-title" x="524" y="34">Story root (CanvasRoot, own renderRoot)</text>
+  <text class="t-title" x="524" y="34">Same root: the story subtree</text>
   <rect class="box-hot" x="530" y="50" width="260" height="32" rx="6"/><text class="t-label" x="542" y="71">CanvasHost: useState(element)</text>
-  <rect class="box-hot" x="560" y="92" width="260" height="32" rx="6"/><text class="t-label" x="572" y="113">Committed: done() after commit</text>
+  <rect class="box-hot" x="560" y="92" width="260" height="32" rx="6"/><text class="t-label" x="572" y="113">CanvasBoundary: last-resort catch</text>
   <rect class="box-hot" x="590" y="134" width="270" height="32" rx="6"/><text class="t-label" x="602" y="155">ErrorBoundary key="id-n"</text>
   <rect class="box-hot" x="620" y="176" width="300" height="32" rx="6"/><text class="t-label" x="632" y="197">EnvironmentFrame: PreviewContainer</text>
   <rect class="box-hot" x="650" y="218" width="270" height="32" rx="6"/><text class="t-label" x="662" y="239">preview.tsx decorators</text>
   <rect class="box-hot" x="680" y="262" width="270" height="40" rx="6"/><text class="t-label" x="692" y="280">Story component</text><text class="t-small" x="692" y="295">new args</text>
 
   <path class="arrow dashed" d="M362 150 H500 V66 H528" marker-end="url(#a4)"/>
-  <text class="t-msg" x="372" y="144">hosts natively</text>
+  <text class="t-msg" x="372" y="144">renders as child</text>
 </svg>
-<figcaption>Orange boxes re-render on an arg edit. The canvas host view belongs to the manager root, but the story is reconciled by a separate root, the way the web preview lives in a separate iframe.</figcaption>
+<figcaption>Orange boxes re-render on an arg edit. The story is a subtree of <code>StoryCanvas</code> in the manager's root, but an arg edit sets <code>CanvasHost</code>'s state only, so the re-render starts there.</figcaption>
 </figure>
 <ul>
-  <li><strong>Separate roots.</strong> The story's React tree is not a child of the manager's tree, so a story re-render cannot propagate upwards, and the manager never passes args down as props.</li>
-  <li><strong>Narrow subscriptions.</strong> <code>ArgsPanel</code> subscribes to <code>visibleRowKey()</code> (the names of visible rows joined with <code>\u0000</code>, which only changes when a conditional <code>if</code> flips) and to a <code>modified</code> boolean, never to values. Each <code>ArgRow</code> is <code>memo</code>ised and selects <code>state.stories[storyId]?.args[name]</code> and its initial value. <code>StoryCanvas</code> subscribes only to the canvas status.</li>
+  <li><strong>State at the canvas.</strong> <code>CanvasHost</code> holds the story element, so a story re-render starts there and cannot propagate upwards, and the manager never passes args down as props. <code>CanvasHost</code> is memoised, so the manager re-rendering around it (a sheet moving the canvas) does not re-render the story.</li>
+  <li><strong>Narrow subscriptions.</strong> <code>ArgsPanel</code> subscribes to <code>visibleRowKey()</code> (the names of visible rows joined with <code>\u0000</code>, which only changes when a conditional <code>if</code> flips) and to a <code>modified</code> boolean, never to values. Each <code>ArgRow</code> is <code>memo</code>ised and selects <code>state.stories[storyId]?.args[name]</code> and its initial value. <code>StoryCanvas</code>'s overlay subscribes only to the canvas status.</li>
   <li><strong>Stable canvas.</strong> Both layouts render one <code>StoryCanvas</code>, full screen under the chrome, so switching stories or opening a sheet never remounts it.</li>
   <li><strong>Local echo.</strong> Text and colour controls keep keystrokes local and commit through <code>useDebouncedCommit</code> (120 ms for text). The range control shows the dragged value immediately and commits per step.</li>
   <li><strong>Measured.</strong> In dev builds, <code>useRenderCount(name)</code> counts chrome renders and <code>logRenderCountDelta()</code> logs <code>[storybook-nitroui] renders after N arg updates: ArgRow:verified +1</code> about 600 ms after a burst. <code>__STORYBOOK_NITROUI_RENDERS__()</code> returns the totals.</li>
@@ -688,10 +690,10 @@ return async () =&gt; { await canvasElement.unmount() }</code></pre>
 <h3>Default manager</h3>
 <p><code>DefaultManager</code> (<code>device/ui/DefaultManager.tsx</code>) looks like web Storybook's manager, drawn with NitroUI views and native widgets. It uses web's light and dark theme tokens (<code>ui/theme.ts</code>, picked from <code>useColorScheme</code>) and the SVG paths of <code>@storybook/icons</code>, drawn natively by <code>VectorIcon</code>. It picks a layout by root width:</p>
 <ul>
-  <li><strong><code>PhoneLayout</code></strong> (narrower than 600 pt or dp): the story fills the screen and stays mounted. Web's mobile bottom bar holds the menu icon and the story name (both open the navigation sheet), fullscreen and the addons button. The navigation sheet shows web's sidebar (logo, search, tag filter, tree); the addons sheet shows the addon panel (Controls, Actions, Globals). Both are non-modal <code>BottomSheet</code>s with medium and large detents: at the medium detent the story stays visible and interactive above the sheet, and moves up by the height the sheet covers. Picking a story at the large detent lowers the sheet so the story shows. Fullscreen hides the bar.</li>
+  <li><strong><code>PhoneLayout</code></strong> (narrower than 600 pt or dp): the story fills the screen and stays mounted. Web's mobile bottom bar holds the menu icon and the story name (both open the navigation sheet), fullscreen and the addons button. The navigation sheet shows web's sidebar (logo, search, tag filter, tree); the addons sheet shows the addon panel (Controls, Actions, Globals). Both are non-modal <code>BottomSheet</code>s with medium and large detents: at the medium detent the story stays visible and interactive above the sheet, which slides over the story without moving it. Picking a story at the large detent lowers the sheet so the story shows. Fullscreen hides the bar.</li>
   <li><strong><code>DesktopLayout</code></strong> (600 and up: tablets and landscape phones): web's desktop layout, with the sidebar on the left (260 pt), a toolbar above the story (name, fullscreen, panel toggle) and the addon panel at the bottom or on the right. The right panel is 400 pt wide; when it and a 360 pt canvas do not fit beside the sidebar (an 11-inch iPad in portrait), it shows at the bottom until there is room, and the saved position is kept.</li>
 </ul>
-<p>In both layouts the canvas view fills the screen under the chrome, and the chrome reports what it covers on each edge with <code>setCanvasInsets()</code>. The story root reads the insets in its environment frame (section 6), so a moving sheet re-renders neither the chrome nor the story.</p>
+<p>Each layout gives <code>StoryCanvas</code> the space its chrome leaves: on phones, below the status bar and above the bottom bar (the sheets cover the story, so dragging one re-renders nothing); on tablets, beside the sidebar and the panel and below the toolbar. A custom manager can place <code>StoryCanvas</code> anywhere, a flex cell included.</p>
 <p><strong>Keyboard.</strong> NitroUI's <code>TextInput</code> has no return-key event, return key type or <code>keyboardDismissMode</code>. The sheets in <code>storybook-nitroui-containers</code> dismiss the keyboard natively for their own inputs: a tap or a drag anywhere else, Return in a single-line field, and dragging, collapsing or closing the sheet. While the keyboard is up, the addon panel's tab bar and the sidebar header show a "Done" button that calls <code>Keyboard.dismiss()</code>.</p>
 <h3>Stores</h3>
 <div class="table-wrap"><table>
@@ -699,7 +701,6 @@ return async () =&gt; { await canvasElement.unmount() }</code></pre>
 <tbody>
 <tr><td><code>ManagerStore</code> (<code>device/ManagerStore.ts</code>)</td><td><code>{ index, storyId, stories[id]: { args, initialArgs, argTypes, parameters }, globals, globalTypes }</code></td><td><code>STORY_PREPARED</code>, <code>STORY_ARGS_UPDATED</code>, <code>CURRENT_STORY_WAS_SET</code>, <code>STORY_SPECIFIED</code>, <code>SET_GLOBALS</code>, <code>GLOBALS_UPDATED</code>; commands emit <code>SET_CURRENT_STORY</code>, <code>UPDATE_STORY_ARGS</code>, <code>RESET_STORY_ARGS</code>, <code>UPDATE_GLOBALS</code></td></tr>
 <tr><td><code>NitroView.status</code></td><td>Canvas state: idle, preparing, rendering, main, error</td><td>Core's preview calling the <code>View</code> methods</td></tr>
-<tr><td><code>canvasInsets</code> (<code>ui/preview/canvasInsets.ts</code>)</td><td>How much of the canvas the chrome covers on each edge: status bar, bottom bar and sheets on phones; sidebar, toolbar and panel on tablets</td><td><code>setCanvasInsets()</code> (and <code>setCanvasBottomInset()</code>, <code>setCanvasHorizontalInsets()</code>)</td></tr>
 <tr><td><code>actionsStore</code></td><td>Action rows, identical consecutive calls folded with a count, limit 50</td><td><code>storybook/actions</code> <code>EVENT_ID</code> and <code>CLEAR_ID</code></td></tr>
 <tr><td><code>storyGlobalsStore</code> (<code>GlobalsPanel.tsx</code>)</td><td>Globals the story pins, shown locked</td><td><code>GLOBALS_UPDATED</code></td></tr>
 <tr><td><code>modifiedStories</code> (<code>session.ts</code>)</td><td>Stories with saved arg edits, for the tree's marker</td><td>Session saves</td></tr>
@@ -738,7 +739,7 @@ return async () =&gt; { await canvasElement.unmount() }</code></pre>
     &lt;EnvironmentFrame globals={context.globals} parameters={context.parameters}&gt;&lt;Story /&gt;&lt;/EnvironmentFrame&gt;
   )],
 }</code></pre>
-<p>Because <code>composeConfigs</code> reverses file order for decorators, this decorator ends up outermost and wraps every project decorator. <code>EnvironmentFrame</code> calls <code>resolveEnvironment(globals, parameters)</code> (<code>ui/preview/environment.ts</code>), which reads <code>parameters.viewport.options</code> and <code>parameters.backgrounds.options</code> in the web addons' shapes (with device defaults such as iPhone 17 and Pixel 9), and renders a <code>PreviewContainer</code> absolutely positioned at the current <code>canvasInsets</code>. It subscribes to <code>canvasInsets</code> itself, so moving the sheet re-renders this frame only; its children element is unchanged, so the story below it does not re-render.</p>
+<p>Because <code>composeConfigs</code> reverses file order for decorators, this decorator ends up outermost and wraps every project decorator. <code>EnvironmentFrame</code> calls <code>resolveEnvironment(globals, parameters)</code> (<code>ui/preview/environment.ts</code>), which reads <code>parameters.viewport.options</code> and <code>parameters.backgrounds.options</code> in the web addons' shapes (with device defaults such as iPhone 17 and Pixel 9), and renders a <code>PreviewContainer</code> that fills the view of <code>StoryCanvas</code>.</p>
 <p><code>PreviewContainer</code> (containers package) sets native overrides on its own view and provides <code>PreviewEnvironmentContext</code> for JS:</p>
 <div class="table-wrap"><table>
 <thead><tr><th>Global</th><th>iOS (<code>HybridNativePreviewContainer.swift</code>)</th><th>Android (<code>PreviewContainerLayout.kt</code>)</th></tr></thead>
@@ -784,7 +785,7 @@ const SwitchHost = registerView('StorybookSwitch', () =&gt; new NativeSwitch(), 
 <h3>Containers</h3>
 <ul>
   <li><strong><code>NativePreviewContainer</code></strong>: <code>colorScheme</code>, <code>layoutDirection</code>, <code>contentSizeCategory</code> (iOS), <code>fontScale</code> (Android) and <code>locale</code>, applied as in section 6.</li>
-  <li><strong><code>NativeBottomSheet</code></strong>: a non-modal sheet that fills its parent and passes touches outside the panel through. iOS uses an embedded <code>BottomSheetView</code> (spring animations, rubber banding, velocity projection, keyboard tracking, <code>hitTest</code> pass-through, dimming only at the large detent). Android uses a Material 3 standard sheet (<code>CoordinatorLayout</code> and <code>BottomSheetBehavior</code>, no scrim). Props include <code>detents</code>, <code>mediumFraction</code>, <code>panelColor</code> and <code>dismissOnDimTap</code>. It lifts above the keyboard when one of its inputs has focus (on Android it removes Material's IME callback and switches the window to <code>adjustResize</code> meanwhile) and dismisses the keyboard natively (iOS: window-level tap and pan recognizers that never cancel other touches, <code>KeyboardDismissGestures.swift</code>; Android: the sheet layout watches touches in <code>dispatchTouchEvent</code>). It reports <code>onCoveredHeightChange</code> (keyboard included, fed to the canvas bottom inset) and <code>onContentSizeChange</code>, which the React wrapper uses to size the children. The wrapper mounts the sheet closed and opens it after its first layout. NitroUI's own sheets are modal navigation routes, and a presented <code>UISheetPresentationController</code> would take the window's single presentation slot from stories, hence the embedded view.</li>
+  <li><strong><code>NativeBottomSheet</code></strong>: a non-modal sheet that fills its parent and passes touches outside the panel through. iOS uses an embedded <code>BottomSheetView</code> (spring animations, rubber banding, velocity projection, keyboard tracking, <code>hitTest</code> pass-through, dimming only at the large detent). Android uses a Material 3 standard sheet (<code>CoordinatorLayout</code> and <code>BottomSheetBehavior</code>, no scrim). Props include <code>detents</code>, <code>mediumFraction</code>, <code>panelColor</code> and <code>dismissOnDimTap</code>. It lifts above the keyboard when one of its inputs has focus (on Android it removes Material's IME callback and switches the window to <code>adjustResize</code> meanwhile) and dismisses the keyboard natively (iOS: window-level tap and pan recognizers that never cancel other touches, <code>KeyboardDismissGestures.swift</code>; Android: the sheet layout watches touches in <code>dispatchTouchEvent</code>). It reports <code>onCoveredHeightChange</code> (keyboard included) and <code>onContentSizeChange</code>, which the React wrapper uses to size the children. The wrapper mounts the sheet closed and opens it after its first layout. NitroUI's own sheets are modal navigation routes, and a presented <code>UISheetPresentationController</code> would take the window's single presentation slot from stories, hence the embedded view.</li>
   <li><strong><code>NativeVectorIcon</code></strong>: draws SVG path data with <code>CAShapeLayer</code> on iOS and <code>Path</code> on Android. Paths are normalised to absolute M, L, C and Z commands in JavaScript; each path can carry its own colour, fill rule and clip.</li>
 </ul>
 <p>Install rule: NitroUI links only native modules that are direct <code>dependencies</code> of the app, so the example lists both packages under <code>dependencies</code>, then runs <code>nitro-ui prepare</code>.</p>
@@ -978,7 +979,7 @@ const SwitchHost = registerView('StorybookSwitch', () =&gt; new NativeSwitch(), 
   <li><strong>Lazy story files in one bundle.</strong> <code>require()</code> loaders become lazy <code>__esmMin</code> initializers, so only the selected file evaluates, while NitroUI keeps its single-file dev protocol.</li>
   <li><strong>No docgen on device.</strong> argTypes arrive as JSON from the Node docgen service.</li>
   <li><strong>In-process channel.</strong> Events pass by reference; the remote transport serialises nothing until attached.</li>
-  <li><strong>Two roots, narrow selectors, transitions.</strong> An arg edit re-renders the story root and one row (section 4).</li>
+  <li><strong>State at the canvas, narrow selectors, transitions.</strong> An arg edit re-renders the story and one row (section 4).</li>
   <li><strong>Synchronous session restore.</strong> MMKV reads happen before the first render, so launch goes straight to the restored story; writes are coalesced.</li>
   <li><strong>Quiet regeneration.</strong> <code>writeGenerated()</code> skips unchanged files, so unrelated Storybook invalidations do not cause device HMR.</li>
 </ul>
@@ -1007,8 +1008,6 @@ const SwitchHost = registerView('StorybookSwitch', () =&gt; new NativeSwitch(), 
 <tbody>
 <tr><td>Dev server has no route or websocket hook (0.4's app bundler plugins cannot add routes)</td><td>Re-implement the launcher protocol in a Bun server; put the relay on Storybook's HTTP server (Android needs <code>adb reverse</code> for 6006 too)</td><td><code>server/dev-server.ts</code>, <code>server/relay.ts</code></td></tr>
 <tr><td><code>refreshPlugin</code>, <code>optimizeNitroReexports</code> not exported</td><td>Copy the first; import the second by file path from the bundler package</td><td><code>server/plugins.ts</code></td></tr>
-<tr><td><code>renderRoot</code> renders only into a view controller's view, and the story is a second root (rendering it in the manager's root needs no NitroUI change, #63)</td><td><code>Proxy</code> of the manager's <code>ViewController</code> whose <code>view</code> is the canvas view</td><td><code>renderer/CanvasRoot.tsx</code></td></tr>
-<tr><td>The second root lays out on its commits and controller resizes, not when the canvas view moves</td><td><code>canvasInsets</code> store read inside the story's environment frame</td><td><code>ui/preview/canvasInsets.ts</code>, <code>annotations.tsx</code></td></tr>
 <tr><td>Console formatter stringifies whole objects (Hermes OOM)</td><td>Bounded pre-formatting of console arguments</td><td><code>device/shims.ts</code></td></tr>
 <tr><td>Hermes lacks <code>EventTarget</code>, <code>Event</code>, <code>CustomEvent</code>, <code>crypto.getRandomValues</code>, <code>structuredClone</code>; NitroUI's <code>process.env</code> is a string; no <code>import()</code></td><td>Shims; <code>require()</code>-based lazy importers</td><td><code>device/shims.ts</code>, <code>builder/codegen.ts</code></td></tr>
 <tr><td>Module views cannot self-size (#894)</td><td><code>NLSetMeasureCallback</code> on iOS, public <code>ViewState(view, measure)</code> on Android</td><td><code>LayoutMeasurer.swift</code>, <code>ContentMeasure.kt</code></td></tr>

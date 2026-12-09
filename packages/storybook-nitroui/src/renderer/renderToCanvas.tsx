@@ -4,7 +4,7 @@ import { clearStoryErrors, markStoryError } from './storyErrors'
 import type { NitroRenderer, StoryContext } from './types'
 
 // Adapted from @storybook/react 11.0.1 `renderToCanvas.tsx`. react-dom's root is replaced by
-// `CanvasRoot`, a separate NitroUI root; there is no `act` environment on device.
+// `CanvasRoot`, which the manager shows in its own React root; there is no `act` environment on device.
 
 class ErrorBoundary extends Component<{ showException: (err: Error) => void; showMain: () => void; onError: () => void; children?: ReactNode }> {
   state = { hasError: false }
@@ -53,7 +53,7 @@ export async function renderToCanvas(
     </ErrorBoundary>
   )
   // Arg and global updates render as a transition, so input in the manager stays responsive.
-  await canvasElement.render(element, { transition: !forceRemount })
+  await canvasElement.render(element, { transition: !forceRemount, id: storyContext.id })
   return async () => {
     await canvasElement.unmount()
   }

@@ -77,8 +77,8 @@ export function GlobalsPanel() {
   return (
     <View layout={{ paddingBottom: 16 }}>
       <View layout={{ flexDirection: 'row', alignItems: 'center', minHeight: 40, paddingLeft: 20, paddingRight: 8 }}>
-        <Text fontSize={13} fontWeight="bold" color={theme.textMutedColor} layout={{ width: NAME_COLUMN }}>Global</Text>
-        <Text fontSize={13} fontWeight="bold" color={theme.textMutedColor} layout={{ flex: 1, paddingLeft: 15 }}>Value</Text>
+        <Text numberOfLines={1} iosRenderer="core-text" fontSize={13} fontWeight="bold" color={theme.textMutedColor} layout={{ width: NAME_COLUMN }}>Global</Text>
+        <Text numberOfLines={1} iosRenderer="core-text" fontSize={13} fontWeight="bold" color={theme.textMutedColor} layout={{ flex: 1, paddingLeft: 15 }}>Value</Text>
         <IconButton
           icon={UndoIcon}
           label="Reset globals"
@@ -151,7 +151,7 @@ export function GlobalsPanel() {
               />
               {viewportGlobal.value === undefined ? null : (
                 <View layout={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                  <Text fontSize={13} color={theme.textMutedColor}>Rotate</Text>
+                  <Text numberOfLines={1} iosRenderer="core-text" fontSize={13} color={theme.textMutedColor}>Rotate</Text>
                   <Switch
                     value={viewportGlobal.isRotated === true}
                     disabled={locked('viewport')}
@@ -176,7 +176,7 @@ export function GlobalsPanel() {
         )}
       </View>
       <View layout={{ height: 1 }} style={{ background: theme.appBorderColor }} />
-      <Text fontSize={12} color={theme.tertiaryLabel} layout={{ paddingHorizontal: 20, paddingTop: 10 }}>
+      <Text iosRenderer="label" fontSize={12} color={theme.tertiaryLabel} layout={{ paddingHorizontal: 20, paddingTop: 10 }}>
         {`Applied natively to the story only (${environmentGlobalNames.join(', ')}). NitroUI content reads them with usePreviewEnvironment().`}
       </Text>
     </View>
@@ -200,11 +200,11 @@ function Row({ title, locked, segmented = false, children }: { title: string; lo
     >
       <View layout={{ position: 'absolute', left: 0, right: 0, top: 0, height: 1 }} style={{ background: theme.appBorderColor }} />
       <View layout={{ width: stacked ? undefined : NAME_COLUMN, gap: 2 }}>
-        <Text fontSize={13} fontWeight="bold" color={theme.textColor}>{title}</Text>
+        <Text iosRenderer="label" fontSize={13} fontWeight="bold" color={theme.textColor}>{title}</Text>
         {locked ? (
           <View layout={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
             <Icon icon={LockIcon} size={10} color={theme.textMutedColor} />
-            <Text fontSize={11} color={theme.textMutedColor}>Set by the story</Text>
+            <Text numberOfLines={1} iosRenderer="core-text" fontSize={11} color={theme.textMutedColor}>Set by the story</Text>
           </View>
         ) : null}
       </View>

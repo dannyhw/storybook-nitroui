@@ -24,13 +24,13 @@ export function EventCard({ title, startsAt, venue, attendees = 0, accent = '#58
   return (
     <View layout={{ flexDirection: 'row', width: 320 }} style={{ background: 0xf2f2f7ff, cornerRadius: 16 }}>
       <View layout={{ width: 72, alignItems: 'center', justifyContent: 'center', padding: 8 }} style={{ background: accent, cornerRadius: 16 }}>
-        <Text fontSize={15} fontWeight="bold" color="white">{dateFormat.format(date)}</Text>
-        <Text fontSize={12} color="white">{timeFormat.format(date)}</Text>
+        <Text numberOfLines={1} iosRenderer="core-text" fontSize={15} fontWeight="bold" color="white">{dateFormat.format(date)}</Text>
+        <Text numberOfLines={1} iosRenderer="core-text" fontSize={12} color="white">{timeFormat.format(date)}</Text>
       </View>
       <View layout={{ flex: 1, padding: 12 }}>
-        <Text fontSize={17} fontWeight="semibold">{title}</Text>
-        <Text fontSize={13} color={0x3c3c4399} layout={{ marginTop: 4 }}>{`${venue.name}, ${venue.city}`}</Text>
-        <Text fontSize={13} color={0x3c3c4399}>{`${attendees} / ${venue.capacity} going`}</Text>
+        <Text iosRenderer="label" fontSize={17} fontWeight="semibold">{title}</Text>
+        <Text iosRenderer="label" fontSize={13} color={0x3c3c4399} layout={{ marginTop: 4 }}>{`${venue.name}, ${venue.city}`}</Text>
+        <Text iosRenderer="label" fontSize={13} color={0x3c3c4399}>{`${attendees} / ${venue.capacity} going`}</Text>
       </View>
     </View>
   )
