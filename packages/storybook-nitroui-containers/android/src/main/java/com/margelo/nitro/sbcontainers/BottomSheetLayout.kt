@@ -59,6 +59,8 @@ class BottomSheetLayout(context: Context) : CoordinatorLayout(context) {
   private var allowed = listOf(SheetDetent.COLLAPSED, SheetDetent.MEDIUM, SheetDetent.LARGE)
   private var detent = SheetDetent.MEDIUM
   private var dismissible = false
+  // Whether the sheet was let go from a drag since it last settled; only a drag to the collapsed position dismisses.
+  private var dragged = false
   private var topInset = 0
   private var bottomInset = 0
   private var imeInset = 0
@@ -205,10 +207,12 @@ class BottomSheetLayout(context: Context) : CoordinatorLayout(context) {
   private fun stateChanged(state: Int) {
     when (state) {
       BottomSheetBehavior.STATE_DRAGGING -> {
+        dragged = true
         dismissKeyboard()
         report(min(restingTop(SheetDetent.LARGE), sheet.top), coveredTop = sheet.top)
       }
       BottomSheetBehavior.STATE_HIDDEN -> {
+        dragged = false
         dismissKeyboard()
         if (isOpen) {
           isOpen = false
@@ -218,10 +222,13 @@ class BottomSheetLayout(context: Context) : CoordinatorLayout(context) {
       }
       BottomSheetBehavior.STATE_COLLAPSED, BottomSheetBehavior.STATE_HALF_EXPANDED, BottomSheetBehavior.STATE_EXPANDED -> {
         val settled = SheetDetent.fromBehaviorState(state)
+        val fromDrag = dragged
+        dragged = false
         if (settled !in allowed) {
-          if (settled == SheetDetent.COLLAPSED && dismissible && isOpen) {
+          if (settled == SheetDetent.COLLAPSED && fromDrag && dismissible && isOpen) {
             // Dragged closer to the collapsed position than to the lowest allowed detent: dismiss, as iOS does
-            // when the sheet is let go past halfway below its lowest detent.
+            // when the sheet is let go past halfway below its lowest detent. A collapse requested any other way,
+            // such as the drag handle's accessibility action, snaps back to the nearest allowed detent.
             behavior.isHideable = true
             behavior.state = BottomSheetBehavior.STATE_HIDDEN
             return

@@ -97,7 +97,7 @@ export function PhoneLayout() {
         dismissOnDimTap
         backgroundColor={theme.appBg}
       >
-        <SheetContent open={navigationOpen}>
+        <SheetContent open={navigationOpen} stayAfterOpen>
           <Sidebar onSelect={select} trailing={<IconButton icon={CloseIcon} label="Close menu" onPress={closeSheet} />} />
         </SheetContent>
       </BottomSheet>
@@ -130,20 +130,26 @@ const SHEET_CLOSE_MS = 500
  * when idle, so a closed sidebar or addon panel never delays the first story, a story switch or an arg
  * edit, and it keeps its React state (the search, the tab) for the next open. A closing sheet stays visible
  * until it has slid out.
+ *
+ * With `stayAfterOpen`, the content is hidden only until the sheet first opens, then stays visible: hiding
+ * disconnects a NitroUI `List`, which drops its native rows and scroll position, so the story list would
+ * reopen scrolled to the top.
  */
-function SheetContent({ open, children }: { open: boolean; children: ReactNode }) {
+function SheetContent({ open, stayAfterOpen = false, children }: { open: boolean; stayAfterOpen?: boolean; children: ReactNode }) {
   const [closing, setClosing] = useState(false)
   const [wasOpen, setWasOpen] = useState(open)
+  const [opened, setOpened] = useState(open)
   if (wasOpen !== open) {
     setWasOpen(open)
     setClosing(!open)
   }
+  if (open && !opened) setOpened(true)
   useEffect(() => {
     if (!closing) return
     const timer = setTimeout(() => setClosing(false), SHEET_CLOSE_MS)
     return () => clearTimeout(timer)
   }, [closing])
-  return <Activity mode={open || closing ? 'visible' : 'hidden'}>{children}</Activity>
+  return <Activity mode={open || closing || (stayAfterOpen && opened) ? 'visible' : 'hidden'}>{children}</Activity>
 }
 
 /**
