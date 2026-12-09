@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { Activity, useState, type ReactNode } from 'react'
 import { ScrollView, ScrollViewContent, Text, useKeyboardInset, View } from 'nitro-ui-renderer'
 import { Accessible } from 'storybook-nitroui-containers'
 import { useStore } from '../Store'
@@ -58,8 +58,12 @@ export function Inspector({ keyboardAware = false, bottomPadding = 0, trailing }
   useRenderCount('Inspector')
   const theme = useTheme()
   const [tab, setTab] = useState<InspectorTab>(() => readUiValue('inspectorTab', 'controls'))
+  // A tab mounts the first time it shows and then stays mounted, hidden, so switching back to it does not
+  // create its native views again (a story's controls take about 90 ms on an Android emulator).
+  const [visited, setVisited] = useState<ReadonlySet<InspectorTab>>(() => new Set([tab]))
   const select = (next: InspectorTab) => {
     setTab(next)
+    setVisited((previous) => (previous.has(next) ? previous : new Set([...previous, next])))
     writeUiValue('inspectorTab', next)
   }
   return (
@@ -76,10 +80,18 @@ export function Inspector({ keyboardAware = false, bottomPadding = 0, trailing }
         {trailing}
       </View>
       <InspectorScroll keyboardAware={keyboardAware} bottomPadding={bottomPadding}>
-        {tab === 'controls' ? <ArgsPanel /> : tab === 'actions' ? <ActionsPanel /> : <GlobalsPanel />}
+        <TabPanel tab="controls" selected={tab} visited={visited}><ArgsPanel /></TabPanel>
+        <TabPanel tab="actions" selected={tab} visited={visited}><ActionsPanel /></TabPanel>
+        <TabPanel tab="globals" selected={tab} visited={visited}><GlobalsPanel /></TabPanel>
       </InspectorScroll>
     </View>
   )
+}
+
+/** A tab's panel once it has been shown: visible while selected, otherwise hidden and updated only when idle. */
+function TabPanel({ tab, selected, visited, children }: { tab: InspectorTab; selected: InspectorTab; visited: ReadonlySet<InspectorTab>; children: ReactNode }) {
+  if (!visited.has(tab)) return null
+  return <Activity mode={tab === selected ? 'visible' : 'hidden'}>{children}</Activity>
 }
 
 /** Web Storybook's name for the addon panel. */

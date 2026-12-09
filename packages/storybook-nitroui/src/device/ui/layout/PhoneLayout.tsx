@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { Activity, useCallback, useEffect, useState, type ReactNode } from 'react'
 import { Text, useSafeAreaInsets, View } from 'nitro-ui-renderer'
 import { Accessible, BottomSheet, type SheetDetent } from 'storybook-nitroui-containers'
 import type { StoryId } from 'storybook/internal/types'
@@ -68,6 +68,8 @@ export function PhoneLayout() {
     })
   }, [api])
   const closeSheet = useCallback(() => setSheet('none'), [setSheet])
+  const navigationOpen = !presented && !fullscreen && sheet === 'navigation'
+  const addonsOpen = !presented && !fullscreen && sheet === 'addons'
 
   return (
     <View layout={{ flex: 1 }} style={{ background: background }}>
@@ -83,7 +85,7 @@ export function PhoneLayout() {
         />
       )}
       <BottomSheet
-        open={!presented && !fullscreen && sheet === 'navigation'}
+        open={navigationOpen}
         detents={SHEET_DETENTS}
         detent={navigationDetent}
         mediumFraction={0.55}
@@ -95,10 +97,12 @@ export function PhoneLayout() {
         dismissOnDimTap
         backgroundColor={theme.appBg}
       >
-        <Sidebar onSelect={select} trailing={<IconButton icon={CloseIcon} label="Close menu" onPress={closeSheet} />} />
+        <SheetContent open={navigationOpen}>
+          <Sidebar onSelect={select} trailing={<IconButton icon={CloseIcon} label="Close menu" onPress={closeSheet} />} />
+        </SheetContent>
       </BottomSheet>
       <BottomSheet
-        open={!presented && !fullscreen && sheet === 'addons'}
+        open={addonsOpen}
         detents={SHEET_DETENTS}
         detent={addonsDetent}
         mediumFraction={0.45}
@@ -110,10 +114,36 @@ export function PhoneLayout() {
         dismissOnDimTap
         backgroundColor={theme.appContentBg}
       >
-        <Inspector trailing={<IconButton icon={CloseIcon} label="Close addon panel" onPress={closeSheet} />} />
+        <SheetContent open={addonsOpen}>
+          <Inspector trailing={<IconButton icon={CloseIcon} label="Close addon panel" onPress={closeSheet} />} />
+        </SheetContent>
       </BottomSheet>
     </View>
   )
+}
+
+/** How long a closing sheet keeps its content visible: its slide-out animation. */
+const SHEET_CLOSE_MS = 500
+
+/**
+ * A closed sheet's content, kept mounted but hidden with `Activity`: React renders it and its updates only
+ * when idle, so a closed sidebar or addon panel never delays the first story, a story switch or an arg
+ * edit, and it keeps its React state (the search, the tab) for the next open. A closing sheet stays visible
+ * until it has slid out.
+ */
+function SheetContent({ open, children }: { open: boolean; children: ReactNode }) {
+  const [closing, setClosing] = useState(false)
+  const [wasOpen, setWasOpen] = useState(open)
+  if (wasOpen !== open) {
+    setWasOpen(open)
+    setClosing(!open)
+  }
+  useEffect(() => {
+    if (!closing) return
+    const timer = setTimeout(() => setClosing(false), SHEET_CLOSE_MS)
+    return () => clearTimeout(timer)
+  }, [closing])
+  return <Activity mode={open || closing ? 'visible' : 'hidden'}>{children}</Activity>
 }
 
 /**

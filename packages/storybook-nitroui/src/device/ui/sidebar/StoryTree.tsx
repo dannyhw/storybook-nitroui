@@ -89,23 +89,23 @@ export function StoryTree({ onSelect, highlightSelection = true, bottomPadding =
     animateNext.current = false
   }, [rows, source, theme.rowHeight])
 
-  // The list's first bind is cold and trips NitroUI's slow-row warning; see coldListBind.ts.
-  const firstBind = useRef(true)
+  // The first bind of each row type is cold and trips NitroUI's slow-row warning; see coldListBind.ts.
+  const boundTypes = useRef(new Set<string>())
   const renderers = useMemo<ListRenderers<Rows>>(() => {
-    const cold = <Props,>(render: (props: Props) => ReactNode) => (props: Props) => {
-      if (firstBind.current) {
-        firstBind.current = false
+    const cold = <Props,>(type: keyof Rows, render: (props: Props) => ReactNode) => (props: Props) => {
+      if (!boundTypes.current.has(type)) {
+        boundTypes.current.add(type)
         expectColdListBind()
       }
       return render(props)
     }
     return {
-      root: cold(({ item }) => <RootRow {...item.data} />),
-      branch: cold(({ item }) => <BranchRow {...item.data} />),
-      story: cold(({ item }) => <StoryRow id={item.data.id} name={item.data.name} depth={item.data.depth} highlight={highlightSelection} />),
-      result: cold(({ item }) => <StoryRow id={item.data.id} name={item.data.name} depth={0} path={item.data.path} highlight={highlightSelection} />),
-      gap: cold(() => null),
-      empty: cold(({ item }) => <Text fontSize={14} color={theme.textMutedColor} layout={{ padding: 20 }}>{item.data}</Text>),
+      root: cold('root', ({ item }) => <RootRow {...item.data} />),
+      branch: cold('branch', ({ item }) => <BranchRow {...item.data} />),
+      story: cold('story', ({ item }) => <StoryRow id={item.data.id} name={item.data.name} depth={item.data.depth} highlight={highlightSelection} />),
+      result: cold('result', ({ item }) => <StoryRow id={item.data.id} name={item.data.name} depth={0} path={item.data.path} highlight={highlightSelection} />),
+      gap: cold('gap', () => null),
+      empty: cold('empty', ({ item }) => <Text fontSize={14} color={theme.textMutedColor} layout={{ padding: 20 }}>{item.data}</Text>),
     }
   }, [highlightSelection, theme])
 
