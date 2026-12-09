@@ -42,6 +42,7 @@ export function createPreview(options: {
       // `teardownRender`, so the render's own teardown waits for it to finish too.
       if (!patched.has(render)) {
         patched.add(render)
+        trackRenders(render)
         const teardown = render.teardown.bind(render)
         render.teardown = async (teardownOptions) => {
           await finishRender(render)
@@ -106,21 +107,43 @@ export function createPreview(options: {
 type StoryRenderInternals = {
   type: string
   story?: unknown
+  store: { cleanupStory: (story: unknown) => Promise<void> }
   renderOptions: { autoplay: boolean }
-  isPending: () => boolean
   cancelRender: () => void
+  render: (options?: { initial?: boolean; forceRemount?: boolean }) => Promise<void>
   teardown: (options?: { viewModeChanged?: boolean }) => Promise<void>
+}
+
+/** The latest `render()` of each story render, settled or not. Core never awaits an enqueued re-render. */
+const inFlight = new WeakMap<object, Promise<unknown>>()
+
+/** Records every `render()` call of a story render, so its teardown can wait for the latest one. */
+function trackRenders(render: StoryRenderInternals) {
+  const run = render.render.bind(render)
+  render.render = (options) => {
+    const result = run(options)
+    inFlight.set(render, result.catch(() => {}))
+    return result
+  }
 }
 
 /**
  * Core's teardown gives a render that is still in progress three timer ticks, then reloads the page and
  * waits forever. A render here waits for the canvas to commit it, which can take longer: an arg update
  * renders as a transition in the manager's React root, and a custom manager may not show the canvas
- * for a while. So cancel the render, as core's teardown does, and wait for it to finish first.
+ * for a while. So, in core's order, cancel the render, run the story's cleanup (which may be what
+ * releases it), and wait for its `render()` calls to settle before core's teardown runs. Core's teardown
+ * runs the cleanup again, which does nothing: `cleanupStory` drops the callbacks it ran.
  */
 async function finishRender(render: Partial<StoryRenderInternals>) {
   render.cancelRender?.()
-  while (render.isPending?.() === true) await new Promise<void>((resolve) => setTimeout(() => resolve(), 16))
+  if (render.story !== undefined) await render.store?.cleanupStory(render.story)
+  // A render that settles can start an enqueued re-render, so wait until the latest call has settled.
+  for (let pending = inFlight.get(render); pending !== undefined; ) {
+    await pending
+    const latest = inFlight.get(render)
+    pending = latest === pending ? undefined : latest
+  }
 }
 
 /**
