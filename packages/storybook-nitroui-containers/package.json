@@ -1,6 +1,6 @@
 {
   "name": "storybook-nitroui-containers",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Native container views for storybook-nitroui: a non-modal bottom sheet and a preview container that overrides the environment for its subtree.",
   "type": "module",
   "license": "MIT",
