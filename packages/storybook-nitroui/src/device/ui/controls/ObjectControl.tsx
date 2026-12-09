@@ -278,5 +278,5 @@ function Leaf({ name, value, readOnly, onChange }: { name: string | undefined; v
   }
   // null, undefined, functions, Dates: shown with their type instead of being dropped silently.
   const badge = value === null ? 'null' : value instanceof Date ? `Date ${value.toISOString()}` : typeof value
-  return <Text numberOfLines={1} iosRenderer="core-text" fontSize={13} color={theme.secondaryLabel}>{badge}</Text>
+  return <Text iosRenderer="label" fontSize={13} color={theme.secondaryLabel}>{badge}</Text>
 }

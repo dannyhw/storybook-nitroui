@@ -43,7 +43,7 @@ const ActionRow = memo(function ActionRow({ action }: { action: LoggedAction }) 
             <Text numberOfLines={1} iosRenderer="core-text" fontSize={11} fontWeight="bold" color={theme.textMutedColor}>{String(action.count)}</Text>
           </View>
         ) : null}
-        <Text numberOfLines={1} iosRenderer="core-text" fontSize={13} fontWeight="bold" color={theme.textColor} layout={{ flex: 1 }}>{`${action.name}:`}</Text>
+        <Text iosRenderer="label" fontSize={13} fontWeight="bold" color={theme.textColor} layout={{ flex: 1 }}>{`${action.name}:`}</Text>
         <Text numberOfLines={1} iosRenderer="core-text" fontSize={11} color={theme.tertiaryLabel}>{new Date(action.time).toLocaleTimeString()}</Text>
       </View>
       {action.args === undefined ? null : <Text fontSize={12} color={theme.textMutedColor} numberOfLines={4}>{formatArgs(action.args)}</Text>}

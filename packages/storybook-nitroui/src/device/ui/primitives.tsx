@@ -116,7 +116,7 @@ export function SectionHeader({ title, trailing, subsection = false }: { title: 
       <View layout={{ position: 'absolute', left: 0, right: 0, top: 0, height: 1 }} style={{ background: theme.appBorderColor }} />
       {/* TODO: NitroUI's Text has no letterSpacing; thin spaces stand in for web's 0.35em. Android
           measures them short, so the label takes the row's free width instead of its own. */}
-      <Text numberOfLines={1} iosRenderer="core-text" fontSize={subsection ? 13 : 11} fontWeight="bold" color={subsection ? theme.textColor : theme.sectionLabel} layout={{ flex: 1 }}>
+      <Text iosRenderer="label" fontSize={subsection ? 13 : 11} fontWeight="bold" color={subsection ? theme.textColor : theme.sectionLabel} layout={{ flex: 1 }}>
         {subsection ? title : title.toUpperCase().split('').join('\u2009')}
       </Text>
       {trailing}

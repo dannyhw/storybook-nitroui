@@ -3,7 +3,7 @@ import type { ViewSpec } from 'nitro-ui-renderer'
 
 type Listener = () => void
 /** What the host shows: the element of the render numbered `sequence`. */
-type HostState = { element: ReactElement | null; sequence: number }
+type HostState = { element: ReactElement | null; sequence: number; id?: string }
 type Setter = (state: HostState) => void
 
 /**
@@ -18,16 +18,18 @@ export class CanvasRoot {
   /** The mounted canvas views, oldest first, matching `hosts`. The last one shows the story. */
   private views: ViewSpec[] = []
   private current: ReactElement | null = null
+  private currentId: string | undefined
   private sequence = 0
   private waiting: { sequence: number; done: Listener }[] = []
 
   /**
    * Reports an error that escaped the story's own error boundary in `renderToCanvas` (for example one
    * thrown while it reported the story's error), so it stops at the canvas instead of unmounting the
-   * manager around it. The runtime reports it as the story's error.
+   * manager around it. The runtime reports it as the error of `id`: the story whose element the canvas
+   * showed, which an unmount (`render(null)`, the story's teardown) still counts as.
    * @internal
    */
-  onError: (error: unknown) => void = noop
+  onError: (error: unknown, id: string | undefined) => void = noop
 
   private get setState(): Setter | undefined {
     return this.hosts.at(-1)
@@ -59,22 +61,24 @@ export class CanvasRoot {
    * Renders an element and resolves after React commits it, or commits a later render that replaced
    * it. Renders made while no manager shows the canvas wait for one, and only the last is shown.
    */
-  render(element: ReactElement | null, { transition = false } = {}): Promise<void> {
+  render(element: ReactElement | null, { transition = false, id }: { transition?: boolean; id?: string } = {}): Promise<void> {
     return new Promise<void>((done) => {
       const sequence = ++this.sequence
       this.current = element
+      this.currentId = id
       this.waiting.push({ sequence, done })
       const set = this.setState
       if (set === undefined) return
       // A transition that is still pending when a newer render commits never commits itself; React
       // drops its state. Numbering renders lets that commit settle both.
-      if (transition) startTransition(() => set({ element, sequence }))
-      else set({ element, sequence })
+      if (transition) startTransition(() => set({ element, sequence, id }))
+      else set({ element, sequence, id })
     })
   }
 
+  /** Empties the canvas. What the emptied story throws while it unmounts is still that story's error. */
   unmount() {
-    return this.render(null)
+    return this.render(null, { id: this.currentId })
   }
 
   /**
@@ -87,11 +91,11 @@ export class CanvasRoot {
   connect(setState: Setter): Listener {
     this.setState?.({ element: null, sequence: 0 })
     this.hosts.push(setState)
-    setState({ element: this.current, sequence: this.sequence })
+    setState({ element: this.current, sequence: this.sequence, id: this.currentId })
     return () => {
       const active = this.setState === setState
       this.hosts = this.hosts.filter((host) => host !== setState)
-      if (active) this.setState?.({ element: this.current, sequence: this.sequence })
+      if (active) this.setState?.({ element: this.current, sequence: this.sequence, id: this.currentId })
     }
   }
 
@@ -119,7 +123,7 @@ export const CanvasHost = memo(function CanvasHost({ root }: { root: CanvasRoot 
   // root. `Settle` sits inside the boundary, so a render counts as done only once the story shows.
   return (
     <Suspense fallback={null}>
-      <CanvasBoundary element={state.element} onError={root.onError} />
+      <CanvasBoundary element={state.element} id={state.id} onError={root.onError} />
       <Settle root={root} setState={setState} sequence={state.sequence} />
     </Suspense>
   )
@@ -132,7 +136,7 @@ function Settle({ root, setState, sequence }: { root: CanvasRoot; setState: Sett
 }
 
 /** The last stop before the manager: catches what the story's boundary let through, until the next render. */
-class CanvasBoundary extends Component<{ element: ReactElement | null; onError: (error: unknown) => void }, { element: ReactElement | null; failed: boolean }> {
+class CanvasBoundary extends Component<{ element: ReactElement | null; id: string | undefined; onError: (error: unknown, id: string | undefined) => void }, { element: ReactElement | null; failed: boolean }> {
   state = { element: this.props.element, failed: false }
 
   static getDerivedStateFromProps({ element }: { element: ReactElement | null }, state: { element: ReactElement | null }) {
@@ -147,7 +151,7 @@ class CanvasBoundary extends Component<{ element: ReactElement | null; onError: 
     // A boundary can't catch what its own `componentDidCatch` throws, and reporting emits a channel
     // event whose listeners run synchronously; one that throws must not reach the manager.
     try {
-      this.props.onError(error)
+      this.props.onError(error, this.props.id)
     } catch (reportError) {
       console.error('[storybook-nitroui] Could not report a story error:', reportError, error)
     }

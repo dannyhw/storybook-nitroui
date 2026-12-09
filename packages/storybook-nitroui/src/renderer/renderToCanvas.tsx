@@ -53,7 +53,7 @@ export async function renderToCanvas(
     </ErrorBoundary>
   )
   // Arg and global updates render as a transition, so input in the manager stays responsive.
-  await canvasElement.render(element, { transition: !forceRemount })
+  await canvasElement.render(element, { transition: !forceRemount, id: storyContext.id })
   return async () => {
     await canvasElement.unmount()
   }

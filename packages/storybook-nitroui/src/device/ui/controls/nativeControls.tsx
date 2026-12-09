@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Text, View } from 'nitro-ui-renderer'
 import {
   CheckboxGroup,
@@ -100,6 +100,12 @@ export function TextControl(props: ControlProps) {
   const [length, setLength] = useState(text.length)
   // Per keystroke locally, committed after a short pause, so typing never waits for the story.
   const commit = useDebouncedCommit(props.onChange, 120)
+  // The control stays mounted while its addon tab is hidden, so follow a value changed elsewhere (web
+  // Controls, a reset), but not one this field sent, which may already be behind what is typed.
+  const typed = useRef(text)
+  useEffect(() => {
+    if (text !== typed.current) setLength(text.length)
+  }, [text])
   return (
     <View>
       <Field
@@ -109,6 +115,7 @@ export function TextControl(props: ControlProps) {
         error={props.value !== undefined && typeof props.value !== 'string'}
         disabled={isReadOnly(props)}
         onText={(next) => {
+          typed.current = next
           setLength(next.length)
           commit(next)
         }}
