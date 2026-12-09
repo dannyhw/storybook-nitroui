@@ -91,6 +91,9 @@ export function StoryTree({ onSelect, highlightSelection = true, bottomPadding =
 
   // The first bind of each row type is cold and trips NitroUI's slow-row warning; see coldListBind.ts.
   const boundTypes = useRef(new Set<string>())
+  // A closed sheet hides the tree with `Activity`, which disconnects the list: its cells are rebuilt on
+  // the next open, so their first binds are cold again.
+  useEffect(() => () => boundTypes.current.clear(), [])
   const renderers = useMemo<ListRenderers<Rows>>(() => {
     const cold = <Props,>(type: keyof Rows, render: (props: Props) => ReactNode) => (props: Props) => {
       if (!boundTypes.current.has(type)) {

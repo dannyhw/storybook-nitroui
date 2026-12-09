@@ -8,7 +8,7 @@
 // real slow bind of its type.
 //
 // This keeps those warnings out of the toast: the warning that follows the first bind of each row type
-// in the manager's own story tree is logged with `console.info` instead. Story lists, later binds and
+// in the manager's own story tree, after each time the list connects, is logged with `console.info` instead. Story lists, later binds and
 // every other warning are untouched. Remove it once NitroUI skips cold binds or makes the check configurable.
 
 const LIST_BIND_WARNING = '[List] Binding row type '
