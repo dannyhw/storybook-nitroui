@@ -70,9 +70,6 @@ const [covered, setCovered] = useState(0)
   show a Done return key that hides it. Touches on a text input move the caret or the focus instead.
   TODO: NitroUI 0.4 has no `keyboardDismissMode`, return-key event or return key type for `TextInput`, so the
   sheet does this natively for its own inputs.
-- The native sheet mounts closed and applies `open` right after its first layout.
-  TODO: the children of a sheet that is open in its first update are laid out before the sheet has a size, and
-  that layout does not recover. It is not yet known whether NitroUI or the native sheet causes it (#64).
 
 | | iOS | Android |
 |---|---|---|

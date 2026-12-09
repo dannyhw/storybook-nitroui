@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useState, type ReactNode } from 'react'
 import { processColor, View, type ColorValue } from 'nitro-ui-renderer'
 import { NativeBottomSheetHost } from './NativeBottomSheetHost'
 import type { SheetDetent } from './specs/SheetDetent'
@@ -54,20 +54,12 @@ export function BottomSheet({
   children,
 }: BottomSheetProps) {
   const [size, setSize] = useState({ width: 0, height: 0 })
-  // The native sheet mounts closed and opens right after its first layout. A sheet that is already open in its
-  // first update lays its content out before it has a size, and that layout does not recover. TODO(#64): find out
-  // whether NitroUI or this native sheet causes it.
-  const [mounted, setMounted] = useState(false)
-  useEffect(() => {
-    const timer = setTimeout(() => setMounted(true), 0)
-    return () => clearTimeout(timer)
-  }, [])
   const onContentSizeChange = useCallback((width: number, height: number) => {
     setSize((previous) => (previous.width === width && previous.height === height ? previous : { width, height }))
   }, [])
   return (
     <NativeBottomSheetHost
-      open={open && mounted}
+      open={open}
       detents={detents}
       detent={detent}
       title={title}
