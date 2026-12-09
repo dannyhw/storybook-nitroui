@@ -7,13 +7,26 @@ import type { AppPlugins, PluginEntry } from 'nitro-ui-bundler/internal'
 
 const virtualPrefix = 'virtual:storybook-nitroui/'
 
-/** Resolves `virtual:storybook-nitroui/<name>` to the file Node generated, which Rolldown then watches. */
-export function storybookVirtualModules(generatedDirectory: string): Plugin {
+const virtualModulesProvider = fileURLToPath(import.meta.resolve('../device/virtualModules.ts'))
+
+/**
+ * Resolves `virtual:storybook-nitroui/<name>` to the file Node generated, which Rolldown then watches, and
+ * makes the Storybook entry import the module that hands them to the device runtime. The import goes on the
+ * entry's first line, so its source map keeps its lines.
+ */
+export function storybookVirtualModules(generatedDirectory: string, entry: string): Plugin {
   return {
     name: 'storybook-nitroui-virtual',
     resolveId(source) {
       if (!source.startsWith(virtualPrefix)) return null
       return join(generatedDirectory, `${source.slice(virtualPrefix.length)}.js`)
+    },
+    transform: {
+      order: 'pre',
+      handler(code, id) {
+        if (id !== entry) return null
+        return { code: `import ${JSON.stringify(virtualModulesProvider)};${code}`, map: null }
+      },
     },
   }
 }

@@ -45,7 +45,7 @@ async function buildFailure(error: BundleError): Promise<Update> {
 async function startEngine(platform: BundlePlatform, bundle: BundleState) {
   // reactCompiler() returns a plugin array; Rolldown accepts nested arrays.
   const plugins: RolldownPluginOption[] = [
-    storybookVirtualModules(options.generated),
+    storybookVirtualModules(options.generated, options.entry),
     clientRuntime,
     // app.json `bundler.plugins`, which `nitro-ui start` runs before NitroUI's own plugins.
     appPlugins(options.appPlugins, platform, 'development'),

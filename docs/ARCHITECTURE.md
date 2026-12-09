@@ -257,6 +257,16 @@ points: `nitro-storybook test` (this project's running Storybook by default; NDJ
 launcher. Release builds never contain Storybook's JS because only `.storybook/index.tsx` imports it; the
 native view packages are still linked.
 
+A standalone Storybook app is a Release build with Storybook in place of the app. `storybook build` also
+writes `.nitro/storybook-build/standalone.js`. It imports `nitro-ui-renderer` first, so NitroUI's runtime
+globals exist before Storybook core reads them. Then it hands the generated modules (index, importers,
+argTypes, project annotations, config) to the device runtime through `src/device/generated.ts`, without
+`virtual:` imports, and imports `.storybook/index.tsx`. In dev and `storybook build`, the builder's plugin
+fills the same registry from the virtual modules. `storybook-nitroui/bundler-plugin`, listed in `app.json`
+`bundler.plugins`, runs in NitroUI's Release bundle step. With `STORYBOOK_NITROUI_STANDALONE=1`, it runs
+`storybook build` and replaces the bundle's input with that entry. NitroUI then compiles it as it compiles
+the app: the framework with Static Hermes, the rest to Hermes bytecode.
+
 The packages publish their TypeScript sources, which NitroUI's bundler and Storybook's Node side load (the
 `default` export condition), and declaration files under `types/` for the entries apps type-check against
 (the `types` condition: `storybook-nitroui`'s `.`, `./device` and `./entry-preview`, and the controls' and

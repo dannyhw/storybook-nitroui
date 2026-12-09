@@ -13,6 +13,8 @@
     "storybook:android": "nitro-storybook android",
     "build-storybook": "storybook build",
     "storybook:serve": "nitro-storybook serve storybook-static",
+    "storybook:app:ios": "nitro-storybook build-app ios --xcconfig ios/Storybook.xcconfig",
+    "storybook:app:android": "nitro-storybook build-app android --variant storybook",
     "perf:generate": "bun scripts/generate-perf-stories.ts"
   },
   "dependencies": {

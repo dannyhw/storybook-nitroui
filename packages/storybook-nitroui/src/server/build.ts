@@ -20,7 +20,7 @@ for (const platform of platforms) {
   const result = await build({
     input: options.entry,
     plugins: [
-      storybookVirtualModules(options.generated),
+      storybookVirtualModules(options.generated, options.entry),
       // app.json `bundler.plugins`, which NitroUI's builds run before its own plugins.
       appPlugins(options.appPlugins, platform, 'production'),
       inlinePlatform(platform),

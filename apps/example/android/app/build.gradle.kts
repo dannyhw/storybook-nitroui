@@ -35,6 +35,13 @@ android {
       // See https://developer.android.com/studio/publish/app-signing.
       signingConfig = signingConfigs.getByName("debug")
     }
+    // The standalone Storybook app: `nitro-storybook build-app android --variant storybook`. A release
+    // build with its own application ID, so it installs next to the app. Its name is in src/storybook/res.
+    create("storybook") {
+      initWith(getByName("release"))
+      applicationIdSuffix = ".storybook"
+      matchingFallbacks += "release"
+    }
   }
 }
 
