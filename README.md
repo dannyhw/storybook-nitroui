@@ -95,6 +95,8 @@ the section alone. If it can't write the file, `init` warns and carries on.
   have, so it uses the TypeScript 6 that `storybook-nitroui` depends on ([setup](packages/storybook-nitroui/README.md#setup)).
   The packages publish declaration files, so the app's own compiler options don't apply to their internals.
 - **Release builds.** Storybook stays out of them: only the dev-only `.storybook/index.tsx` entry imports it.
+  A [standalone Storybook app](packages/storybook-nitroui/README.md#standalone-storybook-app) is a separate
+  Release build that opens Storybook.
 
 See [packages/storybook-nitroui](packages/storybook-nitroui/README.md) for writing stories, framework
 options, the device API, MCP and the test runner.
@@ -141,6 +143,9 @@ Other commands:
   the [package README](packages/storybook-nitroui/README.md#agents-storybook-tools-nitroui)).
 - `nitro-storybook test`: stories as on-device tests.
 - `nitro-storybook serve`: a static `storybook build`, served to devices.
+- `nitro-storybook build-app ios|android`: a Release build of the app that opens Storybook with every
+  story compiled in and no server, for TestFlight or an APK
+  ([package README](packages/storybook-nitroui/README.md#standalone-storybook-app)).
 
 ### From a script or agent
 

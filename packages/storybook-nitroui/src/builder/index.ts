@@ -20,8 +20,11 @@ import {
   indexCode,
   previewAnnotationPaths,
   projectAnnotationsCode,
-  writeGenerated,
+  writeGenerated as writeGeneratedFile,
+  type VirtualModule,
+  writeStandaloneEntry,
 } from './codegen.ts'
+import { GENERATING_ENV } from '../bundler/standalone.ts'
 import { startRemote, type RemoteSetup } from '../server/remote.ts'
 import { closeChangeDetection, createChangeDetectionAdapter } from './changeDetection.ts'
 
@@ -102,9 +105,12 @@ function followDocgen(features: Options['features'], write: (argTypes: Record<st
 /** Writes every virtual module for the current index. Returns the generated directory. */
 async function generate(options: Options, generator: StoryIndexGenerator, frameworkOptions: FrameworkOptions, remote?: RemoteSetup & { devServerPort: number }) {
   const root = projectRoot(options)
-  const directory = generatedDirectory(root, remote?.devServerPort)
+  const directory = generatedDirectory(root, remote === undefined ? 'build' : remote.devServerPort)
   const index = await generator.getIndex()
   const features = await options.presets.apply('features', {})
+  // A build has no HMR runtime: leave out the `import.meta.hot` handlers.
+  const writeGenerated = (dir: string, name: VirtualModule, code: string) =>
+    writeGeneratedFile(dir, name, remote === undefined ? code.replace(/^if \(import\.meta\.hot\).*\n/m, '') : code)
   await writeGenerated(directory, 'index', indexCode(index))
   await writeGenerated(directory, 'importers', importersCode(index, root, frameworkOptions.lazyStories !== false))
   await writeGenerated(directory, 'project-annotations', projectAnnotationsCode(await previewAnnotationPaths(options)))
@@ -157,7 +163,7 @@ export const start: NitroBuilder['start'] = async ({ options, startTime, router,
     queue(async () => {
       // The components in the index, in its order, as `generate()` writes them.
       const ids = [...componentIds(await generator.getIndex()).keys()].filter((id) => argTypes[id] !== undefined)
-      await writeGenerated(directory, 'argtypes', argTypesCode(Object.fromEntries(ids.map((id) => [id, argTypes[id]]))))
+      await writeGeneratedFile(directory, 'argtypes', argTypesCode(Object.fromEntries(ids.map((id) => [id, argTypes[id]]))))
     })
   })
 
@@ -216,7 +222,12 @@ export const build: NitroBuilder['build'] = async ({ options }) => {
   const generator = await options.presets.apply<StoryIndexGenerator>('storyIndexGenerator')
   const { directory } = await generate(options, generator, frameworkOptions)
   const outputDir = resolve(options.outputDir ?? 'storybook-static', 'nitroui')
-  const args = [buildScript, ...(await serverArguments(options, frameworkOptions, directory)), '--output', outputDir]
+  const serverArgs = await serverArguments(options, frameworkOptions, directory)
+  const standalone = await writeStandaloneEntry(directory, serverArgs[serverArgs.indexOf('--entry') + 1]!)
+  logger.info(`storybook-nitroui: standalone app entry ${relative(process.cwd(), standalone)}`)
+  // The bundler plugin's `storybook build` needs only the entry: NitroUI bundles it next.
+  if (process.env[GENERATING_ENV] !== undefined) return
+  const args = [buildScript, ...serverArgs, '--output', outputDir]
   const code = await new Promise<number | null>((done) => {
     const child = spawn(bunBinary(), args, { stdio: 'inherit', env: process.env })
     child.on('exit', done)

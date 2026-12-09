@@ -1,5 +1,6 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { isAbsolute, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { loadPreviewOrConfigFile } from 'storybook/internal/common'
 import type { IndexEntry, Options, PreviewAnnotation, StoryIndex } from 'storybook/internal/types'
 import type { FrameworkOptions } from '../frameworkOptions.ts'
@@ -16,7 +17,9 @@ function hot(name: VirtualModule) {
   return `if (import.meta.hot) import.meta.hot.accept((next) => globalThis.__STORYBOOK_NITROUI_HOT__?.(${JSON.stringify(name)}, next))\n`
 }
 
-export function generatedDirectory(projectRoot: string, port?: number) {
+export function generatedDirectory(projectRoot: string, port?: number | 'build') {
+  // `storybook build` writes its own folder, so it never rewrites the modules a running `storybook dev` serves.
+  if (port === 'build') return join(projectRoot, '.nitro', 'storybook-build')
   // `.nitro/` is NitroUI's disposable, git-ignored build folder. A second Storybook on another
   // device-server port gets its own folder, so the two do not overwrite each other's modules.
   return join(projectRoot, '.nitro', port === undefined || port === 8082 ? 'storybook' : `storybook-${port}`)
@@ -89,6 +92,35 @@ export function componentIds(index: StoryIndex) {
     if (id !== undefined && !ids.has(id)) ids.set(id, entry)
   }
   return ids
+}
+
+const generatedRegistry = fileURLToPath(import.meta.resolve('../device/generated.ts'))
+
+/**
+ * A Storybook entry that needs no bundler plugin: it imports the generated files from disk, hands them to
+ * the device runtime and then runs the project's own Storybook entry. A NitroUI Release build bundles it
+ * like any app entry, so the app shows Storybook with no server. Two files, because imports run before a
+ * module's own code: the modules must be provided before the project's entry creates the runtime.
+ */
+export async function writeStandaloneEntry(directory: string, storybookEntry: string) {
+  // Absolute paths: Storybook's TypeScript loader rewrites relative `.js` specifiers in string literals to `.ts`.
+  const file = (name: string) => JSON.stringify(join(directory, name))
+  const modules = [
+    `import { provideGeneratedModules } from ${JSON.stringify(generatedRegistry)}`,
+    `import { storyIndex } from ${file('index.js')}`,
+    `import { importers } from ${file('importers.js')}`,
+    `import { docgenArgTypes } from ${file('argtypes.js')}`,
+    `import { projectAnnotations } from ${file('project-annotations.js')}`,
+    `import { config } from ${file('config.js')}`,
+    `provideGeneratedModules({ storyIndex, importers, docgenArgTypes, projectAnnotations, config })`,
+  ]
+  await writeFile(join(directory, 'standalone-modules.js'), `${modules.join('\n')}\n`)
+  const entry = join(directory, 'standalone.js')
+  // NitroUI's runtime installs globals (timers, AbortController, fetch) when `nitro-ui-renderer` is first
+  // imported; in Debug the dev client does it before the bundle runs. Storybook core reads some of them
+  // once, when its modules load, so the runtime goes first.
+  await writeFile(entry, `import 'nitro-ui-renderer'\nimport ${file('standalone-modules.js')}\nimport ${JSON.stringify(storybookEntry)}\n`)
+  return entry
 }
 
 /** Writes a generated file only when it changed, so an unchanged rewrite does not trigger HMR. */

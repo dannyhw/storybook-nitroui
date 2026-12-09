@@ -31,6 +31,7 @@
     "./preset": "./src/preset.ts",
     "./renderer-preset": "./src/renderer-preset.ts",
     "./builder": "./src/builder/index.ts",
+    "./bundler-plugin": "./src/bundler/standalone.ts",
     "./device": {
       "storybook-nitroui-source": "./src/device/index.ts",
       "types": "./types/device/index.d.ts",

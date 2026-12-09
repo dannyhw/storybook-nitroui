@@ -8,6 +8,7 @@
  *   nitro-storybook init          Add .storybook files and scripts to a NitroUI app
  *   nitro-storybook test          Render stories on a device as tests
  *   nitro-storybook serve [dir]   Serve a `storybook build` to devices
+ *   nitro-storybook build-app     A standalone Release app that opens Storybook
  */
 import { resolve } from 'node:path'
 import { parseArgs, styleText } from 'node:util'
@@ -27,6 +28,13 @@ Commands
                       .nitro/storybook-nitroui/install.log; --verbose shows it
   test                Render stories on a device as tests (nitro-storybook test --help)
   serve [dir]         Serve a \`storybook build\` output to devices (--port, default 8083)
+  build-app <ios|android>
+                      A Release build of the app that opens Storybook with every story compiled in and
+                      no server. Needs storybook-nitroui/bundler-plugin in app.json bundler.plugins.
+                      --device <UDID|serial> also installs and launches it. --variant picks the Android
+                      variant and --xcconfig adds iOS build settings, for a separate app identity.
+                      After --, a command to run instead of \`nitro-ui <platform> --release\`
+                      (xcodebuild archive, fastlane, gradle bundleRelease), with the same settings
 
 Options for ios and android (all optional)
   --device <selector>   Device name, UDID, adb serial or AVD, or simulator|phone|emulator.
@@ -98,6 +106,8 @@ async function main(): Promise<number> {
       project: { type: 'string' },
       'config-dir': { type: 'string' },
       platform: { type: 'string' },
+      variant: { type: 'string' },
+      xcconfig: { type: 'string' },
       json: { type: 'boolean', default: false },
       verbose: { type: 'boolean', short: 'v', default: false },
       'skip-install': { type: 'boolean', default: false },
@@ -156,6 +166,22 @@ async function main(): Promise<number> {
       case 'init': {
         const { initCommand } = await import('./launch/init.ts')
         return await initCommand(root, configDir, { skipInstall: values['skip-install'], verbose: values.verbose }, out)
+      }
+      case 'build-app': {
+        const platform = positionals[0]
+        if (platform !== 'ios' && platform !== 'android') throw new CommandError('Usage: nitro-storybook build-app ios|android [--device <id>] [--variant <name>] [--xcconfig <file>] [-- <command>]')
+        const { buildAppCommand } = await import('./launch/buildApp.ts')
+        return await buildAppCommand({
+          platform,
+          root,
+          configDir,
+          device: values.device,
+          variant: values.variant,
+          xcconfig: values.xcconfig,
+          command: passthrough.length > 0 ? passthrough : undefined,
+          json: values.json,
+          log: (message) => out.log(message),
+        })
       }
       case 'serve': {
         const { serveCommand } = await import('./launch/serve.ts')

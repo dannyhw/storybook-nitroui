@@ -160,6 +160,163 @@ in its place, so `nitro-ui bundle`, Release builds and the app's normal dev bund
 `storybook` and `storybook-nitroui` in `devDependencies` and do not import `storybook-nitroui/device`
 from `src/`.
 
+The bundler plugin in the next section changes this only when `STORYBOOK_NITROUI_STANDALONE` is set.
+
+## Standalone Storybook app
+
+A standalone Storybook app is a Release build that opens Storybook instead of the app. It contains every
+story, the preview and the docgen, compiled to Hermes bytecode like the app's own Release JavaScript. It
+needs no Storybook server, so you can send it through TestFlight, Play internal testing or as an APK, and
+people can browse the stories on their own phones.
+
+### Setup
+
+List the bundler plugin in `app.json`:
+
+```json
+{
+  "bundler": { "plugins": ["storybook-nitroui/bundler-plugin"] }
+}
+```
+
+NitroUI's Release bundle step (the Xcode "Bundle JavaScript" phase and the Gradle bundle task) runs the
+plugins in `bundler.plugins`. When `STORYBOOK_NITROUI_STANDALONE` is set to `1`, this plugin runs
+`storybook build`, which writes the story index, docgen and a standalone entry to `.nitro/storybook-build/`.
+It then bundles that entry instead of the app's `entry`. Without the variable, and in dev bundles, the
+plugin does nothing.
+
+Then build:
+
+```sh
+bunx nitro-storybook build-app ios --device <simulator UDID>
+bunx nitro-storybook build-app android --device <adb serial>
+```
+
+`build-app` sets the variable and runs `nitro-ui <platform> --release`. Without `--device` it only builds.
+`main.ts` options such as `initialStoryId` and `lazyStories` apply as in `storybook build`.
+
+This build has the app's bundle identifier and application ID, so it replaces the app on the device. To
+install it next to the app, or to upload it to TestFlight or Play, give it its own identity
+([App identity](#app-identity)).
+
+### App identity
+
+The native projects belong to the app, so `storybook-nitroui` does not edit them. The setup below takes a
+few lines per platform. [`apps/example`](https://github.com/dannyhw/storybook-nitroui/tree/main/apps/example)
+has all of it: `ios/Storybook.xcconfig`, the `storybook` build type and the `storybook:app:ios` and
+`storybook:app:android` scripts.
+
+**iOS.** Add an xcconfig with the Storybook app's build settings, for example `ios/Storybook.xcconfig`:
+
+```
+PRODUCT_BUNDLE_IDENTIFIER = com.example.myapp.storybook
+APP_DISPLAY_NAME = MyApp Storybook
+STORYBOOK_NITROUI_STANDALONE = 1
+```
+
+Pass it to `build-app`:
+
+```sh
+bunx nitro-storybook build-app ios --xcconfig ios/Storybook.xcconfig
+```
+
+xcodebuild reads extra build settings from the file in `XCODE_XCCONFIG_FILE`, on top of the Release
+configuration. `build-app` sets it to a file that includes yours. Xcode passes build settings to the
+"Bundle JavaScript" phase as environment variables, so `STORYBOOK_NITROUI_STANDALONE` reaches the plugin
+this way. The caller's environment would not reach it.
+
+For the display name, set `CFBundleDisplayName` in `Info.plist` to `$(APP_DISPLAY_NAME)`, and add
+`APP_DISPLAY_NAME = MyApp` to the app target's build settings. A fixed `CFBundleDisplayName` in
+`Info.plist` takes precedence over build settings.
+
+Since the file contains `STORYBOOK_NITROUI_STANDALONE = 1`, it also works without `build-app`, for example
+from fastlane or CI: `XCODE_XCCONFIG_FILE=ios/Storybook.xcconfig xcodebuild ...`. You can also duplicate
+the Release configuration in Xcode as "Storybook" with these settings, and add a scheme that uses it.
+NitroUI bundles every configuration other than Debug as Release.
+
+**Android.** Add a build type to `android/app/build.gradle.kts`:
+
+```kotlin
+buildTypes {
+  create("storybook") {
+    initWith(getByName("release"))
+    applicationIdSuffix = ".storybook"
+    // NitroUI's :runtime library has only debug and release.
+    matchingFallbacks += "release"
+  }
+}
+```
+
+Give it a name in `android/app/src/storybook/res/values/strings.xml`:
+
+```xml
+<resources>
+  <string name="app_name">MyApp Storybook</string>
+</resources>
+```
+
+NitroUI's bundle task belongs to its `:runtime` library, so the app's `release` and `storybook` variants
+use the same bundle. The task doesn't track environment variables. After a build of one app, Gradle would
+consider the bundle up to date and package it into the other. Make the variable a task input in
+`android/build.gradle.kts`:
+
+```kotlin
+project(":runtime") {
+  tasks.matching { it.name.startsWith("bundle") && it.name.endsWith("JavaScript") }.configureEach {
+    inputs.property("storybookNitrouiStandalone", providers.environmentVariable("STORYBOOK_NITROUI_STANDALONE").orElse(""))
+  }
+}
+```
+
+Build it:
+
+```sh
+bunx nitro-storybook build-app android --variant storybook --device <adb serial>
+```
+
+`build-app` also removes the bundle task's outputs before it builds, because the task doesn't track
+`.nitro/` or workspace packages either.
+
+### Distributing
+
+After `--`, `build-app` runs your command instead of `nitro-ui <platform> --release`, with the same
+variable and xcconfig. It runs in the app's directory.
+
+**TestFlight.** A device build needs signing, so add `DEVELOPMENT_TEAM = <team ID>` to
+`ios/Storybook.xcconfig`. App Store Connect needs an app record for the Storybook bundle identifier. Then
+archive and upload:
+
+```sh
+bunx nitro-storybook build-app ios --xcconfig ios/Storybook.xcconfig -- \
+  xcodebuild archive -project ios/NitroUI.xcodeproj -scheme NitroUI -configuration Release \
+    -destination generic/platform=iOS -archivePath build/Storybook.xcarchive -allowProvisioningUpdates
+xcodebuild -exportArchive -archivePath build/Storybook.xcarchive -exportPath build \
+  -exportOptionsPlist ExportOptions.plist -allowProvisioningUpdates
+```
+
+Here `ExportOptions.plist` sets `method` to `app-store-connect` and `destination` to `upload`. With
+fastlane, run `build_app` and `upload_to_testflight` with `XCODE_XCCONFIG_FILE=ios/Storybook.xcconfig`
+in the environment. Each new TestFlight build needs a higher `CURRENT_PROJECT_VERSION`, which you can
+also set in the xcconfig.
+
+**Android.** The `storybook` build type signs with the release signing config it copies. For Play, it
+uploads as a separate app, since its application ID is different. Build an App Bundle with:
+
+```sh
+bunx nitro-storybook build-app android --variant storybook -- android/gradlew -p android :app:bundleStorybook
+```
+
+For an APK to share directly, `build-app android --variant storybook` writes
+`android/app/build/outputs/apk/storybook/app-storybook.apk`.
+
+### Limits
+
+- The stories are fixed when the app is built. Changing them means a new build.
+- There is no web UI, MCP or agent connection. The build has no server address, so it never connects.
+- Run one standalone build per project at a time. Builds share `.nitro/storybook-build/`.
+- In Release builds, NitroUI logs `console` output to the system log, where iOS shows only errors by
+  default.
+
 ## Web UI and remote control
 
 The web Storybook at `http://localhost:6006` drives the device. Its preview `iframe.html` is a small proxy page.
@@ -572,6 +729,7 @@ registerApp(() => <Storybook manager={MyManager} />)
 Each is marked with a `// TODO:` in the source.
 
 - NitroUI's dev server has no route or middleware hook, so `src/server/dev-server.ts` re-implements its protocol (`/client.js`, `/app.js`, `/hmr`, `/symbolicate`, `/open-in-editor`, `/assets`) with Storybook's entry and virtual modules added. It runs the app's `bundler.plugins` (NitroUI 0.4) like the stock server, but plugins cannot add the routes the device connects to.
+- NitroUI's native builds take the entry from `app.json` and have no option for another, so the standalone Storybook app swaps the bundle's input in `src/bundler/standalone.ts`, a `bundler.plugins` plugin. NitroUI's Gradle bundle task doesn't track environment variables, `.nitro/` or workspace packages, so `build-app android` removes its outputs (`src/launch/buildApp.ts`) and the docs add the variable as an input.
 - `refreshPlugin` and `optimizeNitroReexports` are not exported from `nitro-ui-bundler`. The first is copied and the second is loaded by file path.
 - The console formatter `JSON.stringify`s whole objects, and Storybook objects run Hermes out of memory. Console output is bounded in `src/device/shims.ts`.
 - Hermes lacks `EventTarget`, `Event`, `CustomEvent`, `crypto.getRandomValues` and `structuredClone`, and NitroUI sets `process.env` to a string, while Storybook's preview code needs an object. These are shimmed in `src/device/shims.ts`.

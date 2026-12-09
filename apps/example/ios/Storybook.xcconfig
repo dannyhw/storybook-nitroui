@@ -1,0 +1,8 @@
+// Build settings of the standalone Storybook app, on top of the Release configuration:
+//   bunx nitro-storybook build-app ios --xcconfig ios/Storybook.xcconfig
+// or, for xcodebuild archive, fastlane or CI without nitro-storybook:
+//   XCODE_XCCONFIG_FILE=ios/Storybook.xcconfig xcodebuild archive -configuration Release ...
+PRODUCT_BUNDLE_IDENTIFIER = com.example.example.storybook
+APP_DISPLAY_NAME = Example Storybook
+// Makes storybook-nitroui/bundler-plugin bundle Storybook instead of src/index.tsx.
+STORYBOOK_NITROUI_STANDALONE = 1

@@ -5,11 +5,7 @@ import { Channel } from 'storybook/internal/channels'
 import { STORY_RENDERED } from 'storybook/internal/core-events'
 import { addons, composeConfigs } from 'storybook/internal/preview-api'
 import type { Args, Globals, ModuleExports, ProjectAnnotations, StoryId, StoryIndex, StrictArgTypes } from 'storybook/internal/types'
-import { docgenArgTypes } from 'virtual:storybook-nitroui/argtypes'
-import { config } from 'virtual:storybook-nitroui/config'
-import { importers } from 'virtual:storybook-nitroui/importers'
-import { storyIndex } from 'virtual:storybook-nitroui/index'
-import { projectAnnotations } from 'virtual:storybook-nitroui/project-annotations'
+import { generatedModules, type GeneratedModules } from './generated'
 import type { NitroRenderer } from '../renderer/types'
 import { ManagerStore } from './ManagerStore'
 import { MemorySelectionStore } from './MemorySelectionStore'
@@ -61,6 +57,7 @@ function composeProjectAnnotations(modules: ModuleExports[]) {
 }
 
 function createRuntime(): StorybookRuntime {
+  const { storyIndex, importers, docgenArgTypes, projectAnnotations, config } = generatedModules()
   // prepareStory reads FEATURES (e.g. docgenServer, which skips the docgen enhancers on device).
   globalThis.FEATURES = { ...globalThis.FEATURES, ...config.features }
   const channel = new Channel({})
@@ -105,7 +102,7 @@ function createRuntime(): StorybookRuntime {
   globalThis.__STORYBOOK_NITROUI_HOT__ = (name, exports) => {
     if (name === 'importers') {
       loadedStoryFiles.clear()
-      preview.onStoriesChanged({ importFn: createImportFn(exports.importers as typeof importers, loadedStoryFiles) })
+      preview.onStoriesChanged({ importFn: createImportFn(exports.importers as GeneratedModules['importers'], loadedStoryFiles) })
     } else if (name === 'index') {
       const index = exports.storyIndex as StoryIndex
       // The first stories after an empty index open like a cold start (core's `*`, the first story).

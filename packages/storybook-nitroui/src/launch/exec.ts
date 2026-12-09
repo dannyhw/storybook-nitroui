@@ -23,11 +23,11 @@ export async function capture(command: string[], options: { cwd?: string; allowF
  * Runs a build step. `log` set: output goes to that file and the last lines are shown on failure.
  * Otherwise it streams: to the terminal, or to stderr in JSON mode (stdout carries the events).
  */
-export async function stream(command: string[], options: { cwd?: string; json: boolean; log?: string }): Promise<void> {
+export async function stream(command: string[], options: { cwd?: string; json: boolean; log?: string; env?: Record<string, string | undefined> }): Promise<void> {
   if (options.log !== undefined) {
     appendFileSync(options.log, `$ ${command.join(' ')}\n`)
     const fd = openSync(options.log, 'a')
-    const child = Bun.spawn(command, { cwd: options.cwd, stdout: fd, stderr: fd, stdin: 'ignore' })
+    const child = Bun.spawn(command, { cwd: options.cwd, env: options.env, stdout: fd, stderr: fd, stdin: 'ignore' })
     const code = await child.exited
     closeSync(fd)
     if (code !== 0) {
@@ -40,7 +40,7 @@ export async function stream(command: string[], options: { cwd?: string; json: b
     return
   }
   const piped = options.json
-  const child = Bun.spawn(command, { cwd: options.cwd, stdout: piped ? 'pipe' : 'inherit', stderr: piped ? 'pipe' : 'inherit', stdin: 'ignore' })
+  const child = Bun.spawn(command, { cwd: options.cwd, env: options.env, stdout: piped ? 'pipe' : 'inherit', stderr: piped ? 'pipe' : 'inherit', stdin: 'ignore' })
   if (piped) {
     void pipeTo(child.stdout as ReadableStream<Uint8Array>)
     void pipeTo(child.stderr as ReadableStream<Uint8Array>)

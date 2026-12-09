@@ -2,5 +2,10 @@
   "name": "example",
   "modules": [
     "Modules/*"
-  ]
+  ],
+  "bundler": {
+    "plugins": [
+      "storybook-nitroui/bundler-plugin"
+    ]
+  }
 }
