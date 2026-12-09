@@ -416,11 +416,8 @@ final class BottomSheetView: UIView, UIGestureRecognizerDelegate {
     if location.y < headerHeight { return true }
     guard let scrollView = scrollView(at: pan.location(in: contentView)) else { return true }
     let atTop = scrollView.contentOffset.y <= -scrollView.adjustedContentInset.top + 0.5
-    let atHighest = detent == allowed.last
-    // At the highest detent the content scrolls, until it is at its top and the user drags down.
-    if atHighest { return atTop && velocity.y > 0 }
-    // Below it, dragging up raises the sheet first, like Maps.
-    return velocity.y < 0 || atTop
+    // At every detent the content scrolls, until it is at its top and the user drags down.
+    return atTop && velocity.y > 0
   }
 
   func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {

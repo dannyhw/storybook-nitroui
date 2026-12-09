@@ -53,7 +53,7 @@ class BottomSheetLayout(context: Context) : CoordinatorLayout(context) {
   private val column = LinearLayout(context)
   private val header = LinearLayout(context)
   private val titleView = TextView(context)
-  private val behavior = BottomSheetBehavior<FrameLayout>()
+  private val behavior = ContentScrollsFirstBehavior()
 
   private var isOpen = false
   private var allowed = listOf(SheetDetent.COLLAPSED, SheetDetent.MEDIUM, SheetDetent.LARGE)
@@ -440,6 +440,39 @@ class BottomSheetLayout(context: Context) : CoordinatorLayout(context) {
     super.onSizeChanged(w, h, oldw, oldh)
     if (isOpen) post { report(if (behavior.state == BottomSheetBehavior.STATE_DRAGGING) sheet.top else restingTop(detent)) }
   }
+}
+
+/**
+ * Content that can scroll scrolls at every detent, as on iOS: Material would raise the sheet to its full height
+ * before the content moved. At the top of its content, dragging down still lowers the sheet.
+ */
+private class ContentScrollsFirstBehavior : BottomSheetBehavior<FrameLayout>() {
+  override fun onNestedPreScroll(
+    coordinatorLayout: CoordinatorLayout,
+    child: FrameLayout,
+    target: View,
+    dx: Int,
+    dy: Int,
+    consumed: IntArray,
+    type: Int,
+  ) {
+    if (dy > 0 && target.isScrollable()) return
+    super.onNestedPreScroll(coordinatorLayout, child, target, dx, dy, consumed, type)
+  }
+
+  override fun onNestedPreFling(
+    coordinatorLayout: CoordinatorLayout,
+    child: FrameLayout,
+    target: View,
+    velocityX: Float,
+    velocityY: Float,
+  ): Boolean {
+    // Below the full height, Material takes every fling for the sheet. Only a fling that ends a drag of the sheet is its own.
+    if (state != STATE_DRAGGING && target.isScrollable()) return false
+    return super.onNestedPreFling(coordinatorLayout, child, target, velocityX, velocityY)
+  }
+
+  private fun View.isScrollable() = canScrollVertically(1) || canScrollVertically(-1)
 }
 
 /** Sheets that have an input with focus, and the window's soft input mode before the first of them. */
