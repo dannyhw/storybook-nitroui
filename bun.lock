@@ -48,7 +48,7 @@
         "pixelmatch": "^7.1.0",
         "pngjs": "^7.0.0",
         "rolldown": "1.3.4",
-        "storybook-addon-headless": "github:dannyhw/storybook-addon-headless#3f1a662520150d0cc45ae6fb564fa0ba17e0f245",
+        "storybook-addon-headless": "github:dannyhw/storybook-addon-headless#c7f57fc5203bad56196dfe3cae2f12fb18ffd85b",
         "telejson": "8.0.0",
         "tmcp": "^1.20.1",
         "valibot": "^1.4.0",
@@ -826,7 +826,7 @@
 
     "storybook": ["storybook@11.0.3", "", { "dependencies": { "@storybook/global": "^5.0.0", "@storybook/icons": "^2.0.2", "esbuild": "^0.18.0 || ^0.19.0 || ^0.20.0 || ^0.21.0 || ^0.22.0 || ^0.23.0 || ^0.24.0 || ^0.25.0 || ^0.26.0 || ^0.27.0 || ^0.28.0", "oxc-parser": "^0.155.0", "oxc-resolver": "11.21.2" }, "peerDependencies": { "@types/react": "^18.0.0 || ^19.0.0", "prettier": "^2 || ^3" }, "optionalPeers": ["@types/react", "prettier"], "bin": "./dist/bin/dispatcher.js" }, "sha512-xbC8nG9rdZWpXe8L6nbZl/GGWZBR+Ib5YBivd+e7FRD8Q+HJYOcfl6u0qNbMMR1qI6nfrTE+poWpEIBxuSB1qg=="],
 
-    "storybook-addon-headless": ["storybook-addon-headless@github:dannyhw/storybook-addon-headless#3f1a662", { "dependencies": { "@tmcp/adapter-valibot": "^0.1.7", "@tmcp/transport-http": "^0.9.2", "tmcp": "^1.20.1", "valibot": "^1.1.0" }, "peerDependencies": { "storybook": "^11.0.0" } }, "dannyhw-storybook-addon-headless-3f1a662", "sha512-me2BlV8T2cdlsf+Xv6jQ7nPUCZsTdg6DB+WavbQ9hRpOUPOdxYvR4qIu3kTpTQDCuZUFwzE2kDW7B19qG50Gqg=="],
+    "storybook-addon-headless": ["storybook-addon-headless@github:dannyhw/storybook-addon-headless#c7f57fc", { "dependencies": { "@tmcp/adapter-valibot": "^0.1.7", "@tmcp/transport-http": "^0.9.2", "tmcp": "^1.20.1", "valibot": "^1.1.0" }, "peerDependencies": { "storybook": "^11.0.0" } }, "dannyhw-storybook-addon-headless-c7f57fc", "sha512-OP3ezSiSj9oSlgz2QcyvC0EXhA9CaRtyAdj0b3UQ3BNGOnNfrrpGaBSSg2uFjpR4NZun0lz8R3bsZHP3gZpV2Q=="],
 
     "storybook-nitroui": ["storybook-nitroui@workspace:packages/storybook-nitroui"],
 
