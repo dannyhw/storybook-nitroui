@@ -70,13 +70,20 @@ export const services = async (existing: unknown, options: Options) => {
   const { registerNitroToolset } = await import('./mcp/toolset.ts')
   registerNitroToolset(options)
   // `openServices`: the headless add-on's router and `runtime` toolset, as if it were in `addons`.
-  if (await openServicesEnabled(options)) await (await import('storybook-addon-headless/preset')).services()
+  if (await openServicesEnabled(options)) {
+    await (await import('storybook-addon-headless/preset')).services()
+    const [{ registerLauncher }, { nitroLauncher }] = await Promise.all([import('storybook-addon-headless/server'), import('./server/headless-launcher.ts')])
+    registerLauncher(nitroLauncher(options))
+  }
   return existing
 }
 
-/** Dev server only: the add-on marks runtimes offline that stopped sending heartbeats. */
+/** Dev server only: the add-on's offline sweep and its MCP endpoint (`/headless/mcp`). */
 export const experimental_devServer = async (app: unknown, options: Options) => {
-  if (await openServicesEnabled(options)) await (await import('storybook-addon-headless/preset')).experimental_devServer(app)
+  if (await openServicesEnabled(options)) {
+    const addon = await import('storybook-addon-headless/preset')
+    await addon.experimental_devServer(app as Parameters<typeof addon.experimental_devServer>[0], { port: options.port, host: options.host, https: options.https })
+  }
   return app
 }
 

@@ -149,7 +149,7 @@ The static bundle is minified, has no HMR runtime and needs no Storybook server.
 | `initialStoryId` | the last story | Story opened at launch. Env: `STORYBOOK_NITROUI_STORY`. |
 | `lazyStories` | `true` | Evaluate a story file only when it is selected. `false` imports all of them at startup. |
 | `liveVideo` | `true` | Offer live video of simulators, emulators and Android phones in the web preview ([Live device video](#live-device-video)). `false` never offers it; tiles show a screenshot after each render. |
-| `openServices` | `false` | Experimental. Also connect each device to `storybook dev` as a headless runtime (`storybook-addon-headless`), so `storybook tools runtime list\|render\|set-args\|set-globals\|state` drive it next to the `nitroui` tools. Includes the add-on's preset; don't also list it in `addons`. |
+| `openServices` | `false` | Experimental. Also connect each device to `storybook dev` as a headless runtime (`storybook-addon-headless`), so `storybook tools runtime list\|render\|set-args\|set-globals\|state` drive it next to the `nitroui` tools; `runtime launch --platform ios|android` starts a device, and `/headless/mcp` serves the same tools over MCP. Includes the add-on's preset; don't also list it in `addons`. |
 | `reactCompiler` | from `app.json` | Run the React Compiler on app code. |
 
 See [docs/perf.md](https://github.com/dannyhw/storybook-nitroui/blob/main/docs/perf.md) for startup numbers with 500 story files.
