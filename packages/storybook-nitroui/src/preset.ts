@@ -69,7 +69,20 @@ export const previewAnnotations: PresetProperty<'previewAnnotations'> = async ()
 export const services = async (existing: unknown, options: Options) => {
   const { registerNitroToolset } = await import('./mcp/toolset.ts')
   registerNitroToolset(options)
+  // `openServices`: the headless add-on's router and `runtime` toolset, as if it were in `addons`.
+  if (await openServicesEnabled(options)) await (await import('storybook-addon-headless/preset')).services()
   return existing
+}
+
+/** Dev server only: the add-on marks runtimes offline that stopped sending heartbeats. */
+export const experimental_devServer = async (app: unknown, options: Options) => {
+  if (await openServicesEnabled(options)) await (await import('storybook-addon-headless/preset')).experimental_devServer(app)
+  return app
+}
+
+async function openServicesEnabled(options: Options) {
+  const { getFrameworkOptions } = await import('./frameworkOptions.ts')
+  return (await getFrameworkOptions(options)).openServices === true
 }
 
 /** Registers the device test provider in the web UI's Testing widget. */

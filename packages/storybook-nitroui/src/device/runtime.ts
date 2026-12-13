@@ -9,6 +9,7 @@ import { docgenArgTypes } from 'virtual:storybook-nitroui/argtypes'
 import { config } from 'virtual:storybook-nitroui/config'
 import { importers } from 'virtual:storybook-nitroui/importers'
 import { storyIndex } from 'virtual:storybook-nitroui/index'
+import { startOpenServices } from 'virtual:storybook-nitroui/open-services'
 import { projectAnnotations } from 'virtual:storybook-nitroui/project-annotations'
 import type { NitroRenderer } from '../renderer/types'
 import { ManagerStore } from './ManagerStore'
@@ -130,6 +131,15 @@ function createRuntime(): StorybookRuntime {
   const runtime = { channel, preview, manager, view, loadedStoryFiles, initialStoryId }
   // Connects to the relay of `storybook dev`; idle until the web manager, MCP or a test run attaches.
   startRemote(runtime, config.remote)
+  // `openServices`: also a headless runtime of `storybook dev` (storybook tools runtime ...).
+  if (startOpenServices !== undefined && config.remote !== undefined && config.openServices !== undefined) {
+    try {
+      startOpenServices(runtime, { port: config.remote.port, token: config.openServices.token })
+    } catch (error) {
+      // Optional: Storybook keeps working without it.
+      console.warn(`[storybook-nitroui] open services did not start: ${error instanceof Error ? error.message : String(error)}`)
+    }
+  }
   return runtime
 }
 

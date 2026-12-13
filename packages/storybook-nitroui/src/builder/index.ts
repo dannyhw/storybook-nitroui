@@ -17,6 +17,7 @@ import {
   configCode,
   generatedDirectory,
   importersCode,
+  openServicesCode,
   indexCode,
   previewAnnotationPaths,
   projectAnnotationsCode,
@@ -105,6 +106,8 @@ async function generate(options: Options, generator: StoryIndexGenerator, framew
   const directory = generatedDirectory(root, remote?.devServerPort)
   const index = await generator.getIndex()
   const features = await options.presets.apply('features', {})
+  // The dev server's channel token, which core hands its web previews the same way.
+  const openServices = frameworkOptions.openServices === true ? (await options.presets.apply('core'))?.channelOptions?.wsToken as string | undefined : undefined
   await writeGenerated(directory, 'index', indexCode(index))
   await writeGenerated(directory, 'importers', importersCode(index, root, frameworkOptions.lazyStories !== false))
   await writeGenerated(directory, 'project-annotations', projectAnnotationsCode(await previewAnnotationPaths(options)))
@@ -114,7 +117,9 @@ async function generate(options: Options, generator: StoryIndexGenerator, framew
     frameworkOptions,
     mainConfig: relative(root, findConfigFile('main', options.configDir) ?? join(options.configDir, 'main.ts')),
     remote,
+    openServices: remote !== undefined && openServices !== undefined ? { token: openServices } : undefined,
   }))
+  await writeGenerated(directory, 'open-services', openServicesCode(remote !== undefined && openServices !== undefined))
   await writeGenerated(directory, 'argtypes', argTypesCode(await loadDocgenArgTypes(index, features)))
   return { directory, index }
 }

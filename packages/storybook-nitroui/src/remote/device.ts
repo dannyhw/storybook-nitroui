@@ -367,10 +367,7 @@ export class DeviceRemote {
   // ---- socket ----
 
   private url() {
-    const serverURL = DevBundles.getServerURL()
-    const match = /^(https?):\/\/([^/:]+|\[[^\]]+\])(?::\d+)?/.exec(serverURL)
-    const host = match?.[2] ?? 'localhost'
-    const scheme = match?.[1] === 'https' ? 'wss' : 'ws'
+    const { scheme, host } = devServerAddress()
     return `${scheme}://${host}:${this.config.port}${RELAY_PATH}?role=device&token=${this.config.token}`
   }
 
@@ -652,7 +649,13 @@ export class DeviceRemote {
   }
 }
 
-function deviceInfo(): Omit<DeviceInfo, 'id'> {
+/** The host that served this bundle, and the WebSocket scheme to reach `storybook dev` there. */
+export function devServerAddress() {
+  const match = /^(https?):\/\/([^/:]+|\[[^\]]+\])(?::\d+)?/.exec(DevBundles.getServerURL())
+  return { host: match?.[2] ?? 'localhost', scheme: match?.[1] === 'https' ? 'wss' : 'ws' }
+}
+
+export function deviceInfo(): Omit<DeviceInfo, 'id'> {
   const serverURL = DevBundles.getServerURL()
   const platform = Platform.OS === 'android' ? 'android' : 'ios'
   // `-NitroUIDevServerURL http://host:port/device/<label>` names a device (the test runner passes

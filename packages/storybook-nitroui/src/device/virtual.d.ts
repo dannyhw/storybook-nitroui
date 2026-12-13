@@ -22,7 +22,11 @@ declare module 'virtual:storybook-nitroui/config' {
     frameworkOptions: Record<string, unknown>
     mainConfig?: string
     remote?: { port: number; token: string }
+    openServices?: { token: string }
   }
+}
+declare module 'virtual:storybook-nitroui/open-services' {
+  export const startOpenServices: typeof import('../remote/openServices').startOpenServices | undefined
 }
 
 // Globals of the device runtime (runtime.ts, ui/perf.ts). Declared here rather than with `declare global`,
