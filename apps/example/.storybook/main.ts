@@ -20,6 +20,8 @@ const config: StorybookConfig = {
       lazyStories: env.SB_EAGER !== '1',
       // SB_LIVE_VIDEO=0 shows the screenshot fallback instead of live device video in the web preview.
       liveVideo: env.SB_LIVE_VIDEO !== '0',
+      // The device is also a headless runtime of `storybook dev`: `storybook tools runtime list|render|...`.
+      openServices: true,
     },
   },
 }
