@@ -7,77 +7,42 @@
  * dev server's `/storybook-server-channel`, so only service traffic crosses that socket.
  */
 import { WebSocket } from 'nitro-networking'
-import { Channel, WebsocketTransport, getChannel, setChannel } from 'storybook/internal/channels'
+import { Channel, getChannel, setChannel } from 'storybook/internal/channels'
 import { FORCE_REMOUNT } from 'storybook/internal/core-events'
 import { registerService } from 'storybook/internal/preview-api'
 import { connectRuntime, type ConnectedRuntime } from 'storybook-addon-headless/client'
 import { createPreviewHandlers } from 'storybook-addon-headless/preview-adapter'
+import { createReconnectingTransport, type ResolvedEndpoint, type SocketLike } from 'storybook-addon-headless/transport'
+import type { StoryIndex } from 'storybook/internal/types'
 import type { StorybookRuntime } from '../device/runtime'
 import { deviceInfo, devServerAddress } from './device'
+import { API_PATH, runtimeIdFor } from './protocol'
 
-export type OpenServicesConfig = { port: number; token: string }
+/** `port`: the `storybook dev` port (the relay's). */
+export type OpenServicesConfig = { port: number }
 
-type SocketLike = {
-  onopen: (() => void) | null
-  onmessage: ((event: { data: unknown }) => void) | null
-  onerror: ((error: unknown) => void) | null
-  onclose: ((event: { code?: number; reason?: string }) => void) | null
-  send: (data: string) => void
-}
-
-/**
- * The browser WebSocket shape `WebsocketTransport` expects, over NitroUI's socket. It reconnects by
- * itself and never reports a close, because the transport stops for good after one; the runtime's
- * heartbeat announces it again once the server answers.
- */
-function reconnectingSocket(url: string): SocketLike {
-  let current: WebSocket | undefined
-  let open = false
-  let retryDelay = 1000
+/** The browser WebSocket shape the transport expects, over NitroUI's socket. */
+function nitroSocket({ url }: ResolvedEndpoint): SocketLike {
+  const socket = new WebSocket(url)
   const adapter: SocketLike = {
     onopen: null,
     onmessage: null,
     onerror: null,
     onclose: null,
     send: (data) => {
-      if (open) current?.send(data).catch(() => {})
+      socket.send(data).catch(() => {})
     },
+    close: () => socket.close(),
   }
-  let opened = false
-  const connect = () => {
-    let socket: WebSocket
-    try {
-      socket = new WebSocket(url)
-    } catch {
-      return retry()
-    }
-    current = socket
-    let closed = false
-    socket.addOnOpenedListener(() => {
-      open = true
-      retryDelay = 1000
-      if (!opened) {
-        opened = true
-        adapter.onopen?.()
-      }
-    })
-    socket.addOnMessageReceivedListener((data) => adapter.onmessage?.({ data }))
-    socket.addOnErrorListener(() => {})
-    socket.addOnClosedListener(() => {
-      if (closed) return
-      closed = true
-      open = false
-      if (current === socket) current = undefined
-      retry()
-    })
-  }
-  const retry = () => {
-    const delay = retryDelay
-    retryDelay = Math.min(retryDelay * 2, 10_000)
-    setTimeout(connect, delay)
-  }
-  connect()
+  socket.addOnOpenedListener(() => adapter.onopen?.())
+  socket.addOnMessageReceivedListener((data) => adapter.onmessage?.({ data }))
+  socket.addOnErrorListener((error) => adapter.onerror?.(error))
+  socket.addOnClosedListener(() => adapter.onclose?.())
   return adapter
+}
+
+function storyIds(index: StoryIndex) {
+  return Object.values(index.entries).filter((entry) => entry.type === 'story').map((entry) => entry.id)
 }
 
 let started: ConnectedRuntime | undefined
@@ -85,8 +50,24 @@ let started: ConnectedRuntime | undefined
 export function startOpenServices(runtime: StorybookRuntime, config: OpenServicesConfig) {
   if (started !== undefined) return started
   const { scheme, host } = devServerAddress()
-  const url = `${scheme}://${host}:${config.port}/storybook-server-channel?token=${config.token}&page=preview`
-  const transport = new WebsocketTransport({ url, page: 'preview', onError: () => {}, createSocket: reconnectingSocket as never })
+  const origin = `${scheme === 'wss' ? 'https' : 'http'}://${host}:${config.port}`
+  let connected: ConnectedRuntime | undefined
+  const transport = createReconnectingTransport({
+    // The token changes with every `storybook dev`, so ask for it before each connection.
+    resolve: async () => {
+      const response = await fetch(`${origin}${API_PATH}/server-channel`)
+      if (!response.ok) throw new Error(`${API_PATH}/server-channel answered ${response.status}`)
+      const { path, token } = (await response.json()) as { path: string; token: string }
+      return `${scheme}://${host}:${config.port}${path}?token=${encodeURIComponent(token)}&page=preview`
+    },
+    createSocket: nitroSocket,
+    // A restarted dev server learns about the device now, not at the next heartbeat.
+    onConnect: ({ first }) => {
+      if (first) return
+      console.log('[storybook-nitroui] open services: reconnected to storybook dev')
+      void connected?.announceNow()
+    },
+  })
   // Synchronous like the device's own channel: an async Channel needs `setImmediate`, which NitroUI's Hermes lacks.
   const serverChannel = new Channel({ transports: [transport] })
 
@@ -105,20 +86,19 @@ export function startOpenServices(runtime: StorybookRuntime, config: OpenService
   })
 
   const info = deviceInfo()
-  const stories = Object.values(manager.get().index.entries).filter((entry) => entry.type === 'story').map((entry) => entry.id)
   // `registerService` binds a service to the channel installed at the time of the call. Install the
   // server channel only for these registrations, so the preview, its hooks and addons keep the
   // device's in-process channel.
   const own = getChannel()
   setChannel(serverChannel)
   try {
-    started = connectRuntime({
+    connected = connectRuntime({
       registerService,
       // The relay's device key (`android:emulator-5554`) with the characters runtime ids allow.
-      runtimeId: info.key.replace(/[^A-Za-z0-9._-]+/g, '-'),
+      runtimeId: runtimeIdFor(info.key),
       platform: info.platform,
       name: `NitroUI ${info.platform} (${info.label})`,
-      stories,
+      stories: storyIds(manager.get().index),
       handlers,
       observe,
       onError: () => {},
@@ -126,6 +106,17 @@ export function startOpenServices(runtime: StorybookRuntime, config: OpenService
   } finally {
     setChannel(own)
   }
-  started.ready.catch((error: unknown) => console.warn(`[storybook-nitroui] open services: ${error instanceof Error ? error.message : String(error)}`))
-  return started
+  const runtimeConnection = connected
+  started = runtimeConnection
+  runtimeConnection.ready.catch((error: unknown) => console.warn(`[storybook-nitroui] open services: ${error instanceof Error ? error.message : String(error)}`))
+
+  // Hot reload replaces the index: tell the router which stories the device has now.
+  let index = manager.get().index
+  manager.subscribe(() => {
+    const next = manager.get().index
+    if (next === index) return
+    index = next
+    void runtimeConnection.updateStories(storyIds(next))
+  })
+  return runtimeConnection
 }

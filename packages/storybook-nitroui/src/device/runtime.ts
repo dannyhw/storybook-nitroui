@@ -132,9 +132,9 @@ function createRuntime(): StorybookRuntime {
   // Connects to the relay of `storybook dev`; idle until the web manager, MCP or a test run attaches.
   startRemote(runtime, config.remote)
   // `openServices`: also a headless runtime of `storybook dev` (storybook tools runtime ...).
-  if (startOpenServices !== undefined && config.remote !== undefined && config.openServices !== undefined) {
+  if (startOpenServices !== undefined && config.remote !== undefined) {
     try {
-      startOpenServices(runtime, { port: config.remote.port, token: config.openServices.token })
+      startOpenServices(runtime, { port: config.remote.port })
     } catch (error) {
       // Optional: Storybook keeps working without it.
       console.warn(`[storybook-nitroui] open services did not start: ${error instanceof Error ? error.message : String(error)}`)

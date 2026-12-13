@@ -67,8 +67,6 @@ export type DeviceConfig = {
   mainConfig?: string
   /** The relay in `storybook dev`; absent in a static build. */
   remote?: { port: number; token: string }
-  /** The token of the dev server's `/storybook-server-channel` (on `remote.port`), with `openServices` on. */
-  openServices?: { token: string }
 }
 
 /**

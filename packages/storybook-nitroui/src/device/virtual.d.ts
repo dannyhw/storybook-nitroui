@@ -22,7 +22,6 @@ declare module 'virtual:storybook-nitroui/config' {
     frameworkOptions: Record<string, unknown>
     mainConfig?: string
     remote?: { port: number; token: string }
-    openServices?: { token: string }
   }
 }
 declare module 'virtual:storybook-nitroui/open-services' {
