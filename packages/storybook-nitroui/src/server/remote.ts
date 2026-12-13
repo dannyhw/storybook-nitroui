@@ -208,11 +208,19 @@ export async function startRemote({ router, server, options, getIndex, devServer
     'GET /wait-for-device?device=&timeout=': 'Waits until a device connects (timeout in ms, default 120000)',
     'POST /device-ui': `Shows the app's own Storybook UI (visible: true), the story alone (false), or leaves it to the web previews again (null), then waits for the re-layout. JSON body: { ${deviceUiFields.join(', ')} }`,
     'POST /test': `Renders stories as tests and streams NDJSON results. JSON body: { ${testFields.join(', ')} }`,
+    'GET /server-channel': 'With openServices: the path and token of the dev server channel devices join as headless runtimes',
   }
   router.get(API_PATH, guard((_request, response) => json(response, 200, { root, mcp: mcpUrl, tools: 'npx storybook tools nitroui', routes })))
   const info = { version, root, pid: process.pid, storybookPort: port, devServerPort: devServer.port, devServerHost: devServer.host, listenHost: options.host }
   router.get(`${API_PATH}/info`, guard((_request, response) => json(response, 200, { ...info, devices: relay.listDevices() })))
   router.get(`${API_PATH}/devices`, guard((_request, response) => json(response, 200, { devices: relay.listDevices() })))
+  // `openServices`: the dev server channel's token, which changes with every `storybook dev`. Devices ask
+  // before each connection instead of keeping the one in their bundle. Pages from other sites are refused
+  // (guard), as for the token in the proxy iframe.
+  const serverChannelToken = (await getFrameworkOptions(options)).openServices === true ? (core as { channelOptions?: { wsToken?: string } })?.channelOptions?.wsToken : undefined
+  if (serverChannelToken !== undefined) {
+    router.get(`${API_PATH}/server-channel`, guard((_request, response) => json(response, 200, { path: '/storybook-server-channel', token: serverChannelToken })))
+  }
   router.get(`${API_PATH}/wait-for-device`, guard(route(async (request, response) => {
     const params = query(request)
     const timeout = params.get('timeout')

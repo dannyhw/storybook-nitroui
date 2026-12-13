@@ -178,3 +178,8 @@ export type ProxyToRelay =
 export function isControlFrame(data: string) {
   return data.startsWith('{"nitroui":')
 }
+
+/** `openServices`: the headless runtime id of a device key (`android:emulator-5554` → `android-emulator-5554`). */
+export function runtimeIdFor(deviceKey: string) {
+  return deviceKey.replace(/[^A-Za-z0-9._-]+/g, '-')
+}

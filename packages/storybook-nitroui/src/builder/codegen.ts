@@ -1,5 +1,6 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { isAbsolute, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { loadPreviewOrConfigFile } from 'storybook/internal/common'
 import type { IndexEntry, Options, PreviewAnnotation, StoryIndex } from 'storybook/internal/types'
 import type { FrameworkOptions } from '../frameworkOptions.ts'
@@ -8,7 +9,7 @@ import type { FrameworkOptions } from '../frameworkOptions.ts'
  * Files behind the `virtual:storybook-nitroui/*` modules. Node writes them; the Bun + Rolldown server
  * resolves the virtual ids to them and watches them, so a rewrite becomes an HMR update on device.
  */
-export const virtualModules = ['index', 'importers', 'argtypes', 'project-annotations', 'config'] as const
+export const virtualModules = ['index', 'importers', 'argtypes', 'project-annotations', 'config', 'open-services'] as const
 export type VirtualModule = (typeof virtualModules)[number]
 
 /** Generated modules accept their own updates and hand the new exports to the device runtime. */
@@ -66,6 +67,16 @@ export type DeviceConfig = {
   mainConfig?: string
   /** The relay in `storybook dev`; absent in a static build. */
   remote?: { port: number; token: string }
+}
+
+/**
+ * The device side of `openServices`, or nothing, so storybook-addon-headless is bundled only when
+ * the option is on.
+ */
+export function openServicesCode(enabled: boolean) {
+  if (!enabled) return 'export const startOpenServices = undefined\n'
+  const path = fileURLToPath(import.meta.resolve('../remote/openServices.ts'))
+  return `export { startOpenServices } from ${JSON.stringify(path)}\n`
 }
 
 export async function previewAnnotationPaths(options: Options): Promise<string[]> {

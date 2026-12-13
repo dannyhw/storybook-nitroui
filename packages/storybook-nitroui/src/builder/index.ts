@@ -17,6 +17,7 @@ import {
   configCode,
   generatedDirectory,
   importersCode,
+  openServicesCode,
   indexCode,
   previewAnnotationPaths,
   projectAnnotationsCode,
@@ -115,6 +116,7 @@ async function generate(options: Options, generator: StoryIndexGenerator, framew
     mainConfig: relative(root, findConfigFile('main', options.configDir) ?? join(options.configDir, 'main.ts')),
     remote,
   }))
+  await writeGenerated(directory, 'open-services', openServicesCode(remote !== undefined && frameworkOptions.openServices === true))
   await writeGenerated(directory, 'argtypes', argTypesCode(await loadDocgenArgTypes(index, features)))
   return { directory, index }
 }

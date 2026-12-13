@@ -239,6 +239,25 @@ cropped to the reported frame; the MCP screenshot's image is area-averaged down 
 file it saves keeps the device pixels. `/storybook-nitroui/api/info` returns `version`, `root`, `pid`,
 `storybookPort`, `devServerPort`, `devServerHost`, `listenHost` and the connected devices.
 
+### Open services (opt-in)
+
+With `framework.options.openServices: true` the device is also a generic headless runtime of `storybook dev`
+(storybook-addon-headless). The preset's `services` and `experimental_devServer` run the add-on's preset (its
+`headless/runtimes` router, `runtime` toolset and `/headless/mcp` endpoint) and register a `nitro-storybook`
+launcher (`server/headless-launcher.ts`) for `runtime launch --platform ios|android`: it runs `nitro-storybook
+<platform> --url <this Storybook>` and returns the runtime id it expects. The builder makes
+`virtual:storybook-nitroui/open-services` export `startOpenServices` (otherwise `undefined`, so the add-on stays
+out of the bundle). On device, `remote/openServices.ts` joins `/storybook-server-channel?page=preview` on the
+relay's port through the add-on's reconnecting transport over a `nitro-networking` socket. Before every attempt
+it reads the channel token from `GET /storybook-nitroui/api/server-channel`, because each `storybook dev` has a
+new one; after a reconnect it announces again, and after a hot reload that changes the index it re-announces
+the story ids. It registers `headless/runtime:<device key>` through `connectRuntime`. Open services bind a
+service to whichever channel is installed when it registers, so the server channel is installed only around
+that call; the preview, hooks and addons keep the in-process channel, and only service traffic crosses the
+socket. Its handlers drive the `ManagerStore`, as the relay's `render` does. A restart of `storybook dev` also
+restarts the Bun dev server, and NitroUI's dev client then reloads the JS, so the device rejoins as on a cold
+start. The relay, the `nitroui` toolset and the HTTP API are unchanged.
+
 ## 10. Test runner
 
 `runDeviceTests()` renders each selected story (tag `test` by default) with reset args and a remount,

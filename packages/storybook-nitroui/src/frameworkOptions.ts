@@ -36,6 +36,12 @@ export interface FrameworkOptions {
    * libx264. Without them, or with `false`, the preview shows a screenshot of the canvas after each render.
    */
   liveVideo?: boolean
+  /**
+   * Also plug the device into `storybook dev` as a headless runtime (storybook-addon-headless), so
+   * agents can drive it with the generic `runtime` toolset (`storybook tools runtime list|render|...`)
+   * next to the `nitroui` one. Default `false`. Includes the add-on's preset; do not also list it in `addons`.
+   */
+  openServices?: boolean
 }
 
 /** `.storybook/main.ts`: core's config (stories, addons, ...) with this framework, as web frameworks type it. */
